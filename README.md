@@ -25,10 +25,9 @@
   <a href="docs/faq.md">FAQ</a>
 </p>
 
-**[Download the interactive demo](https://github.com/frabatx/notchscribe/releases/download/v1.1.0/notchscribe-demo.html)**
-and open the HTML file in a browser. Follow a fictional call from a shared slide to a transcript,
-a draft note and follow-up tasks. The tour works offline without installing the app or signing in.
-You can also [read the walkthrough here](docs/demo.md) or open `docs/demo.html` in the extracted source folder.
+**[Follow a meeting from call to task board](docs/demo.md)**. The team mentions two release dates,
+but only one is firm. See how the transcript, draft note and tasks capture that distinction.
+You can read the entire demo on GitHub without installing the app or signing in. All meeting data is fictional.
 
 > [!WARNING]
 > **Get permission before recording.** Explain what you capture, where you keep it and which assistant may
@@ -255,7 +254,7 @@ names with hyphens between words, and name Swift files after the type they defin
 | `scripts/build-app.sh` | builds and installs the app. Use `--stage-only` to verify a temporary bundle without installing it |
 | `scripts/check-project-map.py` | checks how well the project map matches notes in a given folder |
 | `scripts/render-showcase.sh` | redraws the pictures of this README, with made-up data |
-| `scripts/package-demo.py` | packages the offline walkthrough and the reviewed source tree without Git history |
+| `scripts/package-demo.py` | packages the reviewed source tree and demo without Git history |
 
 [AppModel.swift](src/macos/app/AppModel.swift) holds the state that the panel and menu bar observe.
 Follow a recording through [capture and recovery](src/core/application/RecordingSession.swift),
@@ -287,8 +286,8 @@ Run the full Mac suite with `swift run -c release engine-tests` and the plugin t
 Claude and Codex manifests and the local marketplace together. The build checks that all three match.
 
 To package a reviewed, clean checkout, run `python3 -B scripts/package-demo.py`. The output directory
-contains the standalone HTML demo, a source ZIP and `SHA256SUMS`. Run `shasum -a 256 -c SHA256SUMS`
-there to check both files. The script does not install or upload anything.
+contains `notchscribe-source.zip` and `SHA256SUMS`. Run `shasum -a 256 -c SHA256SUMS` there to check
+the ZIP. The script does not install or upload anything.
 
 ## License
 
