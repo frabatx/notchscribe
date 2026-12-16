@@ -4,7 +4,7 @@
     "PostToolUse": [
       {
         "matcher": "Bash|Write|Edit|MultiEdit|NotebookEdit|apply_patch",
-        "hooks": [{ "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/compiti.py\"", "timeout": 15 }]
+        "hooks": [{ "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/tasks.py\"", "timeout": 15 }]
       }
     ]
   }

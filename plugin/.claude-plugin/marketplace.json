@@ -9,7 +9,7 @@
       "name": "notchscribe",
       "source": "./notchscribe",
       "description": "Notes of the calls recorded with notchscribe (skill note) and the task board (skill tasks).",
-      "version": "1.1.9"
+      "version": "1.1.10"
     }
   ]
 }

@@ -68,7 +68,7 @@ fi
 cp -R plugin "$STAGE/Contents/Resources/plugin"
 find "$STAGE/Contents/Resources/plugin" -name __pycache__ -type d -prune -exec rm -rf {} +
 # The guide's example: a made-up call, transcribed, with one picture
-cp -R Resources/esempio "$STAGE/Contents/Resources/esempio"
+cp -R resources/example "$STAGE/Contents/Resources/example"
 echo "Skills: notchscribe plugin $PLUGIN_VERSION"
 
 # The board widget, an extension inside the app. It lives in a sandbox: it may only read the folder where the app

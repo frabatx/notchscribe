@@ -18,7 +18,7 @@ open question.
   <img src="readme/recording.gif" width="430" alt="The recording panel shows the Alfa release slide, captions and a marked moment">
 </p>
 
-[View the original sample slide](../Resources/esempio/frames/frame_000240.jpg)
+[View the original sample slide](../resources/example/frames/frame_000240.jpg)
 
 ## Transcript
 
@@ -35,7 +35,7 @@ Giulia wants to ship the first version without waiting for it.
 ## Draft
 
 The assistant proposes a note. Here is an illustrative result you can check against the
-[sample transcript](../Resources/esempio/transcript.md). The app fills the name and date placeholders.
+[sample transcript](../resources/example/transcript.md). The app fills the name and date placeholders.
 
 | Topic | What the team decided |
 |---|---|
