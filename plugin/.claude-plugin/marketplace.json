@@ -1,0 +1,15 @@
+{
+  "name": "notchscribe",
+  "owner": { "name": "notchscribe" },
+  "metadata": {
+    "description": "The notchscribe app's skills: notes of the calls and the task board."
+  },
+  "plugins": [
+    {
+      "name": "notchscribe",
+      "source": "./notchscribe",
+      "description": "Notes of the calls recorded with notchscribe (skill note) and the task board (skill tasks).",
+      "version": "1.1.9"
+    }
+  ]
+}

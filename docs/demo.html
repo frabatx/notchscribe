@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>notchscribe · A meeting from start to finish</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#f7fbff;--muted:#b3c2d6;--sea:#7ce6ce;--line:#ffffff22;--field:#172536}
+body{margin:0;color:var(--ink);background:#0b1522;font:16px/1.53 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main,header,footer{width:min(1160px,91vw);margin:auto}
+header,footer,nav,.row{display:flex;align-items:center;gap:12px}
+header,footer{justify-content:space-between}
+header{height:80px;border-bottom:1px solid var(--line)}
+.brand{font-size:22px;font-weight:690;letter-spacing:-.7px;gap:9px}
+.brand svg{color:var(--sea);width:32px;height:32px}
+button,input{font:inherit;cursor:pointer}
+button{color:inherit;background:transparent;border:0;border-radius:10px;font-size:15px;line-height:1.35;font-weight:560;padding:11px 15px}
+button:hover{background:#ffffff0e}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #85baff;outline-offset:3px}
+a{color:inherit}small,footer,summary{font-size:13px;color:var(--muted)}
+.offline{gap:8px}.offline:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--sea)}
+nav{gap:4px;padding:22px 0;justify-content:center}
+nav button{display:inline-flex;align-items:center;gap:9px;color:var(--muted);padding:10px 24px}
+nav span{font-size:13px;border:1px solid var(--line);border-radius:50%;width:24px;height:24px;display:grid;place-items:center}
+nav button[aria-current=step]{background:#1b3441;color:#e3fff8}
+nav button[aria-current=step] span{border-color:transparent;background:var(--sea);color:#08241f}
+section{display:grid;grid-template-columns: minmax(0, .89fr) minmax(0, 1.11fr);gap:clamp(34px,6vw,92px);align-items:center}
+[hidden]{display:none!important}
+.copy{padding:18px 0 18px 14px}
+.eyebrow{font-weight:620;font-size:14px;color:var(--sea);letter-spacing:.12px;margin:0 0 17px}
+h1{font-size:clamp(37px,3.8vw,54px);line-height:1.06;letter-spacing:-.046em;margin:0 0 22px;text-wrap:balance}
+p{margin:0 0 17px;color:var(--muted);text-wrap:pretty}strong{font-weight:630;color:var(--ink)}
+blockquote{font-size:17px;margin:23px 0;padding:3px 0 3px 17px;border-left:3px solid var(--sea);line-height:1.4}
+blockquote small{display:block;margin-bottom:6px;color:var(--sea);font-variant-numeric:tabular-nums}
+.buttons{margin-top:27px}
+.next{background:var(--sea);color:#08251f;font-weight:640;padding:13px 20px}
+.next:hover{background:#a2f5e3}.next span{padding-left:12px}
+.back{color:var(--muted)}
+.visual{width:100%;height:clamp(490px,calc(100dvh - 273px),680px);border:1px solid var(--line);border-radius:24px;overflow:hidden;padding:0;display:grid;place-items:center;cursor:zoom-in;position:relative;background:radial-gradient(ellipse at 0% 5%,#2e847e,transparent 71%),linear-gradient(137deg,#164548,#223c70 90%);isolation:isolate}
+.visual:before,.visual:after{content:"";position:absolute;inset:auto -12% -42% -20%;height:65%;border-radius:50%;transform:rotate(-18deg);background:linear-gradient(161deg,#76a9fb38,transparent);z-index:-1}
+.visual:before{bottom:-17%;transform:rotate(-32deg);background:linear-gradient(173deg,#87fffd23,transparent)}
+.visual:hover{background-color:#355169}
+.visual img{position:absolute;height:90%;width:89%;object-fit:contain;filter:drop-shadow(0 13px 16px #04132745)}
+.visual .zoom{position:absolute;right:13px;bottom:12px;background:#0b1522df;border:1px solid #ffffff30;color:white;padding:6px 12px;border-radius:8px;font-size:13px}
+.visual:hover .zoom{color:var(--sea)}
+dl{margin:21px 0}dl div{border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:105px 1fr;gap:8px;font-size:15px}
+dt{color:var(--sea);font-weight:580}dd{margin:0;color:#e5edf8}
+.choices{display:grid;gap:5px;margin:20px 0}
+label{display:flex;align-items:center;gap:12px;font-size:15px;padding:10px 12px;background:var(--field);border-radius:10px;cursor:pointer}
+label small{display:block}input{width:17px;height:17px;flex-shrink:0;accent-color:var(--sea)}
+label:has(input:not(:checked)){color:var(--muted)}
+#kept{color:var(--sea);font-size:14px;font-weight:510}
+footer{padding:21px 0;gap:24px;line-height:1.45}footer p{margin:0}summary{cursor:pointer}
+dialog{background:var(--field);color:inherit;padding:18px;border:1px solid var(--line);max-height:95dvh;width:fit-content;max-width:96vw;border-radius:16px}
+dialog::backdrop{background:#050a12db}
+dialog img{width:auto;display:block;max-width:100%;max-height:calc(95dvh - 106px);object-fit:contain}
+dialog .row{justify-content:space-between;margin-bottom:12px}
+dialog button{background:#ffffff15;padding:7px 14px}
+pre{white-space:pre-wrap;max-width:77ch;font:14px/1.5 ui-monospace,monospace}
+@media(max-width:850px){
+ main,header,footer{width:min(94vw,620px)}header{height:64px}.brand{font-size:19px}
+ nav{justify-content:space-between;padding:15px 0}nav button{flex:1;justify-content:center;padding:9px 5px;font-size:14px;gap:5px}
+ section{grid-template-columns:1fr;gap:20px}.copy{padding:7px 9px 0}.eyebrow{margin-bottom:10px}
+ h1{font-size:36px;margin-bottom:15px}.visual{height:min(114vw,590px)}.buttons{margin-top:17px}
+ .visual.board{height:55vw;max-height:325px}footer{align-items:flex-start;padding:18px 6px}
+}
+@media(max-width:530px){.brand svg{width:26px;height:26px}.offline{font-size:12px}nav button{flex-direction:column}footer{flex-wrap:wrap;gap:10px}.next{padding:11px 14px}dialog{padding:10px}.visual .zoom{bottom:8px}}
+</style>
+</head>
+<body>
+<header>
+<div class="brand row"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="16" cy="16" r="14"/><path d="M7 14v4m4.5-8v12M16 7v18m4.5-13v8M25 14v4"/></svg>notchscribe</div>
+<small class="row offline">Offline demo · macOS</small>
+</header>
+<main>
+<nav aria-label="Walkthrough steps">
+<button aria-current="step"><span>1</span>Call</button>
+<button><span>2</span>Transcript</button>
+<button><span>3</span>Draft</button>
+<button><span>4</span>Tasks</button>
+</nav>
+<section>
+<div class="copy">
+<div class="eyebrow">Project Alfa &nbsp; / &nbsp; Weekly sync</div>
+<div aria-live="polite">
+<article>
+<h1>Is Monday’s release still on?</h1>
+<p>Giulia wants to ship. Marco needs a week to test an integration. Sara shares the plan and marks the moment the team makes its decision.</p>
+<blockquote><small>06:12 &nbsp; · &nbsp; Sara’s marker</small>Monday’s date doesn’t move.</blockquote>
+<p>With everyone’s permission, Sara records from the Mac menu bar. A slide and the live captions help her follow the discussion.</p>
+</article>
+<article hidden>
+<h1>Find the condition behind the date.</h1>
+<p>After the call, notchscribe transcribes the audio on the Mac. Speaker names and timestamps help Sara check what she heard.</p>
+<blockquote><small>05:21 &nbsp; · &nbsp; Giulia Bianchi</small>“So December 7 holds only if the credentials arrive by Wednesday.”</blockquote>
+<p>That condition applies to the <strong>ERP integration</strong>. The first release can go ahead without it.</p>
+</article>
+<article hidden>
+<h1>Check the draft before saving.</h1>
+<p>Claude Code or Codex can turn the transcript and slides into a draft. Sara reviews the dates, the suggested folder and the open question.</p>
+<dl>
+<div><dt>Nov 30</dt><dd>Ship the first version without the ERP integration.</dd></div>
+<div><dt>Dec 7</dt><dd>Add the integration if test credentials arrive in time.</dd></div>
+<div><dt>Still open</dt><dd>Monthly PDF or daily dashboard? Compare both on Friday.</dd></div>
+</dl>
+<p>She can save to Obsidian, a Markdown folder or Notion.</p>
+</article>
+<article hidden>
+<h1>Choose what to track.</h1>
+<p>Try selecting follow-ups. In the Mac app, saving a real note adds the tasks you keep to your Markdown board.</p>
+<div class="choices">
+<label><input type="checkbox" checked><span>Update and share the release plan<small>Sara Neri</small></span></label>
+<label><input type="checkbox" checked><span>Ask for test credentials<small>Giulia Bianchi</small></span></label>
+<label><input type="checkbox"><span>Prepare a demo with a sample dashboard<small>Marco Verdi</small></span></label>
+</div>
+<div id="kept" role="status"></div>
+</article>
+</div>
+<div class="buttons row"><button class="back" hidden>Back</button><button class="next"><b>Read the transcript</b><span aria-hidden="true">→</span></button></div>
+</div>
+<button class="visual" aria-label="Enlarge the Mac app screenshot">
+<img src="readme/recording-dark.png" alt="The recording panel shows the release plan, a marked moment and live captions">
+<img hidden src="readme/transcript-dark.png" alt="Transcript with timestamps and the names of three fictional speakers">
+<img hidden src="readme/draft-dark.png" alt="A proposed note in Project Alfa with action items and a suggested folder">
+<img hidden src="readme/board-dark.png" alt="Example board showing tasks grouped by status across several projects">
+<span class="zoom">Enlarge ↗</span>
+</button>
+</section>
+</main>
+<footer><p>Fictional meeting · Screenshots from the Mac app. This walkthrough records nothing, contacts no assistant and saves no files.</p><a id="license" href="../LICENSE.md">FSL-1.1-ALv2</a></footer>
+<dialog id="zoom" aria-labelledby="caption"><div class="row"><strong id="caption"></strong><button>Close</button></div><img alt=""></dialog>
+<script>
+const one=selector=>document.querySelector(selector);
+const all=selector=>[...document.querySelectorAll(selector)];
+const nav=all('nav button'), images=all('.visual img'), steps=all('article'), choices=all('input');
+const captions=['Recording panel','Transcript','Draft for review','Illustrative task board'];
+const next=['Read the transcript','Review the draft','Choose tasks','Start again'];
+let current=0;
+function count(){
+  const n=choices.filter(x=>x.checked).length;
+  one('#kept').textContent=n+' of 3 selected · Demo only. The screenshot stays unchanged.';
+}
+function show(index){
+  current=index;
+  nav.forEach((b,i)=>{
+    if(i===index)b.setAttribute('aria-current','step');
+    else b.removeAttribute('aria-current');
+    steps[i].hidden=images[i].hidden=i!==index;
+  });
+  one('.visual').classList.toggle('board',index===3);
+  one('.back').hidden=index===0;
+  one('.next b').textContent=next[index];
+  if(window.scrollY>64)window.scrollTo(0,0);
+}
+nav.forEach((b,i)=>b.onclick=()=>show(i));
+choices.forEach(input=>input.onchange=count);
+one('.back').onclick=()=>show(Math.max(0,current-1));
+one('.next').onclick=()=>{
+  if(current===3){ choices.forEach(input=>input.checked=input.defaultChecked);count(); }
+  show((current+1)%4);
+};
+one('.visual').onclick=()=>{
+  one('#caption').textContent=captions[current];
+  one('#zoom img').src=images[current].src;
+  one('#zoom img').alt=images[current].alt;
+  one('#zoom').showModal();
+};
+all('dialog').forEach(d=>d.querySelector('button').onclick=()=>d.close());
+if(one('#terms'))one('#license').onclick=e=>{e.preventDefault();one('#terms').showModal()};
+document.addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey||document.querySelector('dialog[open]'))return;
+  if(e.key==='ArrowRight'&&current<3)show(current+1);
+  if(e.key==='ArrowLeft'&&current>0)show(current-1);
+});
+count();
+</script>
+</body>
+</html>
