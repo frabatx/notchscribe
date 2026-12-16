@@ -42,7 +42,7 @@ for version 1.1.0. To check the download before extracting it, save
 In Terminal, run the following command from that folder and check that it prints `notchscribe-source.zip: OK`.
 
 ```bash
-grep '  notchscribe-source\.zip$' SHA256SUMS | shasum -a 256 -c -
+shasum -a 256 -c SHA256SUMS
 ```
 
 The checksum applies to `notchscribe-source.zip`. GitHub generates separate archives labeled **Source code**.
