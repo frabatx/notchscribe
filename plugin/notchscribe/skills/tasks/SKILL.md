@@ -100,7 +100,7 @@ The tasks come almost all from the calls, but nobody takes them away when they g
 next call. The cleanup looks at what happened after each task was born and **offers** what to close, with the
 evidence next to it. It closes nothing by itself.
 
-The scripts `call.py`, `sessioni.py` and `prove.py` are in the same folder as this file: run them with that folder's
+The scripts `call.py`, `sessions.py` and `evidence.py` are in the same folder as this file: run them with that folder's
 full path. They only read; they take the notes folder from `notchscribe-engine settings` (or from `--notes`). Dates
 and times are in the Mac's local time; `--from` also takes a moment (`--from "2026-11-10 19:05"`: from then on).
 
@@ -109,9 +109,9 @@ notchscribe-engine tasks --json --project alfa --status "To Do,In Progress"   # 
 python3 call.py --from 2026-11-10 --project alfa                  # the calls: date, people, note, transcript
 python3 call.py --from 2026-11-10 --project alfa --search "budget,demo" --text   # also Summary, Conclusions, Action items
 python3 call.py --from 2026-11-10 --person "Elio Rossi"          # the calls with a person
-python3 sessioni.py --from 2026-11-10 --project alfa [--search "budget,demo"]     # work with Claude and Codex, commits, outcomes
+python3 sessions.py --from 2026-11-10 --project alfa [--search "budget,demo"]     # work with Claude and Codex, commits, outcomes
 git -C <repository> log --since=2026-11-10 --all --no-merges --format="%ad %h %s" --date=short
-python3 prove.py --from 2026-11-10 [--to 2026-11-15]          # all together: calls and documents, sessions, the map's commits
+python3 evidence.py --from 2026-11-10 [--to 2026-11-15]          # all together: calls and documents, sessions, the map's commits
 ```
 
 1. **What to look at.** `tasks --json`; if the user names a project, a person or a column, only those. At most 40
@@ -124,7 +124,7 @@ python3 prove.py --from 2026-11-10 [--to 2026-11-15]          # all together: ca
    - **Calls**: first the list of `call.py`, then `--text` only with `--search` (words of the task's title) or on a
      precise day. For "Waiting" also `--person`. For a precise point search with `grep` in the transcript (the
      `transcript:` line of the list): don't read it all.
-   - **Sessions** with Claude and Codex: `sessioni.py --project` (folders, keywords and people of the map) and
+   - **Sessions** with Claude and Codex: `sessions.py --project` (folders, keywords and people of the map) and
      `--search` with the task's words. A project's sessions may run in other projects' folders: what counts is what is
      inside.
    - **Commits**: the repositories of the map's `- code:` lines, plus the working folders that show up in the

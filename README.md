@@ -230,47 +230,55 @@ transcription and recognizes the voices on the Mac.
 
 ## Under the hood
 
+Put reusable rules and workflows in `src/core`. When a feature needs an operating system service,
+define its interface in the core and supply the macOS implementation in `src/macos`.
+[Package.swift](Package.swift) maps these folders to Swift targets. Use lowercase English folder
+names with hyphens between words, and name Swift files after the type they define.
+
 | Part | What it does |
 |---|---|
-| `Sources/NotchscribeApp` | the menu bar app: recording, panel, setup guide, settings, board |
-| `Sources/EngineCore` | shared Swift code for recording rules, transcript alignment, speaker detection, notes, tasks and the MCP server |
-| `Sources/ApplicationCore` | recording sessions, transcription, voice learning, draft review, settings and assistant requests |
-| `Sources/EngineMac` | macOS capture, live captions, audio processing, OCR, permissions, Keychain, notifications, process execution and voice file locking |
-| `Sources/MacSpeech` | transcription and speaker separation with [FluidAudio](https://github.com/FluidInference/FluidAudio), loaded only by the engine process |
-| `Sources/notchscribe-engine` | command-line arguments, native service selection and progress output |
-| `Sources/NotchscribeWidget` and `Sources/WidgetFeed` | the desktop widget |
-| `plugin/` | notchscribe's skills for Claude Code and Codex (`note`, `tasks`) and the tasks hook |
-| `scripts/build-app.sh` | builds and installs the app |
-| `scripts/vetrina.sh` | redraws the pictures of this README, with made-up data |
+| `src/core/engine` | `EngineCore` contains recording rules, transcript alignment, speaker detection, notes, tasks and the MCP server |
+| `src/core/application` | `ApplicationCore` coordinates recording sessions, transcription, voice learning, draft review, settings and assistant requests |
+| `src/macos/app` | the menu bar app, organized by feature |
+| `src/macos/engine` | macOS capture, live captions, audio processing, OCR, permissions, Keychain, notifications, process execution and voice file locking |
+| `src/macos/speech` | transcription and speaker separation with [FluidAudio](https://github.com/FluidInference/FluidAudio), loaded only by the engine process |
+| `src/macos/cli` | command-line arguments, native service selection and progress output |
+| `src/macos/widget` and `src/macos/widget-feed` | the desktop widget |
+| `tests/core`, `tests/macos` and `tests/plugin` | shared Swift tests, Mac integration tests and Python plugin tests |
+| `plugin` | notchscribe's skills for Claude Code and Codex (`note`, `tasks`) and the tasks hook |
+| `resources/example` | the fictional transcript and slide used in the setup guide and demo |
+| `scripts/build-app.sh` | builds and installs the app. Use `--stage-only` to verify a temporary bundle without installing it |
+| `scripts/check-project-map.py` | checks how well the project map matches notes in a given folder |
+| `scripts/render-showcase.sh` | redraws the pictures of this README, with made-up data |
 | `scripts/package-demo.py` | packages the offline walkthrough and the reviewed source tree without Git history |
 
-[AppModel.swift](Sources/NotchscribeApp/AppModel.swift) holds the state that the panel and menu bar observe.
-Follow a recording through [capture and recovery](Sources/ApplicationCore/RecordingSession.swift),
-[background jobs](Sources/ApplicationCore/RecordingWorkflow.swift) and [draft review](Sources/ApplicationCore/NoteDraft.swift).
+[AppModel.swift](src/macos/app/AppModel.swift) holds the state that the panel and menu bar observe.
+Follow a recording through [capture and recovery](src/core/application/RecordingSession.swift),
+[background jobs](src/core/application/RecordingWorkflow.swift) and [draft review](src/core/application/NoteDraft.swift).
 A draft stays in the recording folder until the user approves or discards it. After approval,
-[the saving logic](Sources/ApplicationCore/SaveDraft.swift) prepares the selected tasks for the board.
+[the saving logic](src/core/application/SaveDraft.swift) prepares the selected tasks for the board.
 
-The [transcription pipeline](Sources/ApplicationCore/TranscriptionPipeline.swift) accepts a recording or a media file.
-It uses [media and voice storage interfaces](Sources/ApplicationCore/MediaProcessing.swift) for decoding, OCR
-and updates to the voice library. [Processing](Sources/ApplicationCore/Processing.swift) selects the assistant
-and handles retries. [MacTools](Sources/EngineMac/MacTools.swift) finds and starts the executables.
-[UserFolders](Sources/EngineCore/UserFolders.swift) supplies the paths shared by the app and engine.
+The [transcription pipeline](src/core/application/TranscriptionPipeline.swift) accepts a recording or a media file.
+It uses [media and voice storage interfaces](src/core/application/MediaProcessing.swift) for decoding, OCR
+and updates to the voice library. [Processing](src/core/application/Processing.swift) selects the assistant
+and handles retries. [MacTools](src/macos/engine/system/MacTools.swift) finds and starts the executables.
+[UserFolders](src/core/engine/system/UserFolders.swift) supplies the paths shared by the app and engine.
 
-[AppServices](Sources/NotchscribeApp/AppServices.swift) supplies the Mac implementations to the app.
-The [capture interfaces](Sources/EngineCore/Capture.swift) keep microphone and screen capture synchronized.
+[AppServices](src/macos/app/AppServices.swift) supplies the Mac implementations to the app.
+The [capture interfaces](src/core/engine/recording/Capture.swift) keep microphone and screen capture synchronized.
 The same recorder handles a source change. A resumed recording gets a new recorder with the previous
-offset and mute state. The command-line engine supplies [speech services](Sources/EngineCore/Speech.swift)
+offset and mute state. The command-line engine supplies [speech services](src/core/engine/transcription/Speech.swift)
 separately so the app and widget can run without loading the models.
+
+### Testing and packaging
 
 Run `./scripts/test-core.sh` to build and test just the shared code in a temporary directory.
 It checks the imports of both shared modules and omits desktop sources and external packages.
 The workflow tests use simulated recordings, speech models and tool responses in temporary folders.
-Keep shared tests in
-`Tests/EngineTests` and Mac integration tests in `Tests/EngineTests/Mac`. This check on a Mac
-does not establish that the code builds on another operating system.
+Each new platform still needs its own build and integration tests.
 
 Run the full Mac suite with `swift run -c release engine-tests` and the plugin tests with
-`python3 -B -m unittest discover -s Tests/PluginTests`. When changing the plugin, bump the version in the
+`python3 -B -m unittest discover -s tests/plugin`. When changing the plugin, bump the version in the
 Claude and Codex manifests and the local marketplace together. The build checks that all three match.
 
 To package a reviewed, clean checkout, run `python3 -B scripts/package-demo.py`. The output directory
