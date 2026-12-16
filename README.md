@@ -25,9 +25,10 @@
   <a href="docs/faq.md">FAQ</a>
 </p>
 
-**[Walk through a fictional call](docs/demo.md)** with a slide, a transcript, a draft and follow-up tasks.
-For the interactive version, open **notchscribe-demo.html** in a browser or open **docs/demo.html**
-inside the extracted source folder. The walkthrough works offline without an assistant account.
+**[Download the interactive demo](https://github.com/frabatx/notchscribe/releases/download/v1.1.0/notchscribe-demo.html)**
+and open the HTML file in a browser. Follow a fictional call from a shared slide to a transcript,
+a draft note and follow-up tasks. The tour works offline without installing the app or signing in.
+You can also [read the walkthrough here](docs/demo.md) or open `docs/demo.html` in the extracted source folder.
 
 > [!WARNING]
 > **Get permission before recording.** Explain what you capture, where you keep it and which assistant may
@@ -127,7 +128,11 @@ flowchart LR
 
 ## Install
 
-This demo is distributed as **source code**. There is no prebuilt, Apple-notarized download.
+**[Download the v1.1.0 source ZIP](https://github.com/frabatx/notchscribe/releases/download/v1.1.0/notchscribe-source.zip)**
+· [Release notes](https://github.com/frabatx/notchscribe/releases/tag/v1.1.0)
+· [SHA256SUMS](https://github.com/frabatx/notchscribe/releases/download/v1.1.0/SHA256SUMS)
+
+This demo ships as **source code**. There is no prebuilt, Apple-notarized download.
 Use an Apple Silicon Mac (M1 or later) with **macOS 26** or later, Command Line Tools with the macOS 26
 SDK and room for the build, models and recordings. A full Xcode installation is optional.
 
