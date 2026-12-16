@@ -4,7 +4,8 @@ Imagine you missed the weekly sync for Project Alfa. Did the release slip? Who n
 This walkthrough uses a fictional meeting and screenshots from the Mac app. You can follow the whole
 example here without installing the app or using an assistant account.
 
-For the interactive tour, open **notchscribe-demo.html** or open **docs/demo.html** in the extracted ZIP.
+For the interactive tour, [download notchscribe-demo.html](https://github.com/frabatx/notchscribe/releases/download/v1.1.0/notchscribe-demo.html)
+and open it in a browser. If you already have the source ZIP, extract it and open `docs/demo.html`.
 
 [During the call](#during-the-call) · [Transcript](#transcript) · [Draft](#draft) · [Tasks](#tasks) · [Try it in the app](#try-it-in-the-app)
 
