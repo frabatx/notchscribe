@@ -36,11 +36,20 @@ set.
 
 ### 2. Download notchscribe
 
-Extract the demo source ZIP. If you have repository access, you can also use **Code → Download ZIP**
-or clone the repository. Use the folder containing `Package.swift` and `scripts/`.
+Download [notchscribe-source.zip](https://github.com/frabatx/notchscribe/releases/download/v1.1.0/notchscribe-source.zip)
+for version 1.1.0. To check the download before extracting it, save
+[SHA256SUMS](https://github.com/frabatx/notchscribe/releases/download/v1.1.0/SHA256SUMS) in the same folder.
+In Terminal, run the following command from that folder and check that it prints `notchscribe-source.zip: OK`.
 
-Then go into the folder from Terminal. The easiest way: type `cd ` (with the space), drag the notchscribe folder into
-the Terminal window, and press Return.
+```bash
+grep '  notchscribe-source\.zip$' SHA256SUMS | shasum -a 256 -c -
+```
+
+The checksum applies to `notchscribe-source.zip`. GitHub generates separate archives labeled **Source code**.
+
+Extract the ZIP and find the folder containing `Package.swift` and `scripts/`. In Terminal, type `cd `
+(with the space), drag that folder into the window and press Return. If you cloned the repository,
+use the same steps from your checkout.
 
 ### 3. Create a certificate (recommended)
 
