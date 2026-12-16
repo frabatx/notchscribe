@@ -26,14 +26,15 @@ let package = Package(
         .library(name: "ApplicationCore", targets: ["ApplicationCore"]),
     ],
     targets: [
-        .target(name: "EngineCore"),
-        .target(name: "ApplicationCore", dependencies: ["EngineCore"]),
+        .target(name: "EngineCore", path: "src/core/engine"),
+        .target(name: "ApplicationCore", dependencies: ["EngineCore"], path: "src/core/application"),
         // With the CLT alone 'swift test' builds but does not run the suites.
         .executableTarget(
             name: "engine-tests",
             dependencies: buildMac ? ["EngineCore", "ApplicationCore", "EngineMac", "WidgetFeed"] : ["EngineCore", "ApplicationCore"],
-            path: "Tests/EngineTests",
-            exclude: buildMac ? [] : ["Mac"],
+            path: buildMac ? "tests" : "tests/core",
+            exclude: buildMac ? ["plugin"] : [],
+            sources: buildMac ? ["core", "macos"] : nil,
             swiftSettings: testSwiftSettings,
             linkerSettings: testLinkerSettings
         ),
@@ -56,19 +57,25 @@ if buildMac {
         .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.17.7")
     ]
     package.targets += [
-        .target(name: "EngineMac", dependencies: ["EngineCore", "ApplicationCore"]),
+        .target(name: "EngineMac", dependencies: ["EngineCore", "ApplicationCore"], path: "src/macos/engine"),
         // Only the engine process loads the speech models.
         .target(
             name: "MacSpeech",
-            dependencies: ["EngineCore", .product(name: "FluidAudio", package: "FluidAudio")]
+            dependencies: ["EngineCore", .product(name: "FluidAudio", package: "FluidAudio")],
+            path: "src/macos/speech"
         ),
-        .executableTarget(name: "notchscribe-engine", dependencies: ["EngineCore", "ApplicationCore", "EngineMac", "MacSpeech"]),
-        // The notch app: records and hands the meeting package to the engine.
-        // Its notch panel is hand-made: DynamicNotchKit needs SwiftUI macros that only ship with Xcode
-        .executableTarget(name: "Notchscribe", dependencies: ["EngineCore", "ApplicationCore", "EngineMac", "WidgetFeed"], path: "Sources/NotchscribeApp"),
-        // What the board widget shows and how it draws it: shared by the app (which writes the list and
-        // draws it in `--istantanea`) and the widget, which lives in a sandbox and only reads the list
-        .target(name: "WidgetFeed"),
+        .executableTarget(
+            name: "notchscribe-engine",
+            dependencies: ["EngineCore", "ApplicationCore", "EngineMac", "MacSpeech"],
+            path: "src/macos/cli"
+        ),
+        .executableTarget(
+            name: "Notchscribe",
+            dependencies: ["EngineCore", "ApplicationCore", "EngineMac", "WidgetFeed"],
+            path: "src/macos/app"
+        ),
+        // The app writes the feed and renders previews. The sandboxed widget only reads it.
+        .target(name: "WidgetFeed", path: "src/macos/widget-feed"),
         // The widget extension, built without Xcode (scripts/build-app.sh puts it in the app). The entry point is
         // the extensions' one, as Xcode sets it: with the default one the process starts and quits at once, and the
         // widget never shows in the gallery. The extensions' entry then calls `main`, the Widget's: SwiftPM names it
@@ -76,6 +83,7 @@ if buildMac {
         .executableTarget(
             name: "NotchscribeWidget",
             dependencies: ["WidgetFeed"],
+            path: "src/macos/widget",
             swiftSettings: [.unsafeFlags(["-application-extension"])],
             linkerSettings: [.unsafeFlags([
                 "-Xlinker", "-application_extension", "-Xlinker", "-e", "-Xlinker", "_NSExtensionMain",
