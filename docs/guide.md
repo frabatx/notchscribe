@@ -25,7 +25,7 @@ The first transcription needs an internet connection to download the models.
 
 ### Install the Mac app
 
-1. Download [notchscribe-1.1.1-arm64.dmg](https://github.com/frabatx/notchscribe/releases/download/v1.1.1/notchscribe-1.1.1-arm64.dmg).
+1. Download [notchscribe-1.1.2-arm64.dmg](https://github.com/frabatx/notchscribe/releases/download/v1.1.2/notchscribe-1.1.2-arm64.dmg).
    If you already have notchscribe, [check where it is installed](#updating-and-uninstalling) first.
 2. Open the DMG in Finder. Drag **Notchscribe** to **Applications** and wait for the copy to finish.
 3. Eject the notchscribe volume. Open **Notchscribe** from Applications and [follow the setup guide](#open-notchscribe-and-follow-the-setup-guide).
@@ -42,12 +42,12 @@ install them when a script runs.
 
 ### Verify a download
 
-Save [SHA256SUMS](https://github.com/frabatx/notchscribe/releases/download/v1.1.1/SHA256SUMS)
+Save [SHA256SUMS](https://github.com/frabatx/notchscribe/releases/download/v1.1.2/SHA256SUMS)
 in the folder containing the file you downloaded. In Terminal, go to that folder and run the matching command.
 
 ```bash
 # Disk image
-grep '  notchscribe-1\.1\.1-arm64\.dmg$' SHA256SUMS | shasum -a 256 -c -
+grep '  notchscribe-1\.1\.2-arm64\.dmg$' SHA256SUMS | shasum -a 256 -c -
 
 # Source ZIP
 grep '  notchscribe-source\.zip$' SHA256SUMS | shasum -a 256 -c -
@@ -73,8 +73,8 @@ set.
 
 #### 2. Download notchscribe
 
-Download [notchscribe-source.zip](https://github.com/frabatx/notchscribe/releases/download/v1.1.1/notchscribe-source.zip)
-for version 1.1.1. You can [verify the ZIP](#verify-a-download) before extracting it.
+Download [notchscribe-source.zip](https://github.com/frabatx/notchscribe/releases/download/v1.1.2/notchscribe-source.zip)
+for version 1.1.2. You can [verify the ZIP](#verify-a-download) before extracting it.
 
 Extract the ZIP and find the folder containing `Package.swift` and `scripts/`. In Terminal, type `cd `
 (with the space), drag that folder into the window and press Return. If you cloned the repository,
@@ -147,7 +147,23 @@ automatic Claude discovery.
 
 ### Updating and uninstalling
 
-Finish any recording, review pending drafts and quit notchscribe from its menu bar icon before updating.
+**On 1.1.1 or earlier**, download 1.1.2 manually using the [installation steps](#install-the-mac-app).
+Those versions don't check for updates.
+
+**From 1.1.2**, notchscribe checks GitHub at launch and every 24 hours while running. After an error it
+tries again in an hour. It looks for a newer stable release with a matching Apple Silicon DMG and
+checksums. Disable **Automatically check for updates** in **Settings → General** to stop background
+requests. You can still right-click the menu bar icon and choose **Check for Updates…**.
+
+1. When the panel is idle, choose **View Update…** or **Later** to hide that version's banner for a day.
+2. In **Settings → General**, **What’s New** opens the release notes on GitHub. **Download DMG** fetches
+   the checksums and disk image. The app checks file sizes and SHA-256 against GitHub's release metadata
+   and the matching entry in `SHA256SUMS`. If verification fails, no DMG is saved. Check again later.
+3. Choose **Show in Finder** to locate the verified file in Downloads. A new copy gets a unique name
+   if that filename already exists. Verification checks integrity against the release. The app still
+   uses an ad hoc signature and [macOS may ask you to confirm](#install-the-mac-app).
+
+Finish any recording and transcription, review pending drafts and quit notchscribe from its menu bar icon before updating.
 Keep one copy in the same folder so shortcuts and integrations can still find it.
 
 - **DMG:** drag the new app over your installed copy, choose **Replace**, eject the image and reopen the app.

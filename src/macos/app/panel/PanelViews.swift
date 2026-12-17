@@ -11,6 +11,10 @@ struct PanelView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let prompt = model.prompt { promptBanner(prompt) }
+            if model.phase == .idle, model.jobs.next == nil, model.drafts.isEmpty,
+               !model.showingNotices, !model.teamsCallActive {
+                UpdateBanner(updates: model.updates) { SettingsWindow.show(model: model) }
+            }
             if model.settings.showsCallCard, let card = model.callCard, model.phase == .idle || model.isRecording {
                 CallCardView(model: model, card: card)
             }

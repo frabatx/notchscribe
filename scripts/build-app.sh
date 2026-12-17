@@ -60,8 +60,8 @@ cat > "$STAGE/Contents/Info.plist" <<'PLIST'
     <key>CFBundleExecutable</key><string>Notchscribe</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleIconFile</key><string>Notchscribe.icns</string>
-    <key>CFBundleShortVersionString</key><string>1.1.1</string>
-    <key>CFBundleVersion</key><string>2</string>
+    <key>CFBundleShortVersionString</key><string>1.1.2</string>
+    <key>CFBundleVersion</key><string>3</string>
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>LSUIElement</key><true/>
     <key>CFBundleURLTypes</key>
@@ -81,6 +81,9 @@ cat > "$STAGE/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
+if [[ $MODE != distribution ]]; then
+  plutil -insert NotchscribeSourceBuild -bool YES "$STAGE/Contents/Info.plist"
+fi
 APP_VERSION="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$STAGE/Contents/Info.plist")"
 
 # A ZIP and any clone of the same commit must ship the same plugin version.
