@@ -53,6 +53,7 @@ final class AppModel: ObservableObject {
         }
     }
     let services: AppServices
+    let updates = UpdateController(current: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown")
     /// The preview, its words and the sound meters of the "Media" box
     let media: MediaMonitor
     /// The picture in the "Media" box, or only its choices

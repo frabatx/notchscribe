@@ -61,9 +61,10 @@ final class PanelController {
             if showing, self?.isOpen == false { self?.open(pinned: true) }
         }.store(in: &subscriptions)
         // Any change of content (the next phase, a caption line, a banner) can change the panel's size
-        model.objectWillChange.debounce(for: .milliseconds(80), scheduler: RunLoop.main).sink { [weak self] _ in
-            self?.refit()
-        }.store(in: &subscriptions)
+        model.objectWillChange.merge(with: model.updates.objectWillChange)
+            .debounce(for: .milliseconds(80), scheduler: RunLoop.main).sink { [weak self] _ in
+                self?.refit()
+            }.store(in: &subscriptions)
     }
 
     func toggle(at point: CGPoint, timestamp: TimeInterval? = nil) {

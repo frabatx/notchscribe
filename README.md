@@ -12,7 +12,7 @@
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple%20Silicon-M1%20or%20later-555">
   <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white">
   <img alt="Transcription on your Mac" src="https://img.shields.io/badge/transcription-on%20your%20Mac-2ea44f">
-  <img alt="Version 1.1.1" src="https://img.shields.io/badge/version-1.1.1-6f42c1">
+  <img alt="Version 1.1.2" src="https://img.shields.io/badge/version-1.1.2-6f42c1">
 </p>
 
 <p align="center">
@@ -127,15 +127,15 @@ flowchart LR
 
 ## Install
 
-**[Download notchscribe 1.1.1 for Mac](https://github.com/frabatx/notchscribe/releases/download/v1.1.1/notchscribe-1.1.1-arm64.dmg)**
-· [Release notes](https://github.com/frabatx/notchscribe/releases/tag/v1.1.1)
+**[Download notchscribe 1.1.2 for Mac](https://github.com/frabatx/notchscribe/releases/download/v1.1.2/notchscribe-1.1.2-arm64.dmg)**
+· [Release notes](https://github.com/frabatx/notchscribe/releases/tag/v1.1.2)
 · [Verify the download](docs/guide.md#verify-a-download)
 · [Build from source](docs/guide.md#build-from-source)
 
 Requires **Apple Silicon (M1 or later) and macOS 26 or later**. The first transcription downloads
 about 500 MB of models. You can record and transcribe without an assistant.
 
-1. Open `notchscribe-1.1.1-arm64.dmg`. Drag **Notchscribe** onto the **Applications** folder.
+1. Open `notchscribe-1.1.2-arm64.dmg`. Drag **Notchscribe** onto the **Applications** folder.
 2. Eject the disk image. Open **Notchscribe** from Applications.
 3. Follow the setup guide. Allow microphone and screen recording access for calls.
 4. Click the waveform in the **menu bar** or press **⌃⌥N** to open the panel. The icon can change to
@@ -148,7 +148,7 @@ about 500 MB of models. You can record and transcribe without an assistant.
 > Stop if macOS reports malware or a damaged app. See [Apple's guidance](https://support.apple.com/en-us/102445).
 
 Already using a source build in `~/Applications`? [Check the update instructions](docs/guide.md#updating-and-uninstalling)
-first to avoid keeping two copies. The [source ZIP](https://github.com/frabatx/notchscribe/releases/download/v1.1.1/notchscribe-source.zip)
+first to avoid keeping two copies. The [source ZIP](https://github.com/frabatx/notchscribe/releases/download/v1.1.2/notchscribe-source.zip)
 is available separately.
 
 The setup guide includes an optional [example call](docs/demo.md#try-it-in-the-app) that uses an actual
@@ -158,6 +158,17 @@ assistant account. If you have more than one Claude account,
 <p align="center">
   <img src="docs/readme/guide.gif" alt="The steps of the setup guide" width="720">
 </p>
+
+### Updates
+
+If you're on 1.1.1 or earlier, install 1.1.2 manually once. From 1.1.2 onward, notchscribe checks for
+stable releases at launch and daily. Right-click the menu bar icon and choose **Check for Updates…**
+to check now. In **Settings → General**, you can turn automatic checks off.
+
+When an update appears, choose **View Update…** to see what's new, then **Download DMG**.
+notchscribe verifies the download before saving it in Downloads. Choose **Show in Finder** and
+[replace the app manually](docs/guide.md#updating-and-uninstalling) when you're ready.
+The app never quits or installs an update on its own.
 
 The [step-by-step guide](docs/guide.md#installation-step-by-step) covers setup and removal.
 
@@ -176,6 +187,10 @@ The [step-by-step guide](docs/guide.md#installation-step-by-step) covers setup a
 folder. Speech processing runs on the Mac. With voice recognition enabled, it also stores voiceprints
 locally, including speakers still waiting for a name. The app does not upload the audio or voice library
 to generate a note. Check which folders your own sync and backup tools copy elsewhere.
+
+**Update checks.** The app requests the latest public release from GitHub without signing in.
+GitHub receives ordinary connection information such as your IP address. Version comparison happens
+locally. No meeting content, account details or device identifier are included in the request.
 
 **Assistant requests.** Claude Code or Codex uses your account. In **Automatic** mode, the app tries
 Claude first and can switch to Codex if Claude is unavailable. Select a specific assistant in
