@@ -25,7 +25,7 @@ The first transcription needs an internet connection to download the models.
 
 ### Install the Mac app
 
-1. Download [notchscribe-1.1.2-arm64.dmg](https://github.com/frabatx/notchscribe/releases/download/v1.1.2/notchscribe-1.1.2-arm64.dmg).
+1. Download [notchscribe-1.1.3-arm64.dmg](https://github.com/frabatx/notchscribe/releases/download/v1.1.3/notchscribe-1.1.3-arm64.dmg).
    If you already have notchscribe, [check where it is installed](#updating-and-uninstalling) first.
 2. Open the DMG in Finder. Drag **Notchscribe** to **Applications** and wait for the copy to finish.
 3. Eject the notchscribe volume. Open **Notchscribe** from Applications and [follow the setup guide](#open-notchscribe-and-follow-the-setup-guide).
@@ -42,19 +42,19 @@ install them when a script runs.
 
 ### Verify a download
 
-Save [SHA256SUMS](https://github.com/frabatx/notchscribe/releases/download/v1.1.2/SHA256SUMS)
+Save [SHA256SUMS](https://github.com/frabatx/notchscribe/releases/download/v1.1.3/SHA256SUMS)
 in the folder containing the file you downloaded. In Terminal, go to that folder and run the matching command.
 
 ```bash
 # Disk image
-grep '  notchscribe-1\.1\.2-arm64\.dmg$' SHA256SUMS | shasum -a 256 -c -
+grep '  notchscribe-1\.1\.3-arm64\.dmg$' SHA256SUMS | shasum -a 256 -c -
 
 # Source ZIP
 grep '  notchscribe-source\.zip$' SHA256SUMS | shasum -a 256 -c -
 ```
 
 Check for the exact filename followed by `OK`. If verification fails, discard the download.
-These checksums cover the two named files. GitHub generates separate archives labeled **Source code**.
+The checksum file covers the DMG, the source ZIP and Sparkle's signed update feed. GitHub generates separate archives labeled **Source code**.
 
 ### Build from source
 
@@ -73,8 +73,8 @@ set.
 
 #### 2. Download notchscribe
 
-Download [notchscribe-source.zip](https://github.com/frabatx/notchscribe/releases/download/v1.1.2/notchscribe-source.zip)
-for version 1.1.2. You can [verify the ZIP](#verify-a-download) before extracting it.
+Download [notchscribe-source.zip](https://github.com/frabatx/notchscribe/releases/download/v1.1.3/notchscribe-source.zip)
+for version 1.1.3. You can [verify the ZIP](#verify-a-download) before extracting it.
 
 Extract the ZIP and find the folder containing `Package.swift` and `scripts/`. In Terminal, type `cd `
 (with the space), drag that folder into the window and press Return. If you cloned the repository,
@@ -147,7 +147,9 @@ automatic Claude discovery.
 
 ### Updating and uninstalling
 
-**On 1.1.1 or earlier**, download 1.1.2 manually using the [installation steps](#install-the-mac-app).
+**On 1.1.3 from the DMG**, see [automatic installation](#automatic-installation) for future updates.
+
+**On 1.1.1 or earlier**, download 1.1.3 manually using the [installation steps](#install-the-mac-app).
 Those versions don't check for updates.
 
 **Version 1.1.2 and local source builds** check GitHub at launch and every 24 hours while running. After an error the app
@@ -177,7 +179,7 @@ Keep one copy in the same folder so shortcuts and integrations can still find it
 
 ### Automatic installation
 
-This feature is in development. Install the first Sparkle-enabled DMG manually using the steps above.
+The 1.1.3 DMG is the first release with Sparkle. Install it manually once using the steps above.
 If you build from source with a local certificate, keep rebuilding from source to preserve your signature.
 
 On a Sparkle-enabled build, open **Settings → General → Software updates**. Automatic checks are on by
