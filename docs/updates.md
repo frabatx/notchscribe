@@ -3,7 +3,7 @@
 Sparkle is confined to the macOS app. The shared modules and the recording engine do not load it.
 The public channel uses a signed `appcast.xml` attached to each stable GitHub release. The app
 looks up [the latest feed](https://github.com/frabatx/notchscribe/releases/latest/download/appcast.xml)
-and uses its versioned DMG URL. This URL will work once the first signed release is published.
+and uses its versioned DMG URL.
 Local source builds keep their original certificate and use the GitHub download checker.
 
 ## Test on a Mac
