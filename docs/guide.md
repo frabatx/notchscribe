@@ -150,7 +150,7 @@ automatic Claude discovery.
 **On 1.1.1 or earlier**, download 1.1.2 manually using the [installation steps](#install-the-mac-app).
 Those versions don't check for updates.
 
-**From 1.1.2**, notchscribe checks GitHub at launch and every 24 hours while running. After an error it
+**Version 1.1.2 and local source builds** check GitHub at launch and every 24 hours while running. After an error the app
 tries again in an hour. It looks for a newer stable release with a matching Apple Silicon DMG and
 checksums. Disable **Automatically check for updates** in **Settings → General** to stop background
 requests. You can still right-click the menu bar icon and choose **Check for Updates…**.
@@ -174,6 +174,22 @@ Keep one copy in the same folder so shortcuts and integrations can still find it
 - In **Skills & connections**, update the plugin for each assistant you use. Restart open assistant sessions.
 - To **uninstall**, quit the app and move your copy of `Notchscribe.app` to the Trash. Your
   [recordings, notes and settings](#where-your-files-are) stay in place.
+
+### Automatic installation
+
+This feature is in development. Install the first Sparkle-enabled DMG manually using the steps above.
+If you build from source with a local certificate, keep rebuilding from source to preserve your signature.
+
+On a Sparkle-enabled build, open **Settings → General → Software updates**. Automatic checks are on by
+default and respect your previous choice. **Download updates automatically and install on quit** is off
+by default. Turn it on to let Sparkle verify the signed feed and disk image, then install the update when
+you quit notchscribe from its menu. Closing the panel leaves the app running. Open notchscribe again to
+use the new version. You can also use **Check for Updates…** to review and install updates yourself.
+
+Finish calls and processing and review pending drafts before updating. If a staged update has to wait,
+quit again after the work is done. If macOS needs authorization, it may ask you to confirm. A Sparkle
+signature verifies the update against the key in your installed copy. macOS can still show security
+warnings or ask again for permissions on an ad hoc build.
 
 ---
 
