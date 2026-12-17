@@ -31,12 +31,20 @@ def archive_source(tree, source):
 
 
 def verify_image(image, mount):
+    from ds_store import DSStore
+
     subprocess.run(["hdiutil", "verify", image], check=True, stdout=subprocess.DEVNULL)
     subprocess.run(["hdiutil", "attach", "-readonly", "-nobrowse", "-mountpoint", mount, image], check=True)
     try:
         app = mount / "Notchscribe.app"
         if os.readlink(mount / "Applications") != "/Applications":
             raise SystemExit("Unexpected Applications shortcut.")
+        with DSStore.open(str(mount / ".DS_Store"), "r") as store:
+            view = store["."]["icvp"]
+            # On macOS 26.2 a legacy pBBk bookmark hides the image even with a valid alias.
+            if (not (mount / ".background.tiff").is_file() or view["backgroundType"] != 2
+                    or not view.get("backgroundImageAlias") or any(entry.code == b"pBBk" for entry in store)):
+                raise SystemExit("Invalid Finder background. Check scripts/dmg-requirements.txt.")
         subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
         binaries = [
             app / "Contents/MacOS/Notchscribe",
@@ -81,7 +89,7 @@ def build_image(source):
             "symlinks": {"Applications": "/Applications"},
             "icon": str(app / "Contents/Resources/Notchscribe.icns"),
             "background": str(staged / "background.png"),
-            "window_rect": ((160, 140), (640, 368)),
+            "window_rect": ((160, 140), (640, 420)),
             "icon_size": 112,
             "text_size": 14,
             "icon_locations": {app.name: (158, 194), "Applications": (482, 194)},
