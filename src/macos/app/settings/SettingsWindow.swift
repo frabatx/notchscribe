@@ -225,7 +225,11 @@ private struct GeneralSettings: View {
                 }
                 Note("The language of the notes, the tasks and what the assistant writes for you. The app itself is in English.")
             }
-            UpdateSettings(updates: model.updates)
+            if let sparkle = model.sparkle {
+                SparkleSettings(updater: sparkle, current: model.updates.current)
+            } else {
+                UpdateSettings(updates: model.updates)
+            }
             Section("Advanced") {
                 LabeledContent("Settings file") {
                     HStack(spacing: 8) {

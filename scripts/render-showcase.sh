@@ -12,7 +12,8 @@ swift build -c release --product Notchscribe
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 APP="$WORK/Showcase.app"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$WORK/home"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks" "$WORK/home"
+ditto .build/release/Sparkle.framework "$APP/Contents/Frameworks/Sparkle.framework"
 cp .build/release/Notchscribe "$APP/Contents/MacOS/Notchscribe"
 cp -R resources/example "$APP/Contents/Resources/example"
 cp -R plugin "$APP/Contents/Resources/plugin"

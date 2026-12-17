@@ -10,6 +10,8 @@ import tempfile
 from pathlib import Path
 from zipfile import ZipFile
 
+import sparkle
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -46,6 +48,10 @@ def verify_image(image, mount):
                     or not view.get("backgroundImageAlias") or any(entry.code == b"pBBk" for entry in store)):
                 raise SystemExit("Invalid Finder background. Check scripts/dmg-requirements.txt.")
         subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
+        if not (app / "Contents/Resources/licenses/Sparkle.txt").is_file():
+            raise SystemExit("Missing Sparkle license.")
+        subprocess.run(["codesign", "--verify", "--deep", "--strict",
+                        app / "Contents/Frameworks/Sparkle.framework"], check=True)
         binaries = [
             app / "Contents/MacOS/Notchscribe",
             app / "Contents/MacOS/notchscribe-engine",
@@ -61,11 +67,12 @@ def verify_image(image, mount):
             details = subprocess.run(["codesign", "-dv", binary], capture_output=True, check=True)
             if b"Signature=adhoc" not in details.stderr:
                 raise SystemExit(f"Expected an ad hoc signature on {binary.name}.")
+        return plistlib.loads((app / "Contents/Info.plist").read_bytes())
     finally:
         subprocess.run(["hdiutil", "detach", mount], check=True)
 
 
-def build_image(source):
+def build_image(source, with_updates):
     if platform.system() != "Darwin" or platform.machine() != "arm64":
         raise SystemExit("Build the disk image on an Apple Silicon Mac.")
     try:
@@ -78,8 +85,11 @@ def build_image(source):
         work = Path(tmp)
         subprocess.run(["ditto", "-x", "-k", source, work], check=True)
         staged = work / "staged"
-        subprocess.run(["./scripts/build-app.sh", "--distribution", staged],
-                       cwd=work / "notchscribe", check=True)
+        root = work / "notchscribe"
+        command = ["./scripts/build-app.sh", "--distribution", staged]
+        if with_updates:
+            command.append("--sparkle")
+        subprocess.run(command, cwd=root, check=True)
         app = staged / "Notchscribe.app"
         version = plistlib.loads((app / "Contents/Info.plist").read_bytes())["CFBundleShortVersionString"]
         image = source.parent / f"notchscribe-{version}-arm64.dmg"
@@ -94,13 +104,16 @@ def build_image(source):
             "text_size": 14,
             "icon_locations": {app.name: (158, 194), "Applications": (482, 194)},
         })
-        verify_image(image, work / "mounted")
-        return image
+        info = verify_image(image, work / "mounted")
+        if with_updates:
+            return [image, sparkle.release_feed(root, info, image)]
+        return [image]
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dmg", action="store_true", help="Also build and verify the macOS disk image.")
+    parser.add_argument("--sparkle", action="store_true", help="Build a DMG and sign its update feed using Keychain.")
     args = parser.parse_args()
     if git("status", "--porcelain"):
         raise SystemExit("Review and commit the files before packaging.")
@@ -111,8 +124,8 @@ def main():
     source = out / "notchscribe-source.zip"
     archive_source(tree, source)
     assets = [source]
-    if args.dmg:
-        assets.append(build_image(source))
+    if args.dmg or args.sparkle:
+        assets.extend(build_image(source, args.sparkle))
     checksums = "".join(f"{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}\n" for f in assets)
     (out / "SHA256SUMS").write_text(checksums, encoding="ascii")
     print(out)

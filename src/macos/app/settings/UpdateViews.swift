@@ -2,6 +2,29 @@ import ApplicationCore
 import EngineMac
 import SwiftUI
 
+struct SparkleSettings: View {
+    @ObservedObject var updater: SparkleUpdates
+    let current: String
+
+    var body: some View {
+        Section("Software updates") {
+            LabeledContent("notchscribe \(current)") {
+                Button(updater.needsAttention ? "Finish Update…" : "Check for Updates…") { updater.check() }
+            }
+            Toggle("Automatically check for updates", isOn: $updater.automatic)
+            Toggle("Download updates automatically and install on quit", isOn: $updater.installOnQuit)
+                .disabled(!updater.automatic)
+            if let problem = updater.problem {
+                Note(problem)
+            } else if updater.installPending {
+                Note("An update is ready. Finish calls, let processing complete and review drafts before quitting.")
+            } else {
+                Note("Checks GitHub for signed updates. Automatic installation waits until you quit notchscribe.")
+            }
+        }
+    }
+}
+
 struct UpdateSettings: View {
     @ObservedObject var updates: UpdateController
 

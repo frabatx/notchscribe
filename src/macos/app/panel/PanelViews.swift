@@ -13,7 +13,20 @@ struct PanelView: View {
             if let prompt = model.prompt { promptBanner(prompt) }
             if model.phase == .idle, model.jobs.next == nil, model.drafts.isEmpty,
                !model.showingNotices, !model.teamsCallActive {
-                UpdateBanner(updates: model.updates) { SettingsWindow.show(model: model) }
+                if let sparkle = model.sparkle {
+                    if let version = sparkle.version {
+                        HStack {
+                            Label("notchscribe \(version) available", systemImage: "arrow.down.circle")
+                            Spacer()
+                            Button(sparkle.installPending ? "Update Details…" : "View Update…") {
+                                if sparkle.installPending { SettingsWindow.show(model: model) }
+                                else { sparkle.check() }
+                            }
+                        }.font(.callout)
+                    }
+                } else {
+                    UpdateBanner(updates: model.updates) { SettingsWindow.show(model: model) }
+                }
             }
             if model.settings.showsCallCard, let card = model.callCard, model.phase == .idle || model.isRecording {
                 CallCardView(model: model, card: card)

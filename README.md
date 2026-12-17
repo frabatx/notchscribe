@@ -161,14 +161,18 @@ assistant account. If you have more than one Claude account,
 
 ### Updates
 
-If you're on 1.1.1 or earlier, install 1.1.2 manually once. From 1.1.2 onward, notchscribe checks for
+If you're on 1.1.1 or earlier, install 1.1.2 manually once. Version 1.1.2 checks for
 stable releases at launch and daily. Right-click the menu bar icon and choose **Check for Updates…**
 to check now. In **Settings → General**, you can turn automatic checks off.
 
 When an update appears, choose **View Update…** to see what's new, then **Download DMG**.
 notchscribe verifies the download before saving it in Downloads. Choose **Show in Finder** and
 [replace the app manually](docs/guide.md#updating-and-uninstalling) when you're ready.
-The app never quits or installs an update on its own.
+Version 1.1.2 and local source builds leave installation to you.
+
+**In development.** Builds with [Sparkle](https://sparkle-project.org/) can download a signed update
+and install it the next time you quit. This is opt-in. You will need to install the first
+[Sparkle-enabled release](docs/guide.md#automatic-installation) manually.
 
 The [step-by-step guide](docs/guide.md#installation-step-by-step) covers setup and removal.
 
@@ -269,7 +273,7 @@ names with hyphens between words, and name Swift files after the type they defin
 | `scripts/build-app.sh` | builds and installs the app. Use `--stage-only` to verify a temporary bundle without installing it |
 | `scripts/check-project-map.py` | checks how well the project map matches notes in a given folder |
 | `scripts/render-showcase.sh` | redraws the pictures of this README, with made-up data |
-| `scripts/package-release.py` | builds the source ZIP, optional disk image and checksums from a clean Git tree |
+| `scripts/package-release.py` | builds the source ZIP, optional disk image, signed update feed and checksums from a clean Git tree |
 
 [AppModel.swift](src/macos/app/AppModel.swift) holds the state that the panel and menu bar observe.
 Follow a recording through [capture and recovery](src/core/application/RecordingSession.swift),
@@ -313,6 +317,9 @@ python3 -m venv .build/dmg-tools
 The script builds from the archived sources in a temporary directory, verifies the mounted app and
 prints the output folder. Run `shasum -a 256 -c SHA256SUMS` there. Packaging does not install or upload anything.
 
+For the macOS update channel, see [testing and signing Sparkle updates](docs/updates.md).
+Maintainers use `--sparkle` for a release with a signed feed. The plain `--dmg` option keeps manual installation.
+
 ## License
 
 The source is available under the [Functional Source License 1.1, ALv2 Future License](LICENSE.md).
@@ -322,3 +329,5 @@ of its release. See the [FSL template](https://fsl.software/FSL-1.1-ALv2.templat
 
 [FluidAudio](https://github.com/FluidInference/FluidAudio), used for transcription and voices, keeps its own license
 (Apache 2.0).
+The macOS bundle includes [Sparkle](https://github.com/sparkle-project/Sparkle) and its license
+in `Contents/Resources/licenses/Sparkle.txt`.

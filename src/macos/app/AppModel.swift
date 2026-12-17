@@ -54,6 +54,14 @@ final class AppModel: ObservableObject {
     }
     let services: AppServices
     let updates = UpdateController(current: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown")
+    private(set) lazy var sparkle: SparkleUpdates? = SparkleUpdates.configured && !offline
+        ? SparkleUpdates { [weak self] in self?.updateBlocked ?? true } : nil
+
+    private var updateBlocked: Bool {
+        if case .review = phase { return true }
+        return isBusy || capture.starting || jobs.next != nil || !drafts.isEmpty || savingNote
+            || transferTask != nil || boardChecking || teamsCallActive
+    }
     /// The preview, its words and the sound meters of the "Media" box
     let media: MediaMonitor
     /// The picture in the "Media" box, or only its choices
