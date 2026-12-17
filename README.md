@@ -286,7 +286,7 @@ Run the full Mac suite with `swift run -c release engine-tests` and the plugin t
 Claude and Codex manifests and the local marketplace together. The build checks that all three match.
 
 Run `python3 -B scripts/package-release.py` from a clean checkout for a source ZIP and `SHA256SUMS`.
-To include the ad hoc signed DMG, use an Apple Silicon Mac with macOS 26, Swift 6.2 or later and Python 3.
+To include the ad hoc signed DMG, use an Apple Silicon Mac with macOS 26, Swift 6.2 or later and Python 3.10 or later.
 Install the packaging tools in a virtual environment and run the same script with `--dmg`.
 
 ```bash

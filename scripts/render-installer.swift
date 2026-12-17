@@ -62,28 +62,32 @@ func label(_ text: String, y: CGFloat, font: NSFont, ink: Int) {
 }
 
 // Finder places the two 112 pt icons at (158, 194) and (482, 194), measured from the top.
+// Leave space at the bottom for Finder's title and optional tab bars.
+let windowHeight = 420
 func background() {
+    let height = CGFloat(windowHeight)
+    let center = height - 194
     NSGradient(colors: [color(0xe4e5ff), color(0xfafaff), color(0xf0f6ff)])!
-        .draw(in: NSRect(x: 0, y: 0, width: 640, height: 368), angle: 76)
-    label("Install notchscribe", y: 291, font: .systemFont(ofSize: 30, weight: .bold), ink: 0x241d50)
-    label("Drag notchscribe into Applications.", y: 260, font: .systemFont(ofSize: 16), ink: 0x454161)
+        .draw(in: NSRect(x: 0, y: 0, width: 640, height: height), angle: 76)
+    label("Install notchscribe", y: height - 77, font: .systemFont(ofSize: 30, weight: .bold), ink: 0x241d50)
+    label("Drag notchscribe into Applications.", y: height - 108, font: .systemFont(ofSize: 16), ink: 0x454161)
     let ink = color(0x5b4ac8)
     ink.setFill()
     for (index, height) in [8, 18, 30, 13, 22, 10].enumerated() {
-        capsule(268 + CGFloat(index) * 9, 174 - CGFloat(height) / 2, 5, CGFloat(height)).fill()
+        capsule(268 + CGFloat(index) * 9, center - CGFloat(height) / 2, 5, CGFloat(height)).fill()
     }
     let arrow = NSBezierPath()
-    arrow.move(to: NSPoint(x: 324, y: 174))
-    arrow.line(to: NSPoint(x: 372, y: 174))
-    arrow.move(to: NSPoint(x: 357, y: 189))
-    arrow.line(to: NSPoint(x: 372, y: 174))
-    arrow.line(to: NSPoint(x: 357, y: 159))
+    arrow.move(to: NSPoint(x: 324, y: center))
+    arrow.line(to: NSPoint(x: 372, y: center))
+    arrow.move(to: NSPoint(x: 357, y: center + 15))
+    arrow.line(to: NSPoint(x: 372, y: center))
+    arrow.line(to: NSPoint(x: 357, y: center - 15))
     arrow.lineCapStyle = .round
     arrow.lineJoinStyle = .round
     arrow.lineWidth = 5
     ink.setStroke()
     arrow.stroke()
-    label("Open the app from Applications, then look in the menu bar.", y: 28,
+    label("Open the app from Applications, then look in the menu bar.", y: height - 323,
           font: .systemFont(ofSize: 14, weight: .medium), ink: 0x484267)
 }
 
@@ -99,7 +103,7 @@ for size in [16, 32, 128, 256, 512] {
 if CommandLine.arguments[2] == "distribution" {
     for scale in [1, 2] {
         let file = scale == 1 ? "background.png" : "background@2x.png"
-        try png(output.appendingPathComponent(file), width: 640 * scale, height: 368 * scale,
+        try png(output.appendingPathComponent(file), width: 640 * scale, height: windowHeight * scale,
                 scale: CGFloat(scale), draw: background)
     }
 }
