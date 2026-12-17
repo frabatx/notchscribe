@@ -97,6 +97,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         model = AppModel()
         model.startBoardChecks()
+        model.updates.$state.sink { state in
+            switch state {
+            case .checked: AppLog.write("Update check completed")
+            case .verified: AppLog.write("Update download verified")
+            case .failed(let reason): AppLog.write("Update failed (\(reason))")
+            default: break
+            }
+        }.store(in: &subscriptions)
+        model.updates.start()
         setUpStatusItem()
         panel = PanelController(model: model, icon: statusItem.button) { [weak self] in self?.showMenu() }
         model.services.notifications.setUp { [weak self] folder in
@@ -329,6 +338,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         settings.keyEquivalent = ","
         menu.addItem(settings)
+        menu.addItem(item("Check for Updates…") { [weak self] in
+            guard let self else { return }
+            SettingsWindow.show(model: self.model)
+            Task { await self.model.updates.check() }
+        })
         menu.addItem(.separator())
         menu.addItem(item("Quit notchscribe") { NSApp.terminate(nil) })
         return menu
