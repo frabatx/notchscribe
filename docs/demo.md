@@ -60,7 +60,7 @@ for credentials and sends a summary, and Marco prepares the demo. Approved tasks
 
 ## Try it in the app
 
-1. [Build the Mac app](guide.md#installation-step-by-step). Open the menu bar icon with a right-click
+1. [Install the Mac app](guide.md#installation-step-by-step). Open the menu bar icon with a right-click
    and choose **Setup guide…**.
 2. Select your assistant. Choose an empty Markdown folder in **Where notes go** to keep the example
    separate from your own notes.
