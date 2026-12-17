@@ -49,8 +49,14 @@ def make_app(source, destination, identifier, key, feed, host=None):
 
 def clear_test_data(identifier):
     # Sparkle's out-of-process tools can create caches outside CFFIXED_USER_HOME.
-    subprocess.run(["defaults", "delete", identifier], capture_output=True)
-    shutil.rmtree(Path.home() / "Library/Caches" / identifier, ignore_errors=True)
+    library = Path.home() / "Library"
+    prefs = library / "Preferences" / (identifier + ".plist")
+    if prefs.is_file():
+        if plistlib.loads(prefs.read_bytes()):
+            subprocess.run(["defaults", "delete", identifier], capture_output=True, check=True)
+        prefs.unlink(missing_ok=True)
+    for subfolder in ["Caches", "HTTPStorages"]:
+        shutil.rmtree(library / subfolder / identifier, ignore_errors=True)
 
 
 def exercise(work, source, host, key, sign, identifier, launch):
@@ -80,7 +86,7 @@ def exercise(work, source, host, key, sign, identifier, launch):
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
-            for scenario in ["opt-out", "busy", "damaged-feed", "damaged-image", "valid"]:
+            for scenario in ["opt-out", "busy", "notify-only", "damaged-feed", "damaged-image", "valid"]:
                 clear_test_data(identifier)
                 requests.clear()
                 xml.write_bytes(damaged if scenario == "damaged-feed" else signed_feed)
@@ -96,6 +102,9 @@ def exercise(work, source, host, key, sign, identifier, launch):
                 print(scenario, result.returncode, result.stdout.strip(), requests, flush=True)
                 if scenario in ("opt-out", "busy"):
                     assert result.returncode == 0 and not requests
+                elif scenario == "notify-only":
+                    assert result.returncode == 0 and "update available" in result.stdout
+                    assert requests == ["/appcast.xml"]
                 else:
                     assert "/appcast.xml" in requests
                     assert ("/update.dmg" in requests) == (scenario != "damaged-feed")

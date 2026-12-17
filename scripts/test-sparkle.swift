@@ -22,7 +22,8 @@ final class UpdateHost: NSObject, NSApplicationDelegate {
         busy = mode == "busy"
         // Model a user choosing automatic installation. The public default must be off.
         guard !updates.installOnQuit else { exit(12) }
-        updates.installOnQuit = true
+        let notifyOnly = mode == "notify-only"
+        if !notifyOnly { updates.installOnQuit = true }
         updates.start()
         if mode == "opt-out" || busy {
             guard updates.automatic == busy else { exit(11) }
@@ -36,9 +37,16 @@ final class UpdateHost: NSObject, NSApplicationDelegate {
             }
             return
         }
-        guard updates.automatic && updates.installOnQuit else { exit(13) }
+        guard updates.automatic && updates.installOnQuit == !notifyOnly else { exit(13) }
         Task {
             for _ in 0..<450 {
+                if notifyOnly, updates.version != nil {
+                    guard !updates.installPending else { exit(17) }
+                    print("update available")
+                    fflush(stdout)
+                    NSApp.terminate(nil)
+                    return
+                }
                 if updates.installPending {
                     busy = true
                     guard updates.shouldDelayQuit else { exit(14) }

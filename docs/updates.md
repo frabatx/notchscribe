@@ -20,7 +20,8 @@ python3 -B scripts/test-sparkle.py "$work/staged/Notchscribe.app" --launch
 The test uses a throwaway Ed25519 key in memory and an HTTP server bound to the Mac's loopback
 address. It copies the staged bundle into a temporary directory, removes the widget and URL handlers,
 and uses a unique bundle identifier. A small AppKit host runs the same updater as the menu bar app.
-It checks the previous opt-out, a simulated busy state and rejection of a modified feed and DMG.
+It checks the previous opt-out, a simulated busy state, the default notification without downloading
+and rejection of a modified feed and DMG.
 For the valid update, Sparkle must replace the host on quit. The test checks the installed version,
 code signature and executable hashes. `--launch` also runs the installed app with fictional data
 in an isolated home directory. The staged build stays in `$work` for inspection.
