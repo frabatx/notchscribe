@@ -25,7 +25,7 @@ The first transcription needs an internet connection to download the models.
 
 ### Install the Mac app
 
-1. Download [notchscribe-1.1.2-arm64.dmg](https://github.com/frabatx/notchscribe/releases/download/v1.1.2/notchscribe-1.1.2-arm64.dmg).
+1. Download [notchscribe-1.1.3-arm64.dmg](https://github.com/frabatx/notchscribe/releases/download/v1.1.3/notchscribe-1.1.3-arm64.dmg).
    If you already have notchscribe, [check where it is installed](#updating-and-uninstalling) first.
 2. Open the DMG in Finder. Drag **Notchscribe** to **Applications** and wait for the copy to finish.
 3. Eject the notchscribe volume. Open **Notchscribe** from Applications and [follow the setup guide](#open-notchscribe-and-follow-the-setup-guide).
@@ -42,19 +42,19 @@ install them when a script runs.
 
 ### Verify a download
 
-Save [SHA256SUMS](https://github.com/frabatx/notchscribe/releases/download/v1.1.2/SHA256SUMS)
+Save [SHA256SUMS](https://github.com/frabatx/notchscribe/releases/download/v1.1.3/SHA256SUMS)
 in the folder containing the file you downloaded. In Terminal, go to that folder and run the matching command.
 
 ```bash
 # Disk image
-grep '  notchscribe-1\.1\.2-arm64\.dmg$' SHA256SUMS | shasum -a 256 -c -
+grep '  notchscribe-1\.1\.3-arm64\.dmg$' SHA256SUMS | shasum -a 256 -c -
 
 # Source ZIP
 grep '  notchscribe-source\.zip$' SHA256SUMS | shasum -a 256 -c -
 ```
 
 Check for the exact filename followed by `OK`. If verification fails, discard the download.
-These checksums cover the two named files. GitHub generates separate archives labeled **Source code**.
+The checksum file covers the DMG, the source ZIP and Sparkle's signed update feed. GitHub generates separate archives labeled **Source code**.
 
 ### Build from source
 
@@ -73,8 +73,8 @@ set.
 
 #### 2. Download notchscribe
 
-Download [notchscribe-source.zip](https://github.com/frabatx/notchscribe/releases/download/v1.1.2/notchscribe-source.zip)
-for version 1.1.2. You can [verify the ZIP](#verify-a-download) before extracting it.
+Download [notchscribe-source.zip](https://github.com/frabatx/notchscribe/releases/download/v1.1.3/notchscribe-source.zip)
+for version 1.1.3. You can [verify the ZIP](#verify-a-download) before extracting it.
 
 Extract the ZIP and find the folder containing `Package.swift` and `scripts/`. In Terminal, type `cd `
 (with the space), drag that folder into the window and press Return. If you cloned the repository,
@@ -147,10 +147,12 @@ automatic Claude discovery.
 
 ### Updating and uninstalling
 
-**On 1.1.1 or earlier**, download 1.1.2 manually using the [installation steps](#install-the-mac-app).
+**On 1.1.3 from the DMG**, see [automatic installation](#automatic-installation) for future updates.
+
+**On 1.1.1 or earlier**, download 1.1.3 manually using the [installation steps](#install-the-mac-app).
 Those versions don't check for updates.
 
-**From 1.1.2**, notchscribe checks GitHub at launch and every 24 hours while running. After an error it
+**Version 1.1.2 and local source builds** check GitHub at launch and every 24 hours while running. After an error the app
 tries again in an hour. It looks for a newer stable release with a matching Apple Silicon DMG and
 checksums. Disable **Automatically check for updates** in **Settings → General** to stop background
 requests. You can still right-click the menu bar icon and choose **Check for Updates…**.
@@ -174,6 +176,22 @@ Keep one copy in the same folder so shortcuts and integrations can still find it
 - In **Skills & connections**, update the plugin for each assistant you use. Restart open assistant sessions.
 - To **uninstall**, quit the app and move your copy of `Notchscribe.app` to the Trash. Your
   [recordings, notes and settings](#where-your-files-are) stay in place.
+
+### Automatic installation
+
+The 1.1.3 DMG is the first release with Sparkle. Install it manually once using the steps above.
+If you build from source with a local certificate, keep rebuilding from source to preserve your signature.
+
+On a Sparkle-enabled build, open **Settings → General → Software updates**. Automatic checks are on by
+default and respect your previous choice. **Download updates automatically and install on quit** is off
+by default. Turn it on to let Sparkle verify the signed feed and disk image, then install the update when
+you quit notchscribe from its menu. Closing the panel leaves the app running. Open notchscribe again to
+use the new version. You can also use **Check for Updates…** to review and install updates yourself.
+
+Finish calls and processing and review pending drafts before updating. If a staged update has to wait,
+quit again after the work is done. If macOS needs authorization, it may ask you to confirm. A Sparkle
+signature verifies the update against the key in your installed copy. macOS can still show security
+warnings or ask again for permissions on an ad hoc build.
 
 ---
 

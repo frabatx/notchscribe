@@ -59,6 +59,12 @@ if buildMac {
         .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.17.7", traits: [])
     ]
     package.targets += [
+        // Official SwiftPM distribution, including the matching feed signing tools.
+        .binaryTarget(
+            name: "Sparkle",
+            url: "https://github.com/sparkle-project/Sparkle/releases/download/2.11.0/Sparkle-for-Swift-Package-Manager.zip",
+            checksum: "f5328479d1cc4474e22ee872b4bba05f1db736490aedf9edfa50cf07f98a6c15"
+        ),
         .target(name: "EngineMac", dependencies: ["EngineCore", "ApplicationCore"], path: "src/macos/engine"),
         // Only the engine process loads the speech models.
         .target(
@@ -73,8 +79,9 @@ if buildMac {
         ),
         .executableTarget(
             name: "Notchscribe",
-            dependencies: ["EngineCore", "ApplicationCore", "EngineMac", "WidgetFeed"],
-            path: "src/macos/app"
+            dependencies: ["EngineCore", "ApplicationCore", "EngineMac", "WidgetFeed", "Sparkle"],
+            path: "src/macos/app",
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),
         // The app writes the feed and renders previews. The sandboxed widget only reads it.
         .target(name: "WidgetFeed", path: "src/macos/widget-feed"),

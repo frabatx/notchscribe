@@ -97,15 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         model = AppModel()
         model.startBoardChecks()
-        model.updates.$state.sink { state in
-            switch state {
-            case .checked: AppLog.write("Update check completed")
-            case .verified: AppLog.write("Update download verified")
-            case .failed(let reason): AppLog.write("Update failed (\(reason))")
-            default: break
-            }
-        }.store(in: &subscriptions)
-        model.updates.start()
+        startUpdates()
         setUpStatusItem()
         panel = PanelController(model: model, icon: statusItem.button) { [weak self] in self?.showMenu() }
         model.services.notifications.setUp { [weak self] folder in
@@ -194,6 +186,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if model.sparkle?.shouldDelayQuit == true {
+            model.notify("Update waiting", detail: "Finish calls, let processing complete and review drafts before quitting.", problem: false)
+            model.showingNotices = true
+            panel.open(pinned: true)
+            return .terminateCancel
+        }
         guard model.isRecording else { return .terminateNow }
         // Close the audio files properly so the recording is not lost
         Task {
@@ -201,6 +199,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
+    }
+
+    private func startUpdates() {
+        if let sparkle = model.sparkle {
+            sparkle.objectWillChange.sink { [weak self] _ in
+                self?.model.objectWillChange.send()
+            }.store(in: &subscriptions)
+            sparkle.start()
+        } else {
+            model.updates.$state.sink { state in
+                switch state {
+                case .checked: AppLog.write("Update check completed")
+                case .verified: AppLog.write("Update download verified")
+                case .failed(let reason): AppLog.write("Update failed (\(reason))")
+                default: break
+                }
+            }.store(in: &subscriptions)
+            model.updates.start()
+        }
     }
 
     // MARK: - Menu bar
@@ -341,7 +358,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(item("Check for Updates…") { [weak self] in
             guard let self else { return }
             SettingsWindow.show(model: self.model)
-            Task { await self.model.updates.check() }
+            if let sparkle = self.model.sparkle { sparkle.check() }
+            else { Task { await self.model.updates.check() } }
         })
         menu.addItem(.separator())
         menu.addItem(item("Quit notchscribe") { NSApp.terminate(nil) })

@@ -12,7 +12,7 @@
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple%20Silicon-M1%20or%20later-555">
   <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white">
   <img alt="Transcription on your Mac" src="https://img.shields.io/badge/transcription-on%20your%20Mac-2ea44f">
-  <img alt="Version 1.1.2" src="https://img.shields.io/badge/version-1.1.2-6f42c1">
+  <img alt="Version 1.1.3" src="https://img.shields.io/badge/version-1.1.3-6f42c1">
 </p>
 
 <p align="center">
@@ -127,15 +127,15 @@ flowchart LR
 
 ## Install
 
-**[Download notchscribe 1.1.2 for Mac](https://github.com/frabatx/notchscribe/releases/download/v1.1.2/notchscribe-1.1.2-arm64.dmg)**
-· [Release notes](https://github.com/frabatx/notchscribe/releases/tag/v1.1.2)
+**[Download notchscribe 1.1.3 for Mac](https://github.com/frabatx/notchscribe/releases/download/v1.1.3/notchscribe-1.1.3-arm64.dmg)**
+· [Release notes](https://github.com/frabatx/notchscribe/releases/tag/v1.1.3)
 · [Verify the download](docs/guide.md#verify-a-download)
 · [Build from source](docs/guide.md#build-from-source)
 
 Requires **Apple Silicon (M1 or later) and macOS 26 or later**. The first transcription downloads
 about 500 MB of models. You can record and transcribe without an assistant.
 
-1. Open `notchscribe-1.1.2-arm64.dmg`. Drag **Notchscribe** onto the **Applications** folder.
+1. Open `notchscribe-1.1.3-arm64.dmg`. Drag **Notchscribe** onto the **Applications** folder.
 2. Eject the disk image. Open **Notchscribe** from Applications.
 3. Follow the setup guide. Allow microphone and screen recording access for calls.
 4. Click the waveform in the **menu bar** or press **⌃⌥N** to open the panel. The icon can change to
@@ -148,7 +148,7 @@ about 500 MB of models. You can record and transcribe without an assistant.
 > Stop if macOS reports malware or a damaged app. See [Apple's guidance](https://support.apple.com/en-us/102445).
 
 Already using a source build in `~/Applications`? [Check the update instructions](docs/guide.md#updating-and-uninstalling)
-first to avoid keeping two copies. The [source ZIP](https://github.com/frabatx/notchscribe/releases/download/v1.1.2/notchscribe-source.zip)
+first to avoid keeping two copies. The [source ZIP](https://github.com/frabatx/notchscribe/releases/download/v1.1.3/notchscribe-source.zip)
 is available separately.
 
 The setup guide includes an optional [example call](docs/demo.md#try-it-in-the-app) that uses an actual
@@ -161,14 +161,20 @@ assistant account. If you have more than one Claude account,
 
 ### Updates
 
-If you're on 1.1.1 or earlier, install 1.1.2 manually once. From 1.1.2 onward, notchscribe checks for
-stable releases at launch and daily. Right-click the menu bar icon and choose **Check for Updates…**
-to check now. In **Settings → General**, you can turn automatic checks off.
+**Using 1.1.2 or earlier?** [Install 1.1.3 manually](docs/guide.md#updating-and-uninstalling) once.
+Version 1.1.2 can download and verify the DMG for you. Finish calls and processing, review pending
+drafts and quit notchscribe before replacing it in the same folder.
 
-When an update appears, choose **View Update…** to see what's new, then **Download DMG**.
-notchscribe verifies the download before saving it in Downloads. Choose **Show in Finder** and
-[replace the app manually](docs/guide.md#updating-and-uninstalling) when you're ready.
-The app never quits or installs an update on its own.
+The 1.1.3 DMG includes [Sparkle](https://sparkle-project.org/). It checks GitHub for new versions
+at launch and daily. Right-click the menu bar icon and choose **Check for Updates…** to check now.
+
+To opt in to [automatic installation](docs/guide.md#automatic-installation), open **Settings → General**
+and turn on **Download updates automatically and install on quit**. Sparkle verifies the signed
+update feed and disk image. The next time you quit notchscribe, it installs the update.
+Closing the panel leaves the app running. You can turn off background checks in the same settings.
+
+**Building from source?** Keep your local signing certificate by [rebuilding from source](docs/guide.md#build-from-source).
+Local builds still offer verified downloads and leave installation to you.
 
 The [step-by-step guide](docs/guide.md#installation-step-by-step) covers setup and removal.
 
@@ -269,7 +275,7 @@ names with hyphens between words, and name Swift files after the type they defin
 | `scripts/build-app.sh` | builds and installs the app. Use `--stage-only` to verify a temporary bundle without installing it |
 | `scripts/check-project-map.py` | checks how well the project map matches notes in a given folder |
 | `scripts/render-showcase.sh` | redraws the pictures of this README, with made-up data |
-| `scripts/package-release.py` | builds the source ZIP, optional disk image and checksums from a clean Git tree |
+| `scripts/package-release.py` | builds the source ZIP, optional disk image, signed update feed and checksums from a clean Git tree |
 
 [AppModel.swift](src/macos/app/AppModel.swift) holds the state that the panel and menu bar observe.
 Follow a recording through [capture and recovery](src/core/application/RecordingSession.swift),
@@ -313,6 +319,9 @@ python3 -m venv .build/dmg-tools
 The script builds from the archived sources in a temporary directory, verifies the mounted app and
 prints the output folder. Run `shasum -a 256 -c SHA256SUMS` there. Packaging does not install or upload anything.
 
+For the macOS update channel, see [testing and signing Sparkle updates](docs/updates.md).
+Maintainers use `--sparkle` for a release with a signed feed. The plain `--dmg` option keeps manual installation.
+
 ## License
 
 The source is available under the [Functional Source License 1.1, ALv2 Future License](LICENSE.md).
@@ -322,3 +331,5 @@ of its release. See the [FSL template](https://fsl.software/FSL-1.1-ALv2.templat
 
 [FluidAudio](https://github.com/FluidInference/FluidAudio), used for transcription and voices, keeps its own license
 (Apache 2.0).
+The macOS bundle includes [Sparkle](https://github.com/sparkle-project/Sparkle) and its license
+in `Contents/Resources/licenses/Sparkle.txt`.

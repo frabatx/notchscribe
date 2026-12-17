@@ -10,14 +10,14 @@ FLAGS=(-c release)
 IDENTITY="${NOTCHSCRIBE_SIGN_IDENTITY:-}"
 if [[ $# == 1 && "$1" == --stage-only ]]; then
   MODE=stage
-elif [[ $# == 2 && "$1" == --distribution ]]; then
+elif [[ "${1:-}" == --distribution && ( $# == 2 || ( $# == 3 && "${3:-}" == --sparkle ) ) ]]; then
   MODE=distribution
   # Never put a personal certificate or debug information in the free download.
   IDENTITY=-
   FLAGS+=(--force-resolved-versions -debug-info-format none)
   mkdir "$2"
 elif [[ $# != 0 ]]; then
-  echo "Usage: $0 [--stage-only | --distribution NEW_DIRECTORY]" >&2
+  echo "Usage: $0 [--stage-only | --distribution NEW_DIRECTORY [--sparkle]]" >&2
   exit 2
 fi
 for LOCAL_IDENTITY in "Notchscribe Local Signing" "Notchscribe firma locale"; do
@@ -43,6 +43,16 @@ rm -rf "$WORK/Notchscribe.iconset"
 LICENSES="$STAGE/Contents/Resources/licenses"
 mkdir "$LICENSES"
 cp LICENSE.md "$LICENSES/notchscribe.md"
+SPARKLE=(.build/artifacts/*/Sparkle)
+if [[ ${#SPARKLE[@]} != 1 || ! -f "${SPARKLE[0]}/LICENSE" ]]; then
+  echo "Expected a single Sparkle SDK from SwiftPM." >&2
+  exit 1
+fi
+cp "${SPARKLE[0]}/LICENSE" "$LICENSES/Sparkle.txt"
+# Preserve Sparkle's signed helpers, executable modes and framework links.
+mkdir "$STAGE/Contents/Frameworks"
+ditto .build/release/Sparkle.framework "$STAGE/Contents/Frameworks/Sparkle.framework"
+codesign --verify --deep --strict "$STAGE/Contents/Frameworks/Sparkle.framework"
 cp .build/checkouts/FluidAudio/LICENSE "$LICENSES/FluidAudio.txt"
 cp -R .build/checkouts/FluidAudio/ThirdPartyLicenses "$LICENSES/"
 cp .build/release/Notchscribe "$STAGE/Contents/MacOS/Notchscribe"
@@ -60,8 +70,8 @@ cat > "$STAGE/Contents/Info.plist" <<'PLIST'
     <key>CFBundleExecutable</key><string>Notchscribe</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleIconFile</key><string>Notchscribe.icns</string>
-    <key>CFBundleShortVersionString</key><string>1.1.2</string>
-    <key>CFBundleVersion</key><string>3</string>
+    <key>CFBundleShortVersionString</key><string>1.1.3</string>
+    <key>CFBundleVersion</key><string>4</string>
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>LSUIElement</key><true/>
     <key>CFBundleURLTypes</key>
@@ -83,6 +93,8 @@ PLIST
 
 if [[ $MODE != distribution ]]; then
   plutil -insert NotchscribeSourceBuild -bool YES "$STAGE/Contents/Info.plist"
+elif [[ ${3:-} == --sparkle ]]; then
+  python3 -B scripts/sparkle.py "$STAGE/Contents/Info.plist"
 fi
 APP_VERSION="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$STAGE/Contents/Info.plist")"
 
