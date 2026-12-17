@@ -4,21 +4,47 @@
 # first versions, "Notchscribe firma locale") if it is in the keychain, otherwise ad-hoc. A certificate keeps the microphone and screen permissions across builds;
 # with ad-hoc signing macOS asks for them again after every build.
 set -euo pipefail
+cd "$(dirname "$0")/.."
+MODE=install
+FLAGS=(-c release)
 IDENTITY="${NOTCHSCRIBE_SIGN_IDENTITY:-}"
+if [[ $# == 1 && "$1" == --stage-only ]]; then
+  MODE=stage
+elif [[ $# == 2 && "$1" == --distribution ]]; then
+  MODE=distribution
+  # Never put a personal certificate or debug information in the free download.
+  IDENTITY=-
+  FLAGS+=(--force-resolved-versions -debug-info-format none)
+  mkdir "$2"
+elif [[ $# != 0 ]]; then
+  echo "Usage: $0 [--stage-only | --distribution NEW_DIRECTORY]" >&2
+  exit 2
+fi
 for LOCAL_IDENTITY in "Notchscribe Local Signing" "Notchscribe firma locale"; do
   if [ -z "$IDENTITY" ] && security find-identity -p codesigning 2>/dev/null | grep -q "\"$LOCAL_IDENTITY\""; then
     IDENTITY="$LOCAL_IDENTITY"
   fi
 done
-cd "$(dirname "$0")/.."
-
-swift build -c release --product notchscribe-engine
-swift build -c release --product Notchscribe
-swift build -c release --product NotchscribeWidget
+for product in notchscribe-engine Notchscribe NotchscribeWidget; do
+  swift build "${FLAGS[@]}" --product "$product"
+done
 
 APP="$HOME/Applications/Notchscribe.app"
-STAGE="$(mktemp -d)/Notchscribe.app"
+if [[ $MODE == distribution ]]; then
+  WORK="$2"
+else
+  WORK="$(mktemp -d)"
+fi
+STAGE="$WORK/Notchscribe.app"
 mkdir -p "$STAGE/Contents/MacOS" "$STAGE/Contents/Resources"
+swift scripts/render-installer.swift "$WORK" "$MODE"
+iconutil -c icns "$WORK/Notchscribe.iconset" -o "$STAGE/Contents/Resources/Notchscribe.icns"
+rm -rf "$WORK/Notchscribe.iconset"
+LICENSES="$STAGE/Contents/Resources/licenses"
+mkdir "$LICENSES"
+cp LICENSE.md "$LICENSES/notchscribe.md"
+cp .build/checkouts/FluidAudio/LICENSE "$LICENSES/FluidAudio.txt"
+cp -R .build/checkouts/FluidAudio/ThirdPartyLicenses "$LICENSES/"
 cp .build/release/Notchscribe "$STAGE/Contents/MacOS/Notchscribe"
 # The engine travels with the app: transcription, voices and the commands the skills run (the guide links it in
 # ~/.local/bin as `notchscribe-engine` when there is none)
@@ -33,8 +59,9 @@ cat > "$STAGE/Contents/Info.plist" <<'PLIST'
     <key>CFBundleDisplayName</key><string>notchscribe</string>
     <key>CFBundleExecutable</key><string>Notchscribe</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.1.0</string>
-    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleIconFile</key><string>Notchscribe.icns</string>
+    <key>CFBundleShortVersionString</key><string>1.1.1</string>
+    <key>CFBundleVersion</key><string>2</string>
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>LSUIElement</key><true/>
     <key>CFBundleURLTypes</key>
@@ -109,6 +136,10 @@ cat > "$ENTITLEMENTS" <<'PLIST'
 </dict>
 </plist>
 PLIST
+if [[ $MODE == distribution ]]; then
+  strip -S -x "$STAGE/Contents/MacOS/Notchscribe" "$STAGE/Contents/MacOS/notchscribe-engine" \
+    "$WIDGET/Contents/MacOS/NotchscribeWidget"
+fi
 codesign --force --sign "${IDENTITY:--}" --identifier it.frabatx.notchscribe.widget --entitlements "$ENTITLEMENTS" "$WIDGET"
 rm -f "$ENTITLEMENTS"
 
@@ -117,7 +148,7 @@ codesign --force --sign "${IDENTITY:--}" --identifier it.frabatx.notchscribe "$S
 echo "Signed with: ${IDENTITY:-ad-hoc (macOS will ask for the permissions again)}"
 
 codesign --verify --deep --strict "$STAGE"
-if [[ "${1:-}" == "--stage-only" ]]; then
+if [[ $MODE != install ]]; then
   echo "Staged: $STAGE"
   exit 0
 fi

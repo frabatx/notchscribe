@@ -65,9 +65,9 @@ recording can use the microphone alone.
 
 ### macOS asks for the permissions again after every update
 
-That happens when the app is signed without a certificate. Create the "Notchscribe Local Signing" certificate
-([step 3 of the installation](guide.md#3-create-a-certificate-recommended)) and build again: from then on the
-permissions stay.
+The DMG uses an ad hoc signature, so macOS can ask for permissions again after an update.
+For source builds, [use the same local certificate](guide.md#3-create-a-certificate-recommended)
+each time to help macOS recognize the updated app.
 
 ### Screen recording stays grey in the setup guide
 
@@ -87,7 +87,7 @@ Yes, from Terminal: `notchscribe-engine path/to/video.mp4` makes a new folder na
 formats macOS can't read you also need ffmpeg (`brew install ffmpeg`).
 
 If Terminal says `command not found`: the command is there only if you installed it in the setup guide's
-[**Skills & connections**](guide.md#5-open-notchscribe-and-follow-the-setup-guide) step (**Install**, next to
+[**Skills & connections**](guide.md#open-notchscribe-and-follow-the-setup-guide) step (**Install**, next to
 "notchscribe-engine command"). If you did, your Terminal doesn't look in `~/.local/bin`: type
 `~/.local/bin/notchscribe-engine` instead, or add that folder to your PATH.
 

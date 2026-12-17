@@ -1,4 +1,4 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.1
 import PackageDescription
 
 // The core build must not even resolve the model package. scripts/test-core.sh runs
@@ -54,7 +54,9 @@ if buildMac {
         .executable(name: "NotchscribeWidget", targets: ["NotchscribeWidget"]),
     ]
     package.dependencies = [
-        .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.17.7")
+        // Only ASR and diarization are used. Skip the prebuilt NeMo text-to-speech
+        // normalizer, which also embeds paths from its upstream build machine.
+        .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.17.7", traits: [])
     ]
     package.targets += [
         .target(name: "EngineMac", dependencies: ["EngineCore", "ApplicationCore"], path: "src/macos/engine"),

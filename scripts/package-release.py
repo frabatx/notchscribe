@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Build release assets from a clean Git tree, without installing or publishing."""
+import argparse
+import hashlib
+import os
+import platform
+import plistlib
+import subprocess
+import tempfile
+from pathlib import Path
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args], cwd=ROOT).decode().strip()
+
+
+def archive_source(tree, source):
+    # Archive the tree, not the commit. This also leaves the commit ID out of the ZIP comment.
+    git("archive", "--format=zip", "--prefix=notchscribe/", "-o", str(source), tree)
+    with ZipFile(source) as archive:
+        files = {f.filename[len("notchscribe/"):] for f in archive.infolist() if not f.is_dir()}
+        if archive.comment or files != set(git("ls-tree", "-r", "--name-only", tree).splitlines()):
+            raise SystemExit("Unexpected ZIP contents.")
+        if any(set(Path(p).parts) & {".git", ".build", "tmp", "privato", "__pycache__", ".DS_Store"} for p in files):
+            raise SystemExit("Local files found in the ZIP.")
+        if archive.testzip() is not None:
+            raise SystemExit("ZIP integrity check failed.")
+
+
+def verify_image(image, mount):
+    subprocess.run(["hdiutil", "verify", image], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(["hdiutil", "attach", "-readonly", "-nobrowse", "-mountpoint", mount, image], check=True)
+    try:
+        app = mount / "Notchscribe.app"
+        if os.readlink(mount / "Applications") != "/Applications":
+            raise SystemExit("Unexpected Applications shortcut.")
+        subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
+        binaries = [
+            app / "Contents/MacOS/Notchscribe",
+            app / "Contents/MacOS/notchscribe-engine",
+            app / "Contents/PlugIns/NotchscribeWidget.appex/Contents/MacOS/NotchscribeWidget",
+        ]
+        # Inspect actual Mach-O bytes, including paths omitted by the strings tool.
+        for binary in binaries:
+            data = binary.read_bytes()
+            if b"/Users/" in data or os.fsencode(Path.home()) in data:
+                raise SystemExit(f"User path embedded in {binary.name}.")
+            if subprocess.check_output(["lipo", "-archs", binary]).strip() != b"arm64":
+                raise SystemExit(f"Expected an Apple Silicon executable for {binary.name}.")
+            details = subprocess.run(["codesign", "-dv", binary], capture_output=True, check=True)
+            if b"Signature=adhoc" not in details.stderr:
+                raise SystemExit(f"Expected an ad hoc signature on {binary.name}.")
+    finally:
+        subprocess.run(["hdiutil", "detach", mount], check=True)
+
+
+def build_image(source):
+    if platform.system() != "Darwin" or platform.machine() != "arm64":
+        raise SystemExit("Build the disk image on an Apple Silicon Mac.")
+    try:
+        import dmgbuild
+    except ImportError:
+        raise SystemExit("Install scripts/dmg-requirements.txt in the release environment first.")
+    # SwiftPM can embed absolute resource paths. Build only the archived files,
+    # under a fresh directory outside the developer's home folder.
+    with tempfile.TemporaryDirectory(prefix="notchscribe-", dir="/private/tmp") as tmp:
+        work = Path(tmp)
+        subprocess.run(["ditto", "-x", "-k", source, work], check=True)
+        staged = work / "staged"
+        subprocess.run(["./scripts/build-app.sh", "--distribution", staged],
+                       cwd=work / "notchscribe", check=True)
+        app = staged / "Notchscribe.app"
+        version = plistlib.loads((app / "Contents/Info.plist").read_bytes())["CFBundleShortVersionString"]
+        image = source.parent / f"notchscribe-{version}-arm64.dmg"
+        dmgbuild.build_dmg(str(image), "notchscribe", settings={
+            "format": "UDZO",
+            "files": [str(app)],
+            "symlinks": {"Applications": "/Applications"},
+            "icon": str(app / "Contents/Resources/Notchscribe.icns"),
+            "background": str(staged / "background.png"),
+            "window_rect": ((160, 140), (640, 368)),
+            "icon_size": 112,
+            "text_size": 14,
+            "icon_locations": {app.name: (158, 194), "Applications": (482, 194)},
+        })
+        verify_image(image, work / "mounted")
+        return image
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dmg", action="store_true", help="Also build and verify the macOS disk image.")
+    args = parser.parse_args()
+    if git("status", "--porcelain"):
+        raise SystemExit("Review and commit the files before packaging.")
+    tree = git("rev-parse", "HEAD^{tree}")
+    folder = ROOT / "tmp"
+    folder.mkdir(exist_ok=True)
+    out = Path(tempfile.mkdtemp(prefix=f"release-{tree[:10]}-", dir=folder))
+    source = out / "notchscribe-source.zip"
+    archive_source(tree, source)
+    assets = [source]
+    if args.dmg:
+        assets.append(build_image(source))
+    checksums = "".join(f"{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}\n" for f in assets)
+    (out / "SHA256SUMS").write_text(checksums, encoding="ascii")
+    print(out)
+
+
+if __name__ == "__main__":
+    main()

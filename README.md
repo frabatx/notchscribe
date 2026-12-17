@@ -12,14 +12,14 @@
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple%20Silicon-M1%20or%20later-555">
   <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white">
   <img alt="Transcription on your Mac" src="https://img.shields.io/badge/transcription-on%20your%20Mac-2ea44f">
-  <img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-6f42c1">
+  <img alt="Version 1.1.1" src="https://img.shields.io/badge/version-1.1.1-6f42c1">
 </p>
 
 <p align="center">
+  <a href="#install"><b>Download for Mac</b></a> ·
   <a href="docs/demo.md">See the demo</a> ·
   <a href="#what-it-does">What it does</a> ·
   <a href="#how-it-works">How it works</a> ·
-  <a href="#install">Install</a> ·
   <a href="#your-data">Your data</a> ·
   <a href="docs/guide.md">Guide</a> ·
   <a href="docs/faq.md">FAQ</a>
@@ -127,28 +127,29 @@ flowchart LR
 
 ## Install
 
-**[Download the v1.1.0 source ZIP](https://github.com/frabatx/notchscribe/releases/download/v1.1.0/notchscribe-source.zip)**
-· [Release notes](https://github.com/frabatx/notchscribe/releases/tag/v1.1.0)
-· [SHA256SUMS](https://github.com/frabatx/notchscribe/releases/download/v1.1.0/SHA256SUMS)
+**[Download notchscribe 1.1.1 for Mac](https://github.com/frabatx/notchscribe/releases/download/v1.1.1/notchscribe-1.1.1-arm64.dmg)**
+· [Release notes](https://github.com/frabatx/notchscribe/releases/tag/v1.1.1)
+· [Verify the download](docs/guide.md#verify-a-download)
+· [Build from source](docs/guide.md#build-from-source)
 
-This demo ships as **source code**. There is no prebuilt, Apple-notarized download.
-Use an Apple Silicon Mac (M1 or later) with **macOS 26** or later, Command Line Tools with the macOS 26
-SDK and room for the build, models and recordings. A full Xcode installation is optional.
+Requires **Apple Silicon (M1 or later) and macOS 26 or later**. The first transcription downloads
+about 500 MB of models. You can record and transcribe without an assistant.
 
-1. Run `xcode-select --install` in Terminal if you need the developer tools. Wait for installation to finish.
-2. Extract the source ZIP. Type `cd ` in Terminal, drag the extracted folder into the window and press Return.
-3. For more consistent permissions across builds, follow the
-   [optional certificate step](docs/guide.md#3-create-a-certificate-recommended) before building.
-4. Build and launch from that folder.
+1. Open `notchscribe-1.1.1-arm64.dmg`. Drag **Notchscribe** onto the **Applications** folder.
+2. Eject the disk image. Open **Notchscribe** from Applications.
+3. Follow the setup guide. Allow microphone and screen recording access for calls.
+4. Click the waveform in the **menu bar** or press **⌃⌥N** to open the panel. The icon can change to
+   a bell during use. There is no Dock icon. Right-click the menu bar icon to reopen **Setup guide…**.
 
-```bash
-./scripts/build-app.sh
-open ~/Applications/Notchscribe.app
-```
+> [!IMPORTANT]
+> This build has an ad hoc signature and **is not notarized by Apple**. macOS may block the first launch.
+> If you trust this release and the warning is about an unidentified developer or missing notarization,
+> go to **System Settings → Privacy & Security → Open Anyway** after trying to open the app.
+> Stop if macOS reports malware or a damaged app. See [Apple's guidance](https://support.apple.com/en-us/102445).
 
-Look for the waveform icon in the **menu bar**. There is no Dock icon. Click the icon or press **⌃⌥N**
-for the panel. Right-click for **Setup guide…** or **Task board**. The first build and model downloads
-need internet access. You can record and transcribe without an assistant.
+Already using a source build in `~/Applications`? [Check the update instructions](docs/guide.md#updating-and-uninstalling)
+first to avoid keeping two copies. The [source ZIP](https://github.com/frabatx/notchscribe/releases/download/v1.1.1/notchscribe-source.zip)
+is available separately.
 
 The setup guide includes an optional [example call](docs/demo.md#try-it-in-the-app) that uses an actual
 assistant account. If you have more than one Claude account,
@@ -158,7 +159,6 @@ assistant account. If you have more than one Claude account,
   <img src="docs/readme/guide.gif" alt="The steps of the setup guide" width="720">
 </p>
 
-Review any pending drafts and finish recording before [updating](docs/guide.md#updating-and-uninstalling).
 The [step-by-step guide](docs/guide.md#installation-step-by-step) covers setup and removal.
 
 ## Learn more
@@ -254,7 +254,7 @@ names with hyphens between words, and name Swift files after the type they defin
 | `scripts/build-app.sh` | builds and installs the app. Use `--stage-only` to verify a temporary bundle without installing it |
 | `scripts/check-project-map.py` | checks how well the project map matches notes in a given folder |
 | `scripts/render-showcase.sh` | redraws the pictures of this README, with made-up data |
-| `scripts/package-demo.py` | packages the reviewed source tree and demo without Git history |
+| `scripts/package-release.py` | builds the source ZIP, optional disk image and checksums from a clean Git tree |
 
 [AppModel.swift](src/macos/app/AppModel.swift) holds the state that the panel and menu bar observe.
 Follow a recording through [capture and recovery](src/core/application/RecordingSession.swift),
@@ -285,9 +285,18 @@ Run the full Mac suite with `swift run -c release engine-tests` and the plugin t
 `python3 -B -m unittest discover -s tests/plugin`. When changing the plugin, bump the version in the
 Claude and Codex manifests and the local marketplace together. The build checks that all three match.
 
-To package a reviewed, clean checkout, run `python3 -B scripts/package-demo.py`. The output directory
-contains `notchscribe-source.zip` and `SHA256SUMS`. Run `shasum -a 256 -c SHA256SUMS` there to check
-the ZIP. The script does not install or upload anything.
+Run `python3 -B scripts/package-release.py` from a clean checkout for a source ZIP and `SHA256SUMS`.
+To include the ad hoc signed DMG, use an Apple Silicon Mac with macOS 26, Swift 6.2 or later and Python 3.
+Install the packaging tools in a virtual environment and run the same script with `--dmg`.
+
+```bash
+python3 -m venv .build/dmg-tools
+.build/dmg-tools/bin/python3 -m pip install -r scripts/dmg-requirements.txt
+.build/dmg-tools/bin/python3 -B scripts/package-release.py --dmg
+```
+
+The script builds from the archived sources in a temporary directory, verifies the mounted app and
+prints the output folder. Run `shasum -a 256 -c SHA256SUMS` there. Packaging does not install or upload anything.
 
 ## License
 
