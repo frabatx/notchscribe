@@ -15,15 +15,52 @@ every day and where your files are. Questions and problems are in the [FAQ](faq.
 | | |
 |---|---|
 | **Mac** | Apple Silicon (M1 or later) with **macOS 26** or later |
-| **Developer tools** | Apple's Command Line Tools with Swift 6 and the macOS 26 SDK. A full Xcode installation is optional. |
-| **Space** | Allow several GB for dependencies, compilation, models and your recordings. |
+| **Developer tools** | The DMG needs no compiler. Building from source needs Apple's Command Line Tools with Swift 6.2 and the macOS 26 SDK. |
+| **Space** | Allow about 500 MB for models and extra space for your recordings. A source build needs several more GB. |
 | **An assistant for the notes** | **Claude Code** (with a Claude subscription or an Anthropic API key) or **Codex** with a ChatGPT account (notchscribe uses the newest Codex on your Mac: the command for Terminal or the one inside the ChatGPT app). Without an assistant the app still records and transcribes, but it doesn't write the note |
 | **Where to keep the notes** (optional) | Obsidian, any folder, or Notion |
 
-For a quick look, [follow the sample meeting](demo.md). The steps below build the application from source.
-The first build and model downloads require internet access.
+For a quick look, [follow the sample meeting](demo.md). Choose **one** installation method below.
+The first transcription needs an internet connection to download the models.
 
-### 1. Install the developer tools
+### Install the Mac app
+
+1. Download [notchscribe-1.1.1-arm64.dmg](https://github.com/frabatx/notchscribe/releases/download/v1.1.1/notchscribe-1.1.1-arm64.dmg).
+   If you already have notchscribe, [check where it is installed](#updating-and-uninstalling) first.
+2. Open the DMG in Finder. Drag **Notchscribe** to **Applications** and wait for the copy to finish.
+3. Eject the notchscribe volume. Open **Notchscribe** from Applications and [follow the setup guide](#open-notchscribe-and-follow-the-setup-guide).
+
+The app is signed ad hoc. Apple has not verified the developer or notarized this build.
+If macOS blocks it for that reason, first check the download and decide whether you trust the source.
+After trying to open the copied app, you can choose **System Settings → Privacy & Security → Open Anyway**
+and confirm the prompt for Notchscribe. Managed Macs may restrict this option.
+Keep Gatekeeper enabled. Stop if macOS reports malware, damage or tampering.
+[Apple explains the different warnings](https://support.apple.com/en-us/102445).
+
+The optional task scripts need Python 3. On a Mac without Apple's Command Line Tools, macOS may offer to
+install them when a script runs.
+
+### Verify a download
+
+Save [SHA256SUMS](https://github.com/frabatx/notchscribe/releases/download/v1.1.1/SHA256SUMS)
+in the folder containing the file you downloaded. In Terminal, go to that folder and run the matching command.
+
+```bash
+# Disk image
+grep '  notchscribe-1\.1\.1-arm64\.dmg$' SHA256SUMS | shasum -a 256 -c -
+
+# Source ZIP
+grep '  notchscribe-source\.zip$' SHA256SUMS | shasum -a 256 -c -
+```
+
+Check for the exact filename followed by `OK`. If verification fails, discard the download.
+These checksums cover the two named files. GitHub generates separate archives labeled **Source code**.
+
+### Build from source
+
+Skip these four steps if you installed the DMG.
+
+#### 1. Install the developer tools
 
 Open **Terminal** (find it with Spotlight, ⌘ Space) and type:
 
@@ -34,28 +71,19 @@ xcode-select --install
 A macOS window opens: choose **Install** and wait until it's done. If it says they're already installed, you're all
 set.
 
-### 2. Download notchscribe
+#### 2. Download notchscribe
 
-Download [notchscribe-source.zip](https://github.com/frabatx/notchscribe/releases/download/v1.1.0/notchscribe-source.zip)
-for version 1.1.0. To check the download before extracting it, save
-[SHA256SUMS](https://github.com/frabatx/notchscribe/releases/download/v1.1.0/SHA256SUMS) in the same folder.
-In Terminal, run the following command from that folder and check that it prints `notchscribe-source.zip: OK`.
-
-```bash
-shasum -a 256 -c SHA256SUMS
-```
-
-The checksum applies to `notchscribe-source.zip`. GitHub generates separate archives labeled **Source code**.
+Download [notchscribe-source.zip](https://github.com/frabatx/notchscribe/releases/download/v1.1.1/notchscribe-source.zip)
+for version 1.1.1. You can [verify the ZIP](#verify-a-download) before extracting it.
 
 Extract the ZIP and find the folder containing `Package.swift` and `scripts/`. In Terminal, type `cd `
 (with the space), drag that folder into the window and press Return. If you cloned the repository,
 use the same steps from your checkout.
 
-### 3. Create a certificate (recommended)
+#### 3. Create a certificate (recommended)
 
-macOS ties permissions (microphone, screen recording) to the app's signature. With a certificate of your own, the
-permissions survive when you update notchscribe; without one, macOS asks for them again after every update. It takes
-two minutes:
+macOS uses the app's signature to recognize it. Signing successive source builds with the same local
+certificate helps preserve microphone and screen recording permissions.
 
 1. Open **Keychain Access** (with Spotlight).
 2. From the **Keychain Access** menu choose **Certificate Assistant** › **Create a Certificate…**
@@ -65,7 +93,7 @@ two minutes:
 The script in the next step finds it on its own. If you already have an Apple developer certificate, you can use that
 instead: `export NOTCHSCRIBE_SIGN_IDENTITY="certificate name"` before step 4.
 
-### 4. Build and install
+#### 4. Build and install
 
 In Terminal, inside the notchscribe folder:
 
@@ -76,7 +104,9 @@ In Terminal, inside the notchscribe folder:
 The first time it takes a few minutes (it downloads the libraries and builds everything). When it's done, the app is
 in `~/Applications/Notchscribe.app`.
 
-### 5. Open notchscribe and follow the setup guide
+### Open notchscribe and follow the setup guide
+
+If you installed from the DMG, open Notchscribe from Applications. For a source build, run this command.
 
 ```bash
 open ~/Applications/Notchscribe.app
@@ -117,12 +147,17 @@ automatic Claude discovery.
 
 ### Updating and uninstalling
 
-- **Update** after finishing your recording and reviewing any pending draft. Quit the app, download the new version
-  (or run `git pull`), then run `./scripts/build-app.sh` and reopen the app. In **Skills & connections**, update
-  the plugin for each assistant you use. Restart open assistant sessions to pick up the new commands.
-  Run `./scripts/build-app.sh --stage-only` to build and verify a copy without replacing your installed app.
-- **Uninstall:** quit notchscribe from the icon menu and move `~/Applications/Notchscribe.app` to the Trash. Your data
-  stays where it is (see [Where your files are](#where-your-files-are)): delete it only if you don't need it anymore.
+Finish any recording, review pending drafts and quit notchscribe from its menu bar icon before updating.
+Keep one copy in the same folder so shortcuts and integrations can still find it.
+
+- **DMG:** drag the new app over your installed copy, choose **Replace**, eject the image and reopen the app.
+  If switching from a source build in `~/Applications`, drag onto that folder in Finder instead of the
+  DMG's Applications shortcut. macOS may ask for permissions again.
+- **Source build:** update the source, run `./scripts/build-app.sh` and reopen `~/Applications/Notchscribe.app`.
+  Use `--stage-only` to verify a temporary bundle without replacing the installed app.
+- In **Skills & connections**, update the plugin for each assistant you use. Restart open assistant sessions.
+- To **uninstall**, quit the app and move your copy of `Notchscribe.app` to the Trash. Your
+  [recordings, notes and settings](#where-your-files-are) stay in place.
 
 ---
 
@@ -307,14 +342,15 @@ During the call Claude reads the live captions and the screen; once the call is 
 this connection the call reaches Claude only when you ask it something.
 
 The setup guide doesn't connect the Claude desktop app. To do it by hand, add this to
-`~/Library/Application Support/Claude/claude_desktop_config.json` (replace `you` with your user name; if the file
-already has `mcpServers`, add only the `notchscribe` entry), then restart the Claude app:
+`~/Library/Application Support/Claude/claude_desktop_config.json` and restart the Claude app. The example uses the DMG installation.
+For a source build, use the absolute path under your home folder instead. If the file already has
+`mcpServers`, add only the `notchscribe` entry.
 
 ```json
 {
   "mcpServers": {
     "notchscribe": {
-      "command": "/Users/you/Applications/Notchscribe.app/Contents/MacOS/notchscribe-engine",
+      "command": "/Applications/Notchscribe.app/Contents/MacOS/notchscribe-engine",
       "args": ["mcp"]
     }
   }
