@@ -13,6 +13,11 @@ namespace Notchscribe.Desktop;
 // Render the same controls used by the desktop demo, with synthetic content.
 internal static class PreviewExport
 {
+    private sealed class PendingPicker : PreviewDevice
+    {
+        internal override void Send(Request command, int token = 0, string value = "") { }
+    }
+
     private static void RenderAppIcon(string directory)
     {
         var folder = Directory.CreateDirectory(Path.Combine(directory, "Studio.iconset"));
@@ -123,6 +128,17 @@ internal static class PreviewExport
                 {
                     if (!state) throw new InvalidOperationException(text);
                     Console.WriteLine("OK " + text);
+                }
+                if (OperatingSystem.IsMacOS())
+                {
+                    var request = new RecordView();
+                    request.Media.Attach(host, new PendingPicker());
+                    request.Media.SetOpen(true);
+                    Click(request.Media.StartPreview);
+                    Check(request.KeepOpen, "hold while choosing a display");
+                    Click(request.Media.Collapse);
+                    Check(!request.KeepOpen, "cancelled picker releases the panel");
+                    request.Media.Release();
                 }
                 var record = left.Recording;
                 Click(record.StartButton);

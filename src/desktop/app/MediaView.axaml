@@ -21,7 +21,7 @@
    </Border>
    <TextBlock Classes="small" x:Name="Summary" TextWrapping="Wrap" LineHeight="15"/>
    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="7">
-    <TextBlock Text="Screen or app"/>
+    <TextBlock x:Name="SourceLabel" Text="Screen or app"/>
     <Button Classes="pick" x:Name="SourceButton" Grid.Column="1" ClipToBounds="True" Click="SourceMenu">
      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="3">
       <TextBlock x:Name="SourceName" Text="Main screen" TextTrimming="CharacterEllipsis"/>

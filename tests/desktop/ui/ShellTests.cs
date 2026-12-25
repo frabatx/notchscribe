@@ -16,6 +16,11 @@ internal static class ShellTests
         var rows = await DesktopCore.ReadTranscriptAsync(sample);
         if (rows.Length != 2 || rows[0].Name != "You" || rows[1].Timestamp != "1:02:03" || rows[1].Text != "Sì.")
             throw new Exception("Swift transcript contract failed");
+        // The request and response must both fit through a pipe even when bigger than its buffer.
+        var body = string.Concat(Enumerable.Repeat("**Guest** [00:01]\n: A longer sample line.\n", 5000));
+        using var longCall = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("## Transcript\n" + body));
+        if ((await DesktopCore.ReadTranscriptAsync(longCall)).Length != 5000)
+            throw new Exception("Incomplete transcript");
         Console.WriteLine("Passed transcript test");
     }
 
@@ -114,6 +119,14 @@ internal static class ShellTests
             else
             {
                 Check(TrayIcon.GetIcons(Application.Current!)?.Count == 1, "tray registered");
+                var other = new Window { Width = 120, Height = 80, ShowInTaskbar = false };
+                other.Show();
+                other.Activate();
+                await Task.Delay(250);
+                Check(!host.Window.IsVisible, "activating another window hides the tray panel");
+                other.Close();
+                host.Open();
+                await Frame(true);
                 Click(view.DraftTab);
             }
             await Frame(OperatingSystem.IsWindows());

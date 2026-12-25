@@ -1,0 +1,36 @@
+#!/bin/sh
+# Build a separate, ad hoc signed preview. Never install it or stop the Mac app.
+set -eu
+cd "$(dirname "$0")/.."
+if [ "$(uname -sm)" != "Darwin arm64" ]; then
+    echo "This bundle requires Apple Silicon and macOS 26." >&2
+    exit 1
+fi
+project=src/desktop/app
+mkdir -p tmp
+work=$(mktemp -d "$PWD/tmp/desktop-XXXXXXXX")
+app="$work/Notchscribe Desktop.app"
+bin="$app/Contents/MacOS"
+assets="$app/Contents/Resources"
+mkdir -p "$bin" "$assets"
+
+# Keep the platform-specific dependency lock and intermediates separate from normal builds.
+dotnet restore "$project" --locked-mode
+dotnet publish "$project" -c Release -r osx-arm64 --self-contained true \
+    -p:PublishSingleFile=true -p:EnableSingleFileAnalyzer=false -p:DebugType=None \
+    -p:DebugSymbols=false -p:NuGetLockFilePath="$work/macos.lock.json" \
+    -p:BaseIntermediateOutputPath="$work/obj/" -p:BaseOutputPath="$work/bin/" \
+    -o "$work/publish"
+cp "$work/publish/Notchscribe.Desktop" "$work/publish/notchscribe-desktop-core" "$work/publish/"*.dylib "$bin/"
+cp "$project/platform/Info.plist" "$app/Contents/"
+# Render only synthetic content and generate the icon from the shared drawing.
+"$work/publish/Notchscribe.Desktop" --render "$work/previews"
+iconutil -c icns "$work/previews/Studio.iconset" -o "$assets/Studio.icns"
+for file in "$bin/"*.dylib "$bin/notchscribe-desktop-core"; do
+    codesign --force --sign - "$file"
+done
+codesign --force --sign - "$app"
+codesign --verify --deep --strict "$app"
+"$bin/Notchscribe.Desktop" --test-placement
+"$bin/Notchscribe.Desktop" --test-transcript
+printf '%s\n' "$app"

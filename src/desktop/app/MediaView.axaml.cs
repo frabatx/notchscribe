@@ -44,6 +44,11 @@ public partial class MediaView : UserControl
     public MediaView()
     {
         InitializeComponent();
+        if (OperatingSystem.IsWindows())
+        {
+            StartPreview.Content = "Show this display";
+            SourceLabel.Text = "Display";
+        }
         testTimeout.Tick += (_, _) => StopTest();
         firstFrame.Tick += (_, _) => { StopPreview(); EmptyState("No video yet. Reselect the screen or window.", true); };
         RefreshText();
@@ -54,7 +59,6 @@ public partial class MediaView : UserControl
         host = window; native = device;
         native.Received = Receive;
         native.Send(Request.Refresh);
-        if (OperatingSystem.IsWindows()) StartPreview.Content = "Show this display";
     }
 
     internal void Release()
@@ -66,14 +70,14 @@ public partial class MediaView : UserControl
     {
         if (open == value) return;
         open = value;
-        if (!open) { choosing = false; StopTest(); }
+        if (!open) StopTest();
         Restart();
     }
     internal void SetActive(bool value)
     {
         if (value == active) return;
         active = value;
-        if (!value) { choosing = false; StopTest(); }
+        if (!value) StopTest();
         Restart();
     }
     internal void Preset(string preset)
@@ -88,7 +92,6 @@ public partial class MediaView : UserControl
     {
         source = next;
         if (AudioOnly) zoomed = false;
-        choosing = false;
         RefreshText(); Restart(); Changed?.Invoke();
     }
 
@@ -127,6 +130,9 @@ public partial class MediaView : UserControl
 
     void StopPreview()
     {
+        // Cancelling a native picker also invalidates its eventual completion callback.
+        // Release the temporary hold now, even when devices refresh or the preview folds.
+        choosing = false;
         videoId = ++serial;
         firstFrame.Stop();
         native?.Send(Request.Stop);

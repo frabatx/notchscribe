@@ -273,6 +273,9 @@ names with hyphens between words, and name Swift files after the type they defin
 | `src/macos/app` | the menu bar app, organized by feature |
 | `src/macos/engine` | macOS capture, live captions, audio processing, OCR, permissions, Keychain, notifications, process execution and voice file locking |
 | `src/macos/speech` | transcription and speaker separation with [FluidAudio](https://github.com/FluidInference/FluidAudio), loaded only by the engine process |
+| [`src/desktop/app`](src/desktop/app) | shared Avalonia panel and native menu bar, tray and device adapters (preview) |
+| `src/desktop/bridge` | local Swift transcript reader for the desktop preview |
+| `tests/desktop` | panel, placement and Swift integration checks |
 | `src/macos/cli` | command-line arguments, native service selection and progress output |
 | `src/macos/widget` and `src/macos/widget-feed` | the desktop widget |
 | `tests/core`, `tests/macos` and `tests/plugin` | shared Swift tests, Mac integration tests and Python plugin tests |
@@ -304,7 +307,7 @@ separately so the app and widget can run without loading the models.
 ### Testing and packaging
 
 Run `./scripts/test-core.sh` to build and test just the shared code in a temporary directory.
-It checks the imports of both shared modules and omits desktop sources and external packages.
+It checks the imports of both shared modules and omits the UIs and external packages.
 The workflow tests use simulated recordings, speech models and tool responses in temporary folders.
 Each new platform still needs its own build and integration tests.
 
