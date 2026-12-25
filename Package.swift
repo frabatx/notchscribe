@@ -51,6 +51,7 @@ package.platforms = [buildMac ? .macOS("26.0") : .macOS(.v14)]
 
 if buildMac {
     package.products += [
+        .library(name: "StudioMenu", type: .dynamic, targets: ["StudioMenu"]),
         .executable(name: "notchscribe-engine", targets: ["notchscribe-engine"]),
         .executable(name: "Notchscribe", targets: ["Notchscribe"]),
         .executable(name: "NotchscribeWidget", targets: ["NotchscribeWidget"]),
@@ -68,6 +69,10 @@ if buildMac {
             checksum: "f5328479d1cc4474e22ee872b4bba05f1db736490aedf9edfa50cf07f98a6c15"
         ),
         .target(name: "EngineMac", dependencies: ["EngineCore", "ApplicationCore"], path: "src/macos/engine"),
+        .target(name: "DesktopFixtures", dependencies: ["EngineMac"], path: "tests/desktop/ui",
+                exclude: ["MonitorTest.cs", "PreviewExport.cs", "ShellTests.cs", "RecordingTest.cs"]),
+        .target(name: "StudioMenu", dependencies: ["EngineCore", "ApplicationCore", "EngineMac", "DesktopFixtures"],
+                path: "src/desktop/macos"),
         // Only the engine process loads the speech models.
         .target(
             name: "MacSpeech",

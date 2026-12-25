@@ -18,9 +18,6 @@
   <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('OSX')) And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'osx-arm64')">
     <BuildMenu>true</BuildMenu>
   </PropertyGroup>
-  <Target Name="BuildMenuBar" AfterTargets="Build" Condition="'$(BuildMenu)' == 'true'">
-    <Exec Command="xcrun swiftc -emit-library -O -module-name StudioMenu -target arm64-apple-macosx26.0 platform/MenuBar.swift platform/Preview.swift ../../macos/app/panel/OutsideClickMonitor.swift ../../../tests/desktop/ui/Fixture.swift -o &quot;$(TargetDir)libStudioMenu.dylib&quot;" />
-  </Target>
   <Target Name="PublishMenuBar" AfterTargets="Publish" Condition="'$(BuildMenu)' == 'true'">
     <Copy SourceFiles="$(TargetDir)libStudioMenu.dylib" DestinationFolder="$(PublishDir)" />
   </Target>
@@ -35,6 +32,8 @@
     <Exec WorkingDirectory="../../.." Command="swift build -c release --show-bin-path" ConsoleToMSBuild="true">
       <Output TaskParameter="ConsoleOutput" PropertyName="SwiftBin" />
     </Exec>
+    <Exec Condition="'$(BuildMenu)' == 'true'" WorkingDirectory="../../.." Command="swift build -c release --product StudioMenu" />
+    <Copy Condition="'$(BuildMenu)' == 'true'" SourceFiles="$(SwiftBin)/libStudioMenu.dylib" DestinationFolder="$(TargetDir)" />
     <Copy SourceFiles="$(SwiftBin)/$(BridgeName)" DestinationFolder="$(TargetDir)" />
   </Target>
   <Target Name="PublishDesktopCore" AfterTargets="Publish" Condition="'$(BuildBridge)' == 'true'">

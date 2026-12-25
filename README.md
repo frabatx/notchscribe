@@ -27,7 +27,8 @@
 
 > [!NOTE]
 > **Desktop port in progress.** The [Avalonia preview](src/desktop/app) shares its panel across Mac
-> and Windows. It can read a local notchscribe transcript. The recording workflow still uses samples.
+> and Windows. Both can read local transcripts. On Mac the preview also records two audio tracks,
+> screenshots and optional live captions in a separate folder. Windows recording is still a demo.
 > The Mac download below is the stable app.
 
 **[Follow a meeting from call to task board](docs/demo.md)**. The team mentions two release dates,
@@ -274,6 +275,7 @@ names with hyphens between words, and name Swift files after the type they defin
 | `src/macos/engine` | macOS capture, live captions, audio processing, OCR, permissions, Keychain, notifications, process execution and voice file locking |
 | `src/macos/speech` | transcription and speaker separation with [FluidAudio](https://github.com/FluidInference/FluidAudio), loaded only by the engine process |
 | [`src/desktop/app`](src/desktop/app) | shared Avalonia panel and native menu bar, tray and device adapters (preview) |
+| [`src/desktop/macos`](src/desktop/macos) | Mac menu bar, source picker and recording adapter for the shared panel |
 | `src/desktop/bridge` | local Swift transcript reader for the desktop preview |
 | `tests/desktop` | panel, placement and Swift integration checks |
 | `src/macos/cli` | command-line arguments, native service selection and progress output |

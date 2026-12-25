@@ -10,10 +10,15 @@
   <Grid x:Name="TimerRow" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="7" IsVisible="False">
    <Ellipse Width="9" Height="9" Fill="#FC475D"/>
    <TextBlock x:Name="Elapsed" Grid.Column="1" Text="00:00" FontWeight="SemiBold" FontSize="15"/>
-   <TextBlock Grid.Column="2" Classes="small" Text="Demo call"/>
+   <TextBlock x:Name="SessionLabel" Grid.Column="2" Classes="small" Text="Demo call"/>
    <Button Grid.Column="3" x:Name="Pin" Click="Keep" Classes="mini" ToolTip.Tip="Keep the panel open when clicking another app">
     <StackPanel Orientation="Horizontal" Spacing="5"><local:Glyph Kind="pin" Width="13" Height="13"/><TextBlock x:Name="PinLabel" Text="Keep open"/></StackPanel>
    </Button>
+  </Grid>
+  <Grid x:Name="Result" IsVisible="False" ColumnDefinitions="*,Auto" ColumnSpacing="7">
+   <TextBlock x:Name="ResultText" Classes="small" TextWrapping="Wrap" LineHeight="15"/>
+   <Button Grid.Column="1" x:Name="CancelStart" Content="Cancel" IsVisible="False" Classes="mini"/>
+   <Button Grid.Column="1" x:Name="Reveal" Content="Open folder" Classes="mini"/>
   </Grid>
   <local:MediaView x:Name="Media"/>
   <Grid ColumnDefinitions="Auto,110,*,Auto" ColumnSpacing="8">
@@ -33,13 +38,19 @@
    <TextBlock x:Name="PresetInfo" Classes="small" TextWrapping="Wrap" LineHeight="15"/>
    <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
     <Button Classes="stop" Click="Start" x:Name="StartButton" MinHeight="27" Padding="12,3" ToolTip.Tip="Start a demo call. No recording is saved.">
-     <StackPanel Spacing="7" Orientation="Horizontal"><Ellipse Width="11" Height="11" Stroke="White" StrokeThickness="3"/><TextBlock Text="Demo call"/></StackPanel>
+     <StackPanel Spacing="7" Orientation="Horizontal"><Ellipse Width="11" Height="11" Stroke="White" StrokeThickness="3"/><TextBlock x:Name="StartLabel" Text="Demo call"/></StackPanel>
     </Button>
     <TextBlock x:Name="Shortcut" Classes="small" Grid.Column="1" Text="⌃⌥R"/>
     <Button Grid.Column="3" Classes="flat" x:Name="ReadFile" Content="Open transcript…" Foreground="{DynamicResource Accent}" ToolTip.Tip="Read a notchscribe Markdown transcript on this device"/>
    </Grid>
   </StackPanel>
   <StackPanel x:Name="InCall" IsVisible="False" Spacing="7">
+   <Grid x:Name="AudioBars" ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="7" IsVisible="False">
+    <TextBlock Text="Mic" Classes="small"/>
+    <ProgressBar Grid.Column="1" x:Name="MicLevel" Maximum="100" Height="4" CornerRadius="2" Foreground="{DynamicResource Good}" Background="{DynamicResource Rail}" AutomationProperties.Name="Recorded microphone level"/>
+    <TextBlock Grid.Column="2" Text="Call" Classes="small"/>
+    <ProgressBar Grid.Column="3" x:Name="CallLevel" Maximum="100" Height="4" CornerRadius="2" Foreground="{DynamicResource Accent}" Background="{DynamicResource Rail}" AutomationProperties.Name="Recorded call level"/>
+   </Grid>
    <Border Classes="card" x:Name="Transcript" Padding="9,7">
     <ScrollViewer x:Name="TranscriptScroll" Height="112" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
      <StackPanel x:Name="Lines" Spacing="3" Margin="0,0,6,0"/>
@@ -62,7 +73,7 @@
     </Button>
    </Grid>
    <Grid x:Name="Question" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="7" IsVisible="False">
-    <TextBlock Text="Discard the demo call?"/><Button Grid.Column="1" Click="Cancel" Content="Cancel"/><Button Grid.Column="2" Click="Forget" Classes="stop" Content="Discard"/>
+    <TextBlock x:Name="DiscardText" Text="Discard the demo call?"/><Button Grid.Column="1" Click="Cancel" Content="Cancel"/><Button x:Name="ConfirmDiscard" Grid.Column="2" Click="Forget" Classes="stop" Content="Discard"/>
    </Grid>
   </StackPanel>
  </StackPanel>

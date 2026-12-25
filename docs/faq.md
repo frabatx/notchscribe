@@ -2,6 +2,7 @@
 
 Back to the [README](../README.md) · the [guide](guide.md)
 
+- [Does the desktop preview record real calls?](#does-the-desktop-preview-record-real-calls)
 - [Can I try it without recording anyone?](#can-i-try-it-without-recording-anyone)
 - [Where is the app after I open it?](#where-is-the-app-after-i-open-it)
 - [How much does it cost?](#how-much-does-it-cost)
@@ -15,7 +16,14 @@ Back to the [README](../README.md) · the [guide](guide.md)
 - [Can I transcribe a recording or a video I already have?](#can-i-transcribe-a-recording-or-a-video-i-already-have)
 - [I already use Obsidian, Notion or another folder. Can I move my notes?](#i-already-use-obsidian-notion-or-another-folder-can-i-move-my-notes)
 
-### Can I try it without recording anyone?
+### Does the desktop preview record real calls?
+
+Yes, on Mac. **Record** starts local capture in Notchscribe Desktop. Clicking outside hides
+the panel while the recording continues. Click the red menu bar icon to reopen it, then choose
+**Stop → Open folder**. The [desktop preview](../src/desktop/app/README.md) runs separately from
+the stable app. The **Demo call** button on Windows still uses fictional data.
+
+## Can I try it without recording anyone?
 
 Yes. The [walkthrough](demo.md) uses fictional data and needs no account. In the app, **Setup guide → Try it**
 uses a bundled transcript and slide with your actual assistant account. Choose an empty Markdown folder

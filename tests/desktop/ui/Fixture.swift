@@ -16,7 +16,7 @@ import AppKit
         func label(_ value:String,_ x:CGFloat,_ y:CGFloat,_ size:CGFloat,_ ink:Int,_ weight:NSFont.Weight = .medium) {
             (value as NSString).draw(at:NSPoint(x:x,y:y),withAttributes:[.font:NSFont.systemFont(ofSize:size,weight:weight),.foregroundColor:color(ink)])
         }
-        box(0,0,800,490,0xF5F6FA)
+        box(0,0,800,490,revision >= 2 ? 0x9CC2D5 : 0xF5F6FA)
         box(0,0,162,490,0x20243C)
         label("Studio North",18,22,18,0xFFFFFF,.bold)
         for (i,key) in ["Overview","Calendar","Weekly sync","Decisions","Resources"].enumerated() {
@@ -72,4 +72,58 @@ public func clickOutside() {
         timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: other.windowNumber,
         context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
     NSApp.sendEvent(click)
+}
+
+import AVFoundation
+import EngineMac
+import ScreenCaptureKit
+
+/// Two distinct, deterministic input signals. No speaker playback or microphone access.
+package final class TestAudio: MacAudioInput {
+    private var timer: DispatchSourceTimer?
+    private let speech: [Float]
+
+    // Optional short, synthesized phrase for a run with the on-device recognizer.
+    package init(speech url: URL?) throws {
+        guard let url else { speech = []; return }
+        let file = try AVAudioFile(forReading: url)
+        guard file.length > 0, file.length <= 480_000, file.processingFormat.sampleRate == 48_000,
+              let pcm = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))
+        else { throw CocoaError(.fileReadCorruptFile) }
+        try file.read(into: pcm)
+        speech = Array(UnsafeBufferPointer(start: pcm.floatChannelData![0], count: Int(pcm.frameLength)))
+    }
+
+    package func start(on queue: DispatchQueue, deliver: @escaping (CMSampleBuffer, SCStreamOutputType) -> Void) {
+        let clock = CMClockGetHostTimeClock()
+        var time = CMClockGetTime(clock)
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now(), repeating: .milliseconds(20))
+        var position = 0
+        timer.setEventHandler { [speech] in
+            for type in [SCStreamOutputType.microphone, .audio] {
+                let rate = type == .microphone ? 16_000 : 48_000
+                let format = AVAudioFormat(standardFormatWithSampleRate: Double(rate), channels: type == .microphone ? 1 : 2)!
+                let n = rate / 50
+                let pcm = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(n))!
+                pcm.frameLength = pcm.frameCapacity
+                for c in 0..<Int(format.channelCount) {
+                    for i in 0..<n {
+                        let frequency = type == .microphone ? 500.0 : 900.0
+                        if type == .audio && !speech.isEmpty {
+                            pcm.floatChannelData![c][i] = position + i < speech.count ? speech[position + i] : 0
+                        } else {
+                            pcm.floatChannelData![c][i] = Float(0.1 * sin(2 * .pi * frequency * Double(i) / Double(rate)))
+                        }
+                    }
+                }
+                if let sample = pcm.sampleBuffer(at: time) { deliver(sample, type) }
+            }
+            position += 48_000 / 50
+            time = CMTimeAdd(time, CMTime(value: 1, timescale: 50))
+        }
+        self.timer = timer
+        timer.resume()
+    }
+    package func stop() { timer?.cancel(); timer = nil }
 }

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build a separate, ad hoc signed preview. Never install it or stop the Mac app.
+# Build a separate, locally signed preview. Never install it or stop the Mac app.
 set -eu
 cd "$(dirname "$0")/.."
 if [ "$(uname -sm)" != "Darwin arm64" ]; then
@@ -26,10 +26,11 @@ cp "$project/platform/Info.plist" "$app/Contents/"
 # Render only synthetic content and generate the icon from the shared drawing.
 "$work/publish/Notchscribe.Desktop" --render "$work/previews"
 iconutil -c icns "$work/previews/Studio.iconset" -o "$assets/Studio.icns"
+identity=${NOTCHSCRIBE_SIGN_IDENTITY:--}
 for file in "$bin/"*.dylib "$bin/notchscribe-desktop-core"; do
-    codesign --force --sign - "$file"
+    codesign --force --sign "$identity" "$file"
 done
-codesign --force --sign - "$app"
+codesign --force --sign "$identity" "$app"
 codesign --verify --deep --strict "$app"
 "$bin/Notchscribe.Desktop" --test-placement
 "$bin/Notchscribe.Desktop" --test-transcript

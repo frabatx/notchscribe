@@ -1,16 +1,31 @@
+import AVFoundation
 import CoreGraphics
 import EngineCore
 import Foundation
 import ScreenCaptureKit
 
+/// Optional external samples replace both system inputs. The recording test uses
+/// this to exercise both AAC writers without reading the user's mic or desktop audio.
+package protocol MacAudioInput: AnyObject {
+    func start(on queue: DispatchQueue, deliver: @escaping (CMSampleBuffer, SCStreamOutputType) -> Void)
+    func stop()
+}
+
 @MainActor
 package struct MacCapture: CaptureService {
-    package init() {}
+    private let filter: SCContentFilter?
+    private let audioInput: MacAudioInput?
+
+    package init(filter: SCContentFilter? = nil, audioInput: MacAudioInput? = nil) {
+        self.filter = filter
+        self.audioInput = audioInput
+    }
 
     package func makeRecorder(
         package: MeetingPackage, input: CaptureInput, part: Int, startOffset: Double, microphoneOff: Bool
     ) -> any MeetingRecorder<CGImage> {
-        Recorder(package: package, preset: input, part: part, startOffset: startOffset, microphoneOff: microphoneOff)
+        Recorder(package: package, preset: input, part: part, startOffset: startOffset, microphoneOff: microphoneOff,
+                 selectedFilter: filter, audioInput: audioInput)
     }
 
     package func joinParts(_ package: MeetingPackage) async throws -> Int {

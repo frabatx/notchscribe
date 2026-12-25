@@ -53,6 +53,8 @@ final class Recorder: NSObject, MeetingRecorder, SCStreamOutput, SCStreamDelegat
     /// Screenshots on their own queue: reading who speaks can take half a second on a new layout,
     /// and the audio must never wait for it
     private let screenQueue = DispatchQueue(label: "notchscribe.screen")
+    private let selectedFilter: SCContentFilter?
+    private let audioInput: MacAudioInput?
     private var stream: SCStream?
     @MainActor private let changes = CaptureQueue()
     /// Teams: the call's sound comes from a capture of its own, of all of Teams. The picture's filter leaves out
@@ -105,7 +107,10 @@ final class Recorder: NSObject, MeetingRecorder, SCStreamOutput, SCStreamDelegat
 
     /// `microphoneOff`: the recorder had muted the microphone in the piece before (a capture started again after
     /// macOS stopped it stays muted; the switch is already in muted.jsonl)
-    @MainActor init(package: MeetingPackage, preset: CaptureInput, part: Int = 1, startOffset: Double = 0, microphoneOff: Bool = false) {
+    @MainActor init(package: MeetingPackage, preset: CaptureInput, part: Int = 1, startOffset: Double = 0,
+                    microphoneOff: Bool = false, selectedFilter: SCContentFilter? = nil, audioInput: MacAudioInput? = nil) {
+        self.selectedFilter = selectedFilter
+        self.audioInput = audioInput
         self.package = package
         self.preset = preset
         self.part = part
@@ -351,19 +356,33 @@ final class Recorder: NSObject, MeetingRecorder, SCStreamOutput, SCStreamDelegat
 
     /// Starts capturing; returns the titles of the recorded app's windows (the meeting name, in Teams).
     @MainActor func start() async throws -> WindowsSeen {
-        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
-        let target = try await Self.resolvedTarget(for: preset, in: content)
-        let stream = SCStream(filter: target.filter, configuration: Self.configuration(for: preset, size: target.size), delegate: self)
+        let target: Target
+        var separateAudio: (filter: SCContentFilter, shape: [Int32])?
+        if let selectedFilter {
+            // Keep the exact picker grant. Never substitute a different display, app or window.
+            target = Target(filter: selectedFilter, titles: [], size: selectedFilter.contentRect.size)
+        } else {
+            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+            target = try await Self.resolvedTarget(for: preset, in: content)
+            separateAudio = Self.audioTarget(for: preset, in: content)
+        }
+        let config = Self.configuration(for: preset, size: target.size)
+        if audioInput != nil {
+            config.captureMicrophone = false
+            config.capturesAudio = false
+        }
+        let stream = SCStream(filter: target.filter, configuration: config, delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: screenQueue)
-        try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: queue)
-        try stream.addStreamOutput(self, type: .microphone, sampleHandlerQueue: queue)
+        if config.capturesAudio || separateAudio != nil { try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: queue) }
+        if config.captureMicrophone { try stream.addStreamOutput(self, type: .microphone, sampleHandlerQueue: queue) }
         try FileManager.default.createDirectory(at: package.framesFolder, withIntermediateDirectories: true)
         startTime = CMClockGetTime(CMClockGetHostTimeClock())
         screenSelection.withLock { $0.enabled = preset.source != .audio }
         microphoneInUse = effectiveMicrophoneID(preset.microphoneID)
         try await stream.startCapture()
         self.stream = stream
-        if let audio = Self.audioTarget(for: preset, in: content) { await followAudio(audio) }
+        audioInput?.start(on: queue) { [weak self] buffer, type in self?.receive(buffer, of: type) }
+        if let separateAudio { await followAudio(separateAudio) }
         if preset.source != .audio { startSampler() }
         checkMicrophone(after: 10)
         defer { followCallWindow() }
@@ -505,6 +524,7 @@ final class Recorder: NSObject, MeetingRecorder, SCStreamOutput, SCStreamDelegat
         follower?.cancel()
         sampler?.cancel()
         microphoneCheck?.cancel()
+        audioInput?.stop()
         try? await stream?.stopCapture()
         stream = nil
         await stopAudio()
@@ -530,6 +550,10 @@ final class Recorder: NSObject, MeetingRecorder, SCStreamOutput, SCStreamDelegat
     // MARK: - ScreenCaptureKit
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
+        receive(sampleBuffer, of: type)
+    }
+
+    private func receive(_ sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
         guard sampleBuffer.isValid, CMTimeCompare(sampleBuffer.presentationTimeStamp, startTime) >= 0 else { return }
         switch type {
         case .screen: handleFrame(sampleBuffer)

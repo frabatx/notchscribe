@@ -2,5 +2,5 @@
 set -eu
 cd "$(dirname "$0")/.."
 mkdir -p .build
-swiftc src/macos/app/panel/OutsideClickMonitor.swift tests/desktop/OutsideClickTests.swift -o .build/test-panel
+swiftc -package-name paneltest src/macos/engine/system/OutsideClickMonitor.swift tests/desktop/OutsideClickTests.swift -o .build/test-panel
 .build/test-panel

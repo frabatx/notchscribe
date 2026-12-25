@@ -48,6 +48,8 @@ public partial class App : Application
                         };
                     if (desktop.Args is ["--test-shell", var log])
                         ShellTests.Run(desktop, host, log);
+                    else if (desktop.Args is ["--test-record", var folder] && OperatingSystem.IsMacOS())
+                        RecordingTest.Run(desktop, host, folder);
                     else
                         host.Open();
                 });

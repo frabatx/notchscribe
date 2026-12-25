@@ -3,6 +3,10 @@
 Everything the [README](../README.md) leaves out: installing step by step, a call from start to finish, what you use
 every day and where your files are. Questions and problems are in the [FAQ](faq.md).
 
+This guide covers the stable Mac app. The separate [desktop preview](../src/desktop/app/README.md)
+saves Mac recordings in `~/Movies/Notchscribe Desktop/`. It has its own permissions and stops after
+saving the recording. Keep using the stable app for final transcripts and project notes.
+
 - [Installation, step by step](#installation-step-by-step)
 - [Your first call](#your-first-call)
 - [Every day](#every-day)

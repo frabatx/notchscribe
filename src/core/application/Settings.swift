@@ -17,6 +17,12 @@ extension CaptureInput.Source {
 package struct Preset: Codable, Identifiable, Hashable {
     package typealias Source = CaptureInput.Source
 
+    /// Capture without a configured assistant, voice library or note destination.
+    package static func localRecording(source: Source, microphone: String?) -> Preset {
+        Preset(name: source.label, source: source, microphoneID: microphone,
+               headphones: false, writeNote: false, recognizeVoices: false)
+    }
+
     package var captureInput: CaptureInput {
         CaptureInput(source: source, appID: source == .window ? windowAppBundleID : appBundleID,
                      windowTitle: windowTitle, displayID: displayID, microphoneID: microphoneID)

@@ -16,6 +16,7 @@ internal sealed class PanelHost : IDisposable
     readonly WindowsTray? tray;
     readonly IClassicDesktopStyleApplicationLifetime desktop;
     int presentation;
+    bool quitAfterSave;
     bool bottom = OperatingSystem.IsWindows(), closing, pending;
     internal Anchor Target { get; private set; }
 
@@ -59,7 +60,23 @@ internal sealed class PanelHost : IDisposable
         else throw new PlatformNotSupportedException("This demo targets macOS and Windows.");
 
         if (desktop.Args is not ["--test-shell", _])
-            Panel.Recording.Media.Attach(Window, OperatingSystem.IsMacOS() ? new MacDevice() : new WindowsDevice(Window));
+        {
+            if (desktop.Args is not ["--test-record", _])
+                Panel.Recording.Media.Attach(Window, OperatingSystem.IsMacOS() ? new MacDevice() : new WindowsDevice(Window));
+            if (OperatingSystem.IsMacOS())
+            {
+                Panel.Recording.AttachRecorder(new MacRecordingDevice());
+                Panel.PrivacyText.Text = "Record saves local audio and, for video sources, screenshots when the picture changes. Captions stay on this Mac. Drafts, tasks and people are still samples.";
+                Panel.Recording.CaptureChanged += active => {
+                    Panel.DraftTab.IsEnabled = Panel.TodayTab.IsEnabled = Panel.PeopleTab.IsEnabled = !active;
+                    if (!active && quitAfterSave) Quit();
+                };
+                Panel.Recording.Attention += () => { if (!closing && !Window.IsVisible) Open(); };
+                desktop.ShutdownRequested += (_, args) => {
+                    if (Panel.Recording.IsCapturing) { args.Cancel = true; Quit(); }
+                };
+            }
+        }
         Panel.QuitRequested += Quit;
         Panel.Body.SizeChanged += (_, _) => RequestFit();
         Panel.UpdatePositionIcon(bottom);
@@ -202,6 +219,12 @@ internal sealed class PanelHost : IDisposable
 
     internal void Quit()
     {
+        if (Panel.Recording.IsCapturing)
+        {
+            quitAfterSave = true;
+            Panel.Recording.FinishRecording(false);
+            return;
+        }
         closing = true;
         desktop.Shutdown();
     }

@@ -1,4 +1,5 @@
 import AppKit
+import EngineMac
 
 // AppKit only. All controls, demo state and panel layout live in Avalonia.
 private typealias Handler = @convention(c) (Int32) -> Void
@@ -12,11 +13,19 @@ private typealias Handler = @convention(c) (Int32) -> Void
     let clicks = OutsideClickMonitor()
     var openedAt: TimeInterval?
 
+    func recording(_ active: Bool) {
+        let symbol = active ? "record.circle.fill" : "display.2"
+        let label = active ? "Recording · Click to stop or mark a moment" : "Notchscribe Desktop · Preview"
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
+        item.button?.image = image
+        item.button?.contentTintColor = active ? .systemRed : nil
+        item.button?.toolTip = label
+    }
+
     func start(_ handler: Handler) {
         send = handler
         guard let button = item.button else { return }
-        button.image = NSImage(systemSymbolName: "display.2", accessibilityDescription: "Notchscribe Desktop preview")
-        button.toolTip = "Notchscribe Desktop · Preview"
+        recording(false)
         button.target = self
         button.action = #selector(click)
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -93,6 +102,10 @@ private typealias Handler = @convention(c) (Int32) -> Void
             output[i] = Int32(v.rounded())
         }
     }
+}
+
+@MainActor func setRecordingIndicator(_ active: Bool) {
+    MenuBar.shared.recording(active)
 }
 
 @_cdecl("studio_start") @MainActor

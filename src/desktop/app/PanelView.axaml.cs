@@ -32,7 +32,7 @@ public partial class PanelView : UserControl
 
     async void OpenTranscript(object? sender, RoutedEventArgs e)
     {
-        if (pickingFile || TopLevel.GetTopLevel(this) is not Window host) return;
+        if (Recording.IsCapturing || pickingFile || TopLevel.GetTopLevel(this) is not Window host) return;
         var token = navigation;
         try
         {
@@ -143,6 +143,7 @@ public partial class PanelView : UserControl
 
     internal void Select(int selected)
     {
+        if (Recording.IsCapturing && selected != 0) return;
         Fold(null);
         navigation++;
         if (Reader.IsVisible) { Reader.IsVisible = false; Reader.Show([]); }

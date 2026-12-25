@@ -19,7 +19,7 @@ public partial class RecordView : UserControl
     string[] names = ["Giulia Bianchi", "Marco Verdi"];
     internal bool Muted { get; private set; }
     internal int CaptionSize { get; private set; } = 12;
-    internal bool KeepOpen => Media.Busy || (IsVisible && InCall.IsVisible && pinned);
+    internal bool KeepOpen => Starting || Media.Busy || (IsVisible && InCall.IsVisible && pinned);
     internal string LastPoint { get; private set; } = "04:12   Share the revised release plan today.";
     internal event Action? Stopped;
     internal event Action<int>? FontChanged;
@@ -52,6 +52,7 @@ public partial class RecordView : UserControl
         RefreshInfo();
         timer.Tick += (_, _) =>
         {
+            if (device != null) { Elapsed.Text = Clock((int)elapsed.Elapsed.TotalSeconds); return; }
             Elapsed.Text = Clock(++seconds);
             if (seconds % 5 == 0 && last < Sample.Length - 1) { last++; if (Muted && Sample[last].Speaker == 2) mutedLines.Add(last); DrawLines(); }
         };
@@ -64,12 +65,22 @@ public partial class RecordView : UserControl
     void Recognition(object? sender, RoutedEventArgs e) { if (Lines != null) DrawLines(); }
     void RefreshInfo()
     {
+        if (device != null)
+        {
+            PresetName.Text = Media.SourceId switch {
+                "audio" => "Audio only", "teams" => "Teams call", "picked" => "Custom selection", _ => "Full screen"
+            };
+            var content = Media.AudioOnly ? "Audio" : "Audio and screenshots";
+            PresetInfo.Text = content + " · Movies/Notchscribe Desktop · Get everyone’s permission before recording.";
+            return;
+        }
         PresetInfo.Text = PresetName.Text == "Test (transcript only)" ? "Transcript only · Skip the meeting note" :
             (Media.AudioOnly ? "Audio only" : "With headphones") + " · Review the draft · Folder suggested by Claude";
     }
     void PresetMenu(object? sender, RoutedEventArgs e) =>
         Choices.Show(PresetButton, new[] { "Full screen", "Teams call", "Audio only", "Test (transcript only)" }
           .Where(name => name != "Teams call" || OperatingSystem.IsMacOS())
+          .Where(name => device == null || name != "Test (transcript only)")
           .Select(name => (name, (Action)(() => SelectPreset(name)))));
     internal void SelectPreset(string name)
     {
@@ -100,15 +111,8 @@ public partial class RecordView : UserControl
         bool italian = Language.Text == "Italian";
         bool dark = ActualThemeVariant == ThemeVariant.Dark;
         Lines.Children.Clear();
-        for (int i = 0; i <= last; i++)
+        void AddLine(string label, string name, string words, bool me)
         {
-            var (speaker, it, en) = Sample[i];
-            bool me = speaker == 2;
-            if (mutedLines.Contains(i)) continue;
-            var name = me ? (italian ? "Tu" : "You") :
-                Recognize.IsChecked == true && names[speaker].Length > 0 ? names[speaker].Split(' ')[0] :
-                (italian ? "Voce " : "Voice ") + (speaker + 1);
-            var label = Clock(i * 5);
             var line = new TextBlock { FontSize = CaptionSize, TextWrapping = TextWrapping.Wrap, LineHeight = CaptionSize + 3 };
             ToolTip.SetTip(line, label);
             if (times) line.Inlines!.Add(new Run(label + "   ") { FontSize = 11, Foreground = Brush.Parse(dark ? "#CBD0DB" : "#50576B") });
@@ -117,15 +121,31 @@ public partial class RecordView : UserControl
                 FontWeight = FontWeight.SemiBold,
                 Foreground = Brush.Parse(me ? (dark ? "#65E7BA" : "#006B4C") : (dark ? "#8CC3FF" : "#0954BA"))
             });
-            line.Inlines.Add(new Run(italian ? it : en));
+            line.Inlines.Add(new Run(words));
             Lines.Children.Add(line);
+        }
+        if (device != null)
+        {
+            if (live.Length == 0) Lines.Children.Add(new TextBlock { Text = "Waiting for live captions…", FontSize = CaptionSize });
+            foreach (var row in live) AddLine(row.Timestamp, row.Name, row.Text, row.Speaker == "Tu");
+        }
+        else for (int i = 0; i <= last; i++)
+        {
+            var (speaker, it, en) = Sample[i];
+            bool me = speaker == 2;
+            if (mutedLines.Contains(i)) continue;
+            var name = me ? (italian ? "Tu" : "You") :
+                Recognize.IsChecked == true && names[speaker].Length > 0 ? names[speaker].Split(' ')[0] :
+                (italian ? "Voce " : "Voice ") + (speaker + 1);
+            AddLine(Clock(i * 5), name, italian ? it : en, me);
         }
         Dispatcher.UIThread.Post(() => TranscriptScroll.ScrollToEnd(), DispatcherPriority.Background);
     }
 
-    internal void ToggleCall() { if (InCall.IsVisible) Stop(null, null); else Start(null, null); }
+    internal void ToggleCall() { if (Starting || InCall.IsVisible) Stop(null, null); else Start(null, null); }
     void Start(object? sender, RoutedEventArgs? e)
     {
+        if (device != null) { StartRecording(); return; }
         Media.StopTest();
         mutedLines.Clear(); markers.Clear(); MarkText.Text = "Mark moment"; last = 6; seconds = 30;
         Elapsed.Text = Clock(seconds);
@@ -142,6 +162,7 @@ public partial class RecordView : UserControl
     void ToggleMute(object? sender, RoutedEventArgs e)
     {
         Muted = !Muted;
+        if (phase == Phase.Recording) device?.SetMuted(Muted);
         MuteText.Text = Muted ? "Unmute" : "Mute microphone";
         MicIcon.Kind = Muted ? "mute" : "mic";
         if (Muted) Media.StopTest();
@@ -149,6 +170,7 @@ public partial class RecordView : UserControl
     void Mark(object? sender, RoutedEventArgs? e)
     {
         var note = Point.Text?.Trim();
+        device?.Mark(note ?? "");
         if (string.IsNullOrEmpty(note)) note = "Review this moment in the call.";
         markers.Add(Clock(seconds) + "   " + note);
         MarkText.Text = $"Marked · {markers.Count}";
@@ -157,6 +179,7 @@ public partial class RecordView : UserControl
     void MarkOnEnter(object? sender, KeyEventArgs e) { if (e.Key == Key.Enter) { e.Handled = true; Mark(sender, e); } }
     void Stop(object? sender, RoutedEventArgs? e)
     {
+        if (device != null) { FinishRecording(false); return; }
         if (!string.IsNullOrWhiteSpace(Point.Text)) Mark(sender, e);
         if (!string.IsNullOrWhiteSpace(MustInclude.Text)) markers.Add(MustInclude.Text.Trim());
         LastPoint = markers.Count > 0 ? string.Join(Environment.NewLine, markers) : "Share the revised release plan today.";
@@ -170,7 +193,7 @@ public partial class RecordView : UserControl
         bool wasOpen = Question.IsVisible;
         Question.IsVisible = false; Actions.IsVisible = true; return wasOpen;
     }
-    void Forget(object? sender, RoutedEventArgs e) => End();
+    void Forget(object? sender, RoutedEventArgs e) { if (device != null) FinishRecording(true); else End(); }
     void End()
     {
         timer.Stop(); Media.StopTest(); CancelQuestion();

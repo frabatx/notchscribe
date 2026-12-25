@@ -3,10 +3,11 @@ import AppKit
 /// AppKit sends a mouse down to either the local monitor or the global one.
 /// Both are needed for a non-activating panel, even when it never held focus.
 @MainActor
-final class OutsideClickMonitor {
+package final class OutsideClickMonitor {
+    package init() {}
     private var monitors: [Any] = []
 
-    func start(panel: NSWindow, button: NSStatusBarButton?, openedAt: TimeInterval?, dismiss: @escaping () -> Void) {
+    package func start(panel: NSWindow, button: NSStatusBarButton?, openedAt: TimeInterval?, dismiss: @escaping () -> Void) {
         stop()
         let buttons: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         let outside: (NSEvent) -> Void = { [weak panel] event in
@@ -30,7 +31,7 @@ final class OutsideClickMonitor {
         monitors = [global, local].compactMap { $0 }
     }
 
-    func stop() {
+    package func stop() {
         for monitor in monitors { NSEvent.removeMonitor(monitor) }
         monitors.removeAll()
     }

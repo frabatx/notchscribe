@@ -3,8 +3,8 @@ import ScreenCaptureKit
 import CoreImage
 import AVFoundation
 
-// The prototype keeps one small frame in memory. There is no recording output.
-private typealias Callback = @convention(c) (Int32, Int32, UnsafeRawPointer?, Int32) -> Void
+// Standalone preview before recording. Live sessions supply their own frames.
+typealias Callback = @convention(c) (Int32, Int32, UnsafeRawPointer?, Int32) -> Void
 private final class FrameOutput: NSObject, SCStreamOutput, SCStreamDelegate {
     let queue = DispatchQueue(label: "preview.frames", qos: .userInitiated)
     let context = CIContext(options: [.cacheIntermediates: false])
@@ -23,15 +23,15 @@ private final class FrameOutput: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 }
 
-@MainActor private final class Preview: NSObject, SCContentSharingPickerObserver {
+@MainActor final class Preview: NSObject, SCContentSharingPickerObserver {
     static let shared = Preview()
     var callback: Callback?
     var token: Int32 = -1
     var pickerToken: Int32?
     var picked: SCContentFilter?
-    var output: FrameOutput?
+    private var output: FrameOutput?
     var stream: SCStream?
-    var mic: Meter?
+    private var mic: Meter?
     var micToken: Int32 = -1
     let picker = SCContentSharingPicker.shared
 
@@ -108,6 +108,24 @@ private final class FrameOutput: NSObject, SCStreamOutput, SCStreamDelegate {
         stream = nil
         output = nil
     }
+    enum SelectionError: Error { case unavailable }
+
+    static func filter(for source: String) async throws -> SCContentFilter {
+        if source == "picked", let chosen = shared.picked { return chosen }
+        if source.hasPrefix("self:") {
+            let own = try await SCShareableContent.currentProcess
+            guard let w = own.windows.first(where: { String($0.windowID) == source.dropFirst(5) })
+            else { throw SelectionError.unavailable }
+            return SCContentFilter(desktopIndependentWindow: w)
+        }
+        guard source.hasPrefix("screen:"), CGPreflightScreenCaptureAccess() else { throw SelectionError.unavailable }
+        let list = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        guard let display = list.displays.first(where: { "screen:\($0.displayID)" == source })
+        else { throw SelectionError.unavailable }
+        let app = list.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
+        return SCContentFilter(display: display, excludingApplications: app, exceptingWindows: [])
+    }
+
     func begin(_ source:String, _ id:Int32) {
         stop()
         token = id
@@ -117,21 +135,7 @@ private final class FrameOutput: NSObject, SCStreamOutput, SCStreamDelegate {
         }
         Task {
             do {
-                let filter:SCContentFilter
-                if source == "picked", let chosen = picked {
-                    filter = chosen
-                } else if source.hasPrefix("self:"), #available(macOS 14.4, *) {
-                    // In tests only, restrict the target to a fixture owned by this process.
-                    let own = try await SCShareableContent.currentProcess
-                    guard let w = own.windows.first(where: { String($0.windowID) == source.dropFirst(5) }) else { failed(id); return }
-                    filter = SCContentFilter(desktopIndependentWindow:w)
-                } else {
-                    guard CGPreflightScreenCaptureAccess() else { send(5,id); return }
-                    let list = try await SCShareableContent.excludingDesktopWindows(false,onScreenWindowsOnly:true)
-                    guard let display = list.displays.first(where: { "screen:\($0.displayID)" == source }) else { failed(id); return }
-                    let app = list.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
-                    filter = SCContentFilter(display:display, excludingApplications:app, exceptingWindows:[])
-                }
+                let filter = try await Self.filter(for: source)
                 guard token == id else { return }
                 let rect = filter.contentRect
                 let scale = min(960/max(1,rect.width),720/max(1,rect.height))
@@ -149,6 +153,8 @@ private final class FrameOutput: NSObject, SCStreamOutput, SCStreamDelegate {
                 self.stream = stream
                 try await stream.startCapture()
                 if token != id { try? await stream.stopCapture() }
+            } catch SelectionError.unavailable {
+                if token == id { send(5,id) }
             } catch { failed(id) }
         }
     }
@@ -162,6 +168,10 @@ private final class FrameOutput: NSObject, SCStreamOutput, SCStreamDelegate {
         stopTest()
         micToken = id
         Task {
+            guard Bundle.main.object(forInfoDictionaryKey: "NSMicrophoneUsageDescription") != nil else {
+                send(7,id)
+                return
+            }
             let allowed = await AVCaptureDevice.requestAccess(for:.audio)
             guard micToken == id else { return }
             send(8,id)

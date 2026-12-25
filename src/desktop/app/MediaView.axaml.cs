@@ -32,6 +32,27 @@ public partial class MediaView : UserControl
     int serial, videoId, micId;
     readonly DispatcherTimer testTimeout = new() { Interval = TimeSpan.FromSeconds(20) };
     readonly DispatcherTimer firstFrame = new() { Interval = TimeSpan.FromSeconds(9) };
+    bool recording;
+    byte[]? lastFrame;
+    internal string SourceId => source.id;
+    internal string MicrophoneId => mic.id[4..];
+    internal void SetRecording(bool enabled, bool finished = false)
+    {
+        StopTest();
+        recording = enabled;
+        SourceButton.IsEnabled = MicButton.IsEnabled = Rescan.IsEnabled = TestButton.IsEnabled = !enabled;
+        TestButton.IsVisible = !enabled;
+        if (finished) expanded = false;
+        lastFrame = null;
+        RefreshText();
+        Restart();
+    }
+    internal void RecordedFrame(byte[] frame)
+    {
+        if (!recording || AudioOnly) return;
+        lastFrame = frame;
+        if (VisiblePreview) Display(frame);
+    }
     internal bool Busy => choosing || requestMic;
     internal bool AudioOnly => source.id == "audio";
     internal bool HasFrame => Picture.Source != null;
@@ -102,9 +123,9 @@ public partial class MediaView : UserControl
         ToolTip.SetTip(SourceButton, source.label);
         ToolTip.SetTip(MicButton, mic.label);
         var label = mic.label.Replace("Mac default (", "").TrimEnd(')');
-        Summary.Text = (AudioOnly ? "Audio preset · System audio only. " :
+        Summary.Text = (AudioOnly ? "System audio, no screenshots. " :
             source.id == "teams" ? "Select the Teams window in the system picker. " :
-            source.id == "picked" ? "Selected source · Demo audio. " :
+            source.id == "picked" ? "Selected source · App or system audio. " :
             source.id.StartsWith("self:") ? "Preview of the sample window. " :
             "Full screen preset · System audio. ") + "Voice from " + label + ".";
         PreviewBox.Height = AudioOnly ? 44 : zoomed ? 252 : 168;
@@ -146,6 +167,12 @@ public partial class MediaView : UserControl
         StopPreview();
         if (AudioOnly) { EmptyState("Audio only · No picture", false); return; }
         if (!VisiblePreview || !ready || native == null) return;
+        if (recording)
+        {
+            if (lastFrame != null) Display(lastFrame);
+            else EmptyState("Waiting for the first recorded frame…", false);
+            return;
+        }
         if (source.id == "teams") { EmptyState("Select the Teams window to preview it.", true); return; }
         if (OperatingSystem.IsWindows() && !windowsEnabled)
         { EmptyState("Preview the selected display in this panel.", true); return; }
@@ -176,7 +203,7 @@ public partial class MediaView : UserControl
 
     void Receive(Update kind, int id, byte[] bytes)
     {
-        if (kind == Update.Devices)
+        if (kind == Update.Devices && !recording)
         {
             var list = JsonSerializer.Deserialize<Device[]>(bytes) ?? [];
             screens = list.Where(d => d.id.StartsWith("screen:")).ToArray();
@@ -184,7 +211,7 @@ public partial class MediaView : UserControl
             if (source.id.StartsWith("screen:"))
                 source = screens.FirstOrDefault(d => d.id == source.id) ??
                     (source.id == "screen:" ? screens.FirstOrDefault() : null) ?? new(source.id, "Display unavailable");
-            mic = mics.FirstOrDefault(d => d.id == mic.id) ?? mics.FirstOrDefault() ?? new("mic:", "System default");
+            mic = mics.FirstOrDefault(d => d.id == mic.id) ?? new(mic.id, "Microphone unavailable");
             ready = true; RefreshText(); Restart(); return;
         }
         if (kind is Update.Level or Update.MicrophoneFailed or Update.PermissionFinished)
@@ -214,7 +241,11 @@ public partial class MediaView : UserControl
         {
             StopPreview(); EmptyState("Preview stopped. Select a source to try again.", true); return;
         }
-        if (kind != Update.Frame) return;
+        if (kind == Update.Frame) Display(bytes);
+    }
+
+    void Display(byte[] bytes)
+    {
         try
         {
             using var stream = new MemoryStream(bytes, false);
@@ -223,7 +254,7 @@ public partial class MediaView : UserControl
             Picture.Source = next; old?.Dispose();
             Empty.IsVisible = false; Enlarge.IsVisible = true; FrameCount++;
         }
-        catch (Exception) { StopPreview(); EmptyState("Could not display this source.", true); }
+        catch (Exception) { StopPreview(); EmptyState("Could not display this source.", !recording); }
     }
 
     void SourceMenu(object? sender, RoutedEventArgs e)
