@@ -1,0 +1,216 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Styling;
+using Avalonia.Threading;
+
+namespace Notchscribe.Desktop;
+
+internal sealed class PanelHost : IDisposable
+{
+    internal readonly PanelView Panel = new();
+    internal readonly Window Window;
+    internal readonly Mac? MenuBar;
+    readonly WindowsTray? tray;
+    readonly IClassicDesktopStyleApplicationLifetime desktop;
+    int presentation;
+    bool bottom = OperatingSystem.IsWindows(), closing, pending;
+    internal Anchor Target { get; private set; }
+
+    internal PanelHost(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        this.desktop = desktop;
+        Window = new Window
+        {
+            Title = "Notchscribe Desktop · Preview",
+            Width = Anchor.Width,
+            Height = Anchor.InitialHeight,
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            CanResize = false,
+            ShowInTaskbar = false,
+            Topmost = true,
+            WindowDecorations = WindowDecorations.None,
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            BorderBrush = Brushes.Transparent,
+            Content = Panel,
+            TransparencyLevelHint = OperatingSystem.IsMacOS()
+                ? [WindowTransparencyLevel.Transparent]
+                : [WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Blur, WindowTransparencyLevel.None]
+        };
+        if (OperatingSystem.IsMacOS())
+        {
+            MenuBar = new Mac(Window, OnMacAction);
+            Panel.ActualThemeVariantChanged += (_, _) => Appearance();
+            Appearance();
+        }
+        else if (OperatingSystem.IsWindows())
+        {
+            Panel.Sheet.Classes.Add("acrylic");
+            tray = new WindowsTray(Window, Toggle, Open, Quit);
+            Window.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == TopLevel.ActualTransparencyLevelProperty && Window.IsVisible)
+                    UpdateMaterial();
+            };
+        }
+        else throw new PlatformNotSupportedException("This demo targets macOS and Windows.");
+
+        if (desktop.Args is not ["--test-shell", _])
+            Panel.Recording.Media.Attach(Window, OperatingSystem.IsMacOS() ? new MacDevice() : new WindowsDevice(Window));
+        Panel.QuitRequested += Quit;
+        Panel.Body.SizeChanged += (_, _) => RequestFit();
+        Panel.UpdatePositionIcon(bottom);
+        Panel.MoveRequested += () =>
+        {
+            bottom = !bottom;
+            Panel.UpdatePositionIcon(bottom);
+            Place();
+        };
+        Panel.HideRequested += Hide;
+        Window.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.R && e.KeyModifiers == (KeyModifiers.Alt | KeyModifiers.Control) && Panel.Recording.IsVisible)
+            {
+                Panel.Recording.ToggleCall(); e.Handled = true;
+            }
+            if (e.Key == Key.Escape) { if (!Panel.CancelEdit()) Hide(); e.Handled = true; }
+            if (e.Key == Key.Q && (e.KeyModifiers.HasFlag(KeyModifiers.Meta) ||
+                e.KeyModifiers.HasFlag(KeyModifiers.Control))) { Quit(); e.Handled = true; }
+        };
+        Window.Deactivated += (_, _) =>
+        {
+            if (!Window.IsVisible || closing || Panel.KeepOpen) return;
+            tray?.RememberDeactivation();
+            Hide();
+        };
+        Window.Closing += (_, e) =>
+        {
+            if (!closing && e.CloseReason == WindowCloseReason.WindowClosing)
+            {
+                e.Cancel = true;
+                Hide();
+            }
+        };
+        Window.Screens.Changed += (_, _) =>
+        {
+            if (!closing && Window.IsVisible) { Target = AnchorNow(); Place(); }
+        };
+    }
+
+    void OnMacAction(int action)
+    {
+        // AppKit runs on the UI thread. Only dismiss the presentation that saw the click.
+        var token = presentation;
+        if (action == 3 && Panel.KeepOpen) return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (closing) return;
+            switch (action)
+            {
+                case 0: Toggle(); break;
+                case 1: Open(); break;
+                case 2: Quit(); break;
+                case 3 when presentation == token && !Panel.KeepOpen: Hide(); break;
+            }
+        });
+    }
+
+    void Appearance() => MenuBar?.SetAppearance(Panel.ActualThemeVariant == ThemeVariant.Dark);
+    Anchor AnchorNow() => MenuBar?.ReadAnchor() ?? tray!.ReadAnchor();
+
+    void Toggle()
+    {
+        if ((Window.IsVisible && Target.Area == AnchorNow().Area) || pending) Hide();
+        else Open();
+    }
+
+    bool refitQueued;
+    void RequestFit()
+    {
+        if (refitQueued) return;
+        refitQueued = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            refitQueued = false;
+            if (closing || !Window.IsVisible || Panel.Body.Bounds.Height <= 0) return;
+            // Keep the header and outer insets fixed. Scroll only above the work area limit.
+            var chrome = Panel.Bounds.Height - Panel.Viewport.Bounds.Height;
+            var height = (int)Math.Ceiling(Panel.Body.Bounds.Height + chrome);
+            if (height == ContentHeight) return;
+            ContentHeight = height;
+            Place();
+        }, DispatcherPriority.Background);
+    }
+
+    internal int ContentHeight { get; private set; } = Anchor.InitialHeight;
+    void Place()
+    {
+        var rect = Target.Place(bottom, ContentHeight);
+        Window.Width = rect.Width / Target.UnitsPerDip;
+        Window.Height = rect.Height / Target.UnitsPerDip;
+        Window.Position = rect.Position;
+    }
+
+    internal async void Open()
+    {
+        if (closing) return;
+        var token = ++presentation;
+        pending = true;
+        Target = AnchorNow();
+        // The first NSStatusItem frame can arrive after the initial layout.
+        for (int i = 0; MenuBar is { Ready: false } && i < 10; i++)
+        {
+            await Task.Delay(40);
+            if (closing || presentation != token) return;
+            Target = AnchorNow();
+        }
+        pending = false;
+        Place();
+        if (!Window.IsVisible) Window.Show();
+        Place();
+        Panel.Recording.Media.SetOpen(true);
+        RequestFit();
+        UpdateMaterial();
+        Window.Activate();
+        MenuBar?.SetVisible(true);
+        tray?.Activate();
+    }
+
+    void UpdateMaterial()
+    {
+        bool glass = MenuBar != null ? MenuBar.Material != 0 :
+            Window.ActualTransparencyLevel == WindowTransparencyLevel.AcrylicBlur ||
+            Window.ActualTransparencyLevel == WindowTransparencyLevel.Blur;
+        if (Panel.PreviewGlass.IsEnabled == glass) return;
+        Panel.PreviewGlass.IsEnabled = glass;
+        Panel.SetGlass(glass);
+        if (!glass) ToolTip.SetTip(Panel.PreviewGlass, "Transparency unavailable");
+    }
+
+    internal void Hide()
+    {
+        ++presentation;
+        pending = false;
+        if (!Window.IsVisible) return;
+        Panel.Recording.Media.SetOpen(false);
+        MenuBar?.SetVisible(false);
+        Window.Hide();
+    }
+
+    internal void Quit()
+    {
+        closing = true;
+        desktop.Shutdown();
+    }
+
+    public void Dispose()
+    {
+        closing = true;
+        Panel.Recording.Media.Release();
+        MenuBar?.Dispose();
+        tray?.Dispose();
+    }
+}

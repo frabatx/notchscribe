@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:local="using:Notchscribe.Desktop" x:Class="Notchscribe.Desktop.RecordView">
+ <StackPanel Spacing="8">
+  <Grid x:Name="PresetRow" ColumnDefinitions="Auto,178,*" ColumnSpacing="9">
+   <TextBlock Text="Preset"/>
+   <Button x:Name="PresetButton" Grid.Column="1" Classes="pick" Click="PresetMenu">
+    <Grid ColumnDefinitions="*,Auto"><TextBlock x:Name="PresetName" Text="Full screen" TextTrimming="CharacterEllipsis"/><local:Glyph Grid.Column="1" Kind="choice" Width="14" Height="14"/></Grid>
+   </Button>
+  </Grid>
+  <Grid x:Name="TimerRow" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="7" IsVisible="False">
+   <Ellipse Width="9" Height="9" Fill="#FC475D"/>
+   <TextBlock x:Name="Elapsed" Grid.Column="1" Text="00:00" FontWeight="SemiBold" FontSize="15"/>
+   <TextBlock Grid.Column="2" Classes="small" Text="Demo call"/>
+   <Button Grid.Column="3" x:Name="Pin" Click="Keep" Classes="mini" ToolTip.Tip="Keep the panel open when clicking another app">
+    <StackPanel Orientation="Horizontal" Spacing="5"><local:Glyph Kind="pin" Width="13" Height="13"/><TextBlock x:Name="PinLabel" Text="Keep open"/></StackPanel>
+   </Button>
+  </Grid>
+  <local:MediaView x:Name="Media"/>
+  <Grid ColumnDefinitions="Auto,110,*,Auto" ColumnSpacing="8">
+   <TextBlock Text="Live captions"/>
+   <Button Grid.Column="1" x:Name="LanguageButton" Click="LanguageMenu" Classes="pick">
+    <Grid ColumnDefinitions="*,Auto"><TextBlock x:Name="Language" Text="Italian"/><local:Glyph Grid.Column="1" Kind="choice" Width="14" Height="14"/></Grid>
+   </Button>
+   <StackPanel x:Name="FontTools" Grid.Column="3" Orientation="Horizontal" Spacing="4" IsVisible="False">
+    <Button x:Name="Smaller" Content="A−" Classes="mini" Click="Decrease" AutomationProperties.Name="Smaller captions"/>
+    <Button x:Name="Larger" Content="A+" Classes="mini" Click="Increase" AutomationProperties.Name="Larger captions"/>
+   </StackPanel>
+  </Grid>
+  <StackPanel x:Name="Setup" Spacing="7">
+   <CheckBox x:Name="Recognize" Classes="box" IsChecked="True" IsCheckedChanged="Recognition">
+    <TextBlock x:Name="RecognizeText" Text="Recognize voices with the library (only on this Mac)" TextWrapping="Wrap"/>
+   </CheckBox>
+   <TextBlock x:Name="PresetInfo" Classes="small" TextWrapping="Wrap" LineHeight="15"/>
+   <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
+    <Button Classes="stop" Click="Start" x:Name="StartButton" MinHeight="27" Padding="12,3" ToolTip.Tip="Start a demo call. No recording is saved.">
+     <StackPanel Spacing="7" Orientation="Horizontal"><Ellipse Width="11" Height="11" Stroke="White" StrokeThickness="3"/><TextBlock Text="Demo call"/></StackPanel>
+    </Button>
+    <TextBlock x:Name="Shortcut" Classes="small" Grid.Column="1" Text="⌃⌥R"/>
+    <Button Grid.Column="3" Classes="flat" x:Name="ReadFile" Content="Open transcript…" Foreground="{DynamicResource Accent}" ToolTip.Tip="Read a notchscribe Markdown transcript on this device"/>
+   </Grid>
+  </StackPanel>
+  <StackPanel x:Name="InCall" IsVisible="False" Spacing="7">
+   <Border Classes="card" x:Name="Transcript" Padding="9,7">
+    <ScrollViewer x:Name="TranscriptScroll" Height="112" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+     <StackPanel x:Name="Lines" Spacing="3" Margin="0,0,6,0"/>
+    </ScrollViewer>
+   </Border>
+   <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7">
+    <Button x:Name="MarkButton" Click="Mark">
+     <StackPanel Orientation="Horizontal" Spacing="5"><local:Glyph Kind="mark" Width="14" Height="14"/><TextBlock x:Name="MarkText" Text="Mark moment"/></StackPanel>
+    </Button>
+    <TextBox x:Name="Point" Grid.Column="1" MaxLength="120" PlaceholderText="Add a note to this moment…" KeyDown="MarkOnEnter"/>
+   </Grid>
+   <TextBox x:Name="MustInclude" PlaceholderText="Points the note must include…" MaxLength="200" TextWrapping="Wrap" MaxHeight="64"/>
+   <Grid x:Name="Actions" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="7">
+    <Button x:Name="MuteButton" Click="ToggleMute">
+     <StackPanel Orientation="Horizontal" Spacing="5"><local:Glyph x:Name="MicIcon" Kind="mic" Width="14" Height="14"/><TextBlock x:Name="MuteText" Text="Mute microphone"/></StackPanel>
+    </Button>
+    <Button x:Name="Discard" Grid.Column="2" Click="Confirm" Content="Discard"/>
+    <Button x:Name="StopButton" Grid.Column="3" Classes="stop" Click="Stop">
+     <StackPanel Orientation="Horizontal" Spacing="7"><Border Width="9" Height="9" Background="White" CornerRadius="2"/><TextBlock Text="Stop"/></StackPanel>
+    </Button>
+   </Grid>
+   <Grid x:Name="Question" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="7" IsVisible="False">
+    <TextBlock Text="Discard the demo call?"/><Button Grid.Column="1" Click="Cancel" Content="Cancel"/><Button Grid.Column="2" Click="Forget" Classes="stop" Content="Discard"/>
+   </Grid>
+  </StackPanel>
+ </StackPanel>
+</UserControl>

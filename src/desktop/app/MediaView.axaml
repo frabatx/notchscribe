@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:local="using:Notchscribe.Desktop" x:Class="Notchscribe.Desktop.MediaView">
+ <Border Classes="card" Padding="8,5,8,8">
+  <StackPanel Spacing="6">
+   <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="5">
+    <TextBlock Text="Media" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource Second}"/>
+    <Button Grid.Column="2" x:Name="Enlarge" Classes="flat mini" IsVisible="False" Click="Zoom" Content="Enlarge"/>
+    <Button Grid.Column="3" x:Name="Collapse" Classes="flat mini" Click="TogglePreview">
+     <StackPanel Orientation="Horizontal" Spacing="5"><local:Glyph x:Name="Chevron" Kind="up" Width="13" Height="13"/><TextBlock x:Name="PreviewText" Text="Hide preview"/></StackPanel>
+    </Button>
+   </Grid>
+   <Border x:Name="PreviewBox" Background="{DynamicResource Rail}" CornerRadius="7" ClipToBounds="True" Height="168" Padding="4">
+    <Grid>
+     <Image x:Name="Picture" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" AutomationProperties.Name="Live monitor preview"/>
+     <StackPanel x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="7" MaxWidth="310">
+      <local:Glyph x:Name="ScreenIcon" Kind="monitor" Width="27" Height="27" HorizontalAlignment="Center" Foreground="{DynamicResource Accent}"/>
+      <TextBlock x:Name="Status" Text="Choose a source to see a live preview." Classes="small" TextAlignment="Center" TextWrapping="Wrap" LineHeight="15"/>
+      <Button x:Name="StartPreview" Classes="main" Click="RequestPreview" Content="Choose screen or app…" HorizontalAlignment="Center"/>
+     </StackPanel>
+    </Grid>
+   </Border>
+   <TextBlock Classes="small" x:Name="Summary" TextWrapping="Wrap" LineHeight="15"/>
+   <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="7">
+    <TextBlock Text="Screen or app"/>
+    <Button Classes="pick" x:Name="SourceButton" Grid.Column="1" ClipToBounds="True" Click="SourceMenu">
+     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="3">
+      <TextBlock x:Name="SourceName" Text="Main screen" TextTrimming="CharacterEllipsis"/>
+      <local:Glyph Grid.Column="1" Kind="choice" Width="14" Height="14"/>
+     </Grid>
+    </Button>
+    <Button x:Name="Rescan" Grid.Column="2" Click="Refresh" ToolTip.Tip="Refresh displays and microphones" AutomationProperties.Name="Refresh devices">
+     <local:Glyph Kind="refresh" Width="15" Height="15"/>
+    </Button>
+   </Grid>
+   <Grid ColumnDefinitions="Auto,*,57,Auto" ColumnSpacing="7">
+    <TextBlock Text="Microphone"/>
+    <Button Classes="pick" x:Name="MicButton" Grid.Column="1" ClipToBounds="True" Click="MicMenu">
+     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="3">
+      <TextBlock x:Name="MicName" Text="System default" TextTrimming="CharacterEllipsis"/>
+      <local:Glyph Grid.Column="1" Kind="choice" Width="14" Height="14"/>
+     </Grid>
+    </Button>
+    <ProgressBar x:Name="Level" Grid.Column="2" MinWidth="0" Width="57" MaxWidth="57" Maximum="100" Height="5" CornerRadius="3" VerticalAlignment="Center" Background="{DynamicResource Rail}" Foreground="{DynamicResource Good}" AutomationProperties.Name="Microphone level"/>
+    <Button Grid.Column="3" Click="Test" x:Name="TestButton" Content="Test" ToolTip.Tip="Test the selected microphone for up to 20 seconds"/>
+   </Grid>
+   <TextBlock x:Name="MicStatus" IsVisible="False" Classes="small" TextWrapping="Wrap"/>
+  </StackPanel>
+ </Border>
+</UserControl>

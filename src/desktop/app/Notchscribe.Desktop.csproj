@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <ApplicationIcon>Studio.ico</ApplicationIcon>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../tests/desktop/ui/*.cs" Link="Tests/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Studio.ico" LogicalName="Studio.ico"/>
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1"/>
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+  </ItemGroup>
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('OSX')) And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'osx-arm64')">
+    <BuildMenu>true</BuildMenu>
+  </PropertyGroup>
+  <Target Name="BuildMenuBar" AfterTargets="Build" Condition="'$(BuildMenu)' == 'true'">
+    <Exec Command="xcrun swiftc -emit-library -O -module-name StudioMenu -target arm64-apple-macosx26.0 platform/MenuBar.swift platform/Preview.swift ../../macos/app/panel/OutsideClickMonitor.swift ../../../tests/desktop/ui/Fixture.swift -o &quot;$(TargetDir)libStudioMenu.dylib&quot;" />
+  </Target>
+  <Target Name="PublishMenuBar" AfterTargets="Publish" Condition="'$(BuildMenu)' == 'true'">
+    <Copy SourceFiles="$(TargetDir)libStudioMenu.dylib" DestinationFolder="$(PublishDir)" />
+  </Target>
+  <!-- Native builds use the same SwiftPM target as CI. A cross-publish needs its target's Swift binary. -->
+  <PropertyGroup>
+    <BridgeName>notchscribe-desktop-core</BridgeName>
+    <BridgeName Condition="'$(RuntimeIdentifier)' == 'win-x64' Or $([MSBuild]::IsOSPlatform('Windows'))">notchscribe-desktop-core.exe</BridgeName>
+    <BuildBridge Condition="'$(BuildMenu)' == 'true' Or $([MSBuild]::IsOSPlatform('Windows'))">true</BuildBridge>
+  </PropertyGroup>
+  <Target Name="BuildDesktopCore" AfterTargets="Build" Condition="'$(BuildBridge)' == 'true'">
+    <Exec WorkingDirectory="../../.." Command="swift build -c release --product notchscribe-desktop-core" />
+    <Exec WorkingDirectory="../../.." Command="swift build -c release --show-bin-path" ConsoleToMSBuild="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="SwiftBin" />
+    </Exec>
+    <Copy SourceFiles="$(SwiftBin)/$(BridgeName)" DestinationFolder="$(TargetDir)" />
+  </Target>
+  <Target Name="PublishDesktopCore" AfterTargets="Publish" Condition="'$(BuildBridge)' == 'true'">
+    <Copy SourceFiles="$(TargetDir)$(BridgeName)" DestinationFolder="$(PublishDir)" />
+  </Target>
+</Project>

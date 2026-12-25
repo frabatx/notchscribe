@@ -1,0 +1,215 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+
+namespace Notchscribe.Desktop;
+
+// Render the same controls used by the desktop demo, with synthetic content.
+internal static class PreviewExport
+{
+    private static void RenderAppIcon(string directory)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(directory, "Studio.iconset"));
+        foreach (var size in new[] { 16, 32, 128, 256, 512 })
+            foreach (var scale in new[] { 1, 2 })
+            {
+                var n = size * scale;
+                using var image = new RenderTargetBitmap(new PixelSize(n, n));
+                using (var dc = image.CreateDrawingContext())
+                using (dc.PushTransform(Matrix.CreateScale(n / 100.0, n / 100.0)))
+                {
+                    var gradient = new LinearGradientBrush
+                    {
+                        StartPoint = new(0, 0, RelativeUnit.Relative),
+                        EndPoint = new(1, 1, RelativeUnit.Relative),
+                        GradientStops = [new GradientStop(Color.Parse("#31ACFF"),0),
+                                     new GradientStop(Color.Parse("#5146E4"),1)]
+                    };
+                    dc.DrawRectangle(gradient, null, new Rect(8, 8, 84, 84), 20, 20);
+                    var pen = new Pen(Brushes.White, 5.6, lineCap: PenLineCap.Round);
+                    double[] heights = [6, 14, 24, 10, 19, 6];
+                    for (int i = 0; i < heights.Length; i++)
+                    {
+                        double x = 22.5 + 11 * i;
+                        dc.DrawLine(pen, new Point(x, 50 - heights[i]), new Point(x, 50 + heights[i]));
+                    }
+                }
+                var suffix = scale == 1 ? "" : "@2x";
+                image.Save(Path.Combine(folder.FullName, $"icon_{size}x{size}{suffix}.png"), PngBitmapEncoderOptions.Default);
+            }
+    }
+
+    internal static void Run(IClassicDesktopStyleApplicationLifetime desktop, string directory)
+    {
+        Directory.CreateDirectory(directory);
+        var left = new PanelView { Width = Anchor.Width, Height = 620 };
+        var right = new PanelView { Width = Anchor.Width, Height = 620 };
+        var canvas = new Grid { Width = 1084, Height = 718, ColumnDefinitions = new("*,*"), ColumnSpacing = 28, Margin = new(0) };
+        var background = new LinearGradientBrush
+        {
+            StartPoint = new(0, 0, RelativeUnit.Relative),
+            EndPoint = new(1, 1, RelativeUnit.Relative),
+            GradientStops = [ new GradientStop(Color.Parse("#ABC6E9"),0),
+                new GradientStop(Color.Parse("#D9D4F1"),.56), new GradientStop(Color.Parse("#F5D6D1"),1) ]
+        };
+        canvas.Background = background;
+        foreach (var panel in new[] { left, right })
+        {
+            var border = new Border
+            {
+                Child = new ThemeVariantScope { Child = panel, RequestedThemeVariant = panel == left ? ThemeVariant.Dark : ThemeVariant.Light },
+                Width = Anchor.Width,
+                Height = 620,
+                BoxShadow = BoxShadows.Parse("0 9 20 0 #30232851"),
+                CornerRadius = new(21),
+                HorizontalAlignment = panel == left ? Avalonia.Layout.HorizontalAlignment.Right : Avalonia.Layout.HorizontalAlignment.Left
+            };
+            Grid.SetColumn(border, panel == left ? 0 : 1);
+            canvas.Children.Add(border);
+        }
+        var host = new Window
+        {
+            Width = 1084,
+            Height = 718,
+            Opacity = 0,
+            ShowActivated = false,
+            ShowInTaskbar = false,
+            WindowDecorations = WindowDecorations.None,
+            Content = canvas
+        };
+        desktop.MainWindow = host;
+        host.Opened += async (_, _) =>
+        {
+            try
+            {
+                RenderAppIcon(directory);
+                left.Recording.Freeze();
+                right.Recording.Freeze();
+                void Image(Control visual, string name)
+                {
+                    var size = visual.Bounds.Size;
+                    using var bmp = new RenderTargetBitmap(new PixelSize((int)size.Width * 2, (int)size.Height * 2), new Vector(192, 192));
+                    bmp.Render(visual);
+                    bmp.Save(Path.Combine(directory, name + ".png"), PngBitmapEncoderOptions.Default);
+                }
+                async Task Layout()
+                {
+                    await Task.Delay(150);
+                    await Dispatcher.UIThread.InvokeAsync(() => host.UpdateLayout(), DispatcherPriority.Background);
+                }
+                for (int index = 0; index < 4; index++)
+                {
+                    var name = new[] { "record", "draft", "today", "voices" }[index];
+                    left.Select(index);
+                    right.Select(index);
+                    await Layout();
+                    foreach (var panel in new[] { left, right })
+                        panel.Height = Math.Ceiling(panel.Bounds.Height - panel.Viewport.Bounds.Height + panel.Body.Bounds.Height);
+                    await Layout();
+                    Console.WriteLine($"{name} · {left.Bounds} · scroll {left.Viewport.Extent} / {left.Viewport.Viewport}");
+                    Image(left, name + "-dark");
+                    Image(right, name + "-light");
+                }
+                left.Select(0); right.Select(1); await Layout();
+                Check(left.Recording.Media.PreviewBox.Bounds.Width > 350, "Monitor width");
+                void Click(Button b) => b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                void Check(bool state, string text)
+                {
+                    if (!state) throw new InvalidOperationException(text);
+                    Console.WriteLine("OK " + text);
+                }
+                var record = left.Recording;
+                Click(record.StartButton);
+                await Layout();
+                left.Height = Math.Ceiling(left.Bounds.Height - left.Viewport.Bounds.Height + left.Body.Bounds.Height);
+                await Layout();
+                Image(left, "captions-dark");
+                Check(record.Lines.Children.Count >= 6 && record.Transcript.IsVisible, "inline captions");
+                Click(record.Smaller);
+                Check(record.CaptionSize == 11, "smaller text");
+                Click(record.Larger);
+                record.ChooseLanguage("Off");
+                Check(!record.Transcript.IsVisible, "no captions when off");
+                record.ChooseLanguage("English");
+                Check(record.Transcript.IsVisible && record.CaptionSize == 12, "English + default type size");
+                Click(record.Media.Collapse);
+                Check(!record.Media.PreviewBox.IsVisible, "hide monitor");
+                Click(record.Media.Collapse);
+                Check(record.Media.PreviewBox.IsVisible, "show monitor");
+                Click(record.Discard); Check(left.CancelEdit() && record.InCall.IsVisible, "discard confirmation");
+                Click(record.Pin); Check(record.KeepOpen, "pin");
+                record.MustInclude.Text = "Review deadlines";
+                Click(record.MuteButton);
+
+                Check(left.Recording.Muted, "Mute");
+                left.Recording.Point.Text = "Send pricing";
+                Click(left.Recording.MarkButton);
+                Click(left.Recording.StopButton);
+                Check(left.Draft.IsVisible && left.Draft.MarkedPoint.Text!.Contains("Send pricing"), "Marker to draft");
+                Check(left.Draft.MarkedPoint.Text!.Contains("Review deadlines"), "must include to draft");
+                Click(left.RecordTab); record.SelectPreset("Audio only");
+                Check(record.Media.AudioOnly && record.Media.PreviewBox.Height == 44, "audio-only mode");
+                record.SelectPreset("Full screen"); Check(!record.Media.AudioOnly, "full screen mode");
+                Click(left.PeopleTab); Check(left.People.IsVisible, "voice library");
+                Click(right.Draft.ChooseProject);
+                right.Draft.ProjectName.Text = "Studio North";
+                await Layout();
+                Image(right, "project-light");
+                Click(right.Draft.UseProjectButton);
+                Check(right.Draft.Route.Text!.Contains("Studio North"), "Project selection");
+                Click(right.Draft.DestinationButton);
+                Check(right.Draft.Route.Text!.Contains("Project Alfa"), "Notion and local choices are separate");
+                Click(right.Draft.ChooseProject);
+                right.Draft.ProjectName.Text = "Beta";
+                Check(right.CancelEdit() && !right.Draft.Route.Text!.Contains("Beta"), "Cancel");
+                right.Draft.TestTask.IsChecked = false;
+                Click(right.Draft.SaveButton);
+                Check(right.Today.IsVisible && right.Today.Mine.Children.Count == 4 && right.Today.Others.Children.Count == 2, "Selected task only");
+                Click(right.DraftTab);
+                Click(right.Draft.SaveButton);
+                Check(right.Today.Mine.Children.Count == 4, "No duplicate on another save");
+                right.Today.NewTask.Text = "Confirm demo";
+                await Layout();
+                Click(right.Today.AddButton);
+                Check(right.Today.Mine.Children.Count == 5, "Add personal task");
+                Click(right.RecordTab);
+                Check(right.Recording.IsVisible, "Navigate back to Record");
+                using var sample = ShellTests.Sample();
+                await right.ReadTranscript(sample);
+                right.Height = 565;
+                await Layout();
+                Check(right.Reader.IsVisible && !right.Recording.IsVisible && right.Reader.Results.ItemCount == 2, "read-only transcript");
+                Image(right, "transcript-light");
+                right.Reader.Search.Text = "gUest";
+                await Layout();
+                Check(right.Reader.Results.ItemCount == 1, "find speaker");
+                right.Reader.Search.Text = "SÌ";
+                await Layout();
+                Check(right.Reader.Results.ItemCount == 1, "find text");
+                Click(right.Reader.Larger);
+                Check(right.Reader.Results.FontSize == 13 && right.Recording.CaptionSize == 13, "shared type size");
+                Click(right.Reader.Back);
+                Check(right.Recording.IsVisible && right.Reader.Results.ItemCount == 0, "return to recording and clear file");
+                await right.ReadTranscript(new MemoryStream());
+                Check(right.Reader.Empty.IsVisible && !right.Reader.Search.IsEnabled, "invalid transcript");
+                Check(right.CancelEdit() && right.Recording.IsVisible, "Esc closes transcript");
+                right.Width = 400;
+                right.Height = 330;
+                await Layout();
+                Check(right.Viewport.Extent.Height > right.Viewport.Viewport.Height && right.Viewport.Extent.Width <= right.Viewport.Viewport.Width + 1, "Compact window has vertical scrolling only");
+                desktop.Shutdown();
+            }
+            catch (Exception e)
+            {
+                Console.Error.WriteLine(e);
+                desktop.Shutdown(1);
+            }
+        };
+    }
+}

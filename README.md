@@ -25,6 +25,11 @@
   <a href="docs/faq.md">FAQ</a>
 </p>
 
+> [!NOTE]
+> **Desktop port in progress.** The [Avalonia preview](src/desktop/app) shares its panel across Mac
+> and Windows. It can read a local notchscribe transcript. The recording workflow still uses samples.
+> The Mac download below is the stable app.
+
 **[Follow a meeting from call to task board](docs/demo.md)**. The team mentions two release dates,
 but only one is firm. See how the transcript, draft note and tasks capture that distinction.
 You can read the entire demo on GitHub without installing the app or signing in. All meeting data is fictional.

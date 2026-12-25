@@ -1,0 +1,197 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Notchscribe.Desktop.App" Name="Notchscribe Desktop">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="Acrylic">#BDF5F7FF</SolidColorBrush>
+          <SolidColorBrush x:Key="Glass">#42F5F7FF</SolidColorBrush>
+          <SolidColorBrush x:Key="Surface">#F4F5FA</SolidColorBrush>
+          <SolidColorBrush x:Key="Card">#96FFFFFF</SolidColorBrush>
+          <SolidColorBrush x:Key="Ink">#191B23</SolidColorBrush>
+          <SolidColorBrush x:Key="Second">#4F5360</SolidColorBrush>
+          <SolidColorBrush x:Key="ControlFill">#170E1532</SolidColorBrush>
+          <SolidColorBrush x:Key="Rail">#180E1532</SolidColorBrush>
+          <SolidColorBrush x:Key="Line">#200C1429</SolidColorBrush>
+          <SolidColorBrush x:Key="Selected">White</SolidColorBrush>
+          <SolidColorBrush x:Key="Accent">#095CC7</SolidColorBrush>
+          <SolidColorBrush x:Key="Signal">#C22C40</SolidColorBrush>
+          <SolidColorBrush x:Key="Good">#127558</SolidColorBrush>
+          <SolidColorBrush x:Key="Rollover">#0E0A1A38</SolidColorBrush>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="Acrylic">#B91B1E26</SolidColorBrush>
+          <SolidColorBrush x:Key="Glass">#48141721</SolidColorBrush>
+          <SolidColorBrush x:Key="Surface">#21222A</SolidColorBrush>
+          <SolidColorBrush x:Key="Card">#772E303D</SolidColorBrush>
+          <SolidColorBrush x:Key="Ink">#F6F6FC</SolidColorBrush>
+          <SolidColorBrush x:Key="Second">#DEDFE7</SolidColorBrush>
+          <SolidColorBrush x:Key="ControlFill">#22FFFFFF</SolidColorBrush>
+          <SolidColorBrush x:Key="Rail">#240A0B1C</SolidColorBrush>
+          <SolidColorBrush x:Key="Line">#2EFFFFFF</SolidColorBrush>
+          <SolidColorBrush x:Key="Selected">#4BFFFFFF</SolidColorBrush>
+          <SolidColorBrush x:Key="Accent">#83BBFF</SolidColorBrush>
+          <SolidColorBrush x:Key="Signal">#FF8490</SolidColorBrush>
+          <SolidColorBrush x:Key="Good">#6FE1B8</SolidColorBrush>
+          <SolidColorBrush x:Key="Rollover">#15FFFFFF</SolidColorBrush>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme />
+    <Style Selector="Button">
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="Normal"/>
+      <Setter Property="Padding" Value="9,3"/>
+      <Setter Property="MinHeight" Value="25"/>
+      <Setter Property="MinWidth" Value="26"/>
+      <Setter Property="Background" Value="{DynamicResource Card}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="7"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border CornerRadius="{TemplateBinding CornerRadius}" Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+            <Grid>
+              <Border Name="Tint" CornerRadius="{TemplateBinding CornerRadius}"/>
+              <ContentPresenter Name="Face" CornerRadius="{TemplateBinding CornerRadius}" Content="{TemplateBinding Content}"
+                ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}"
+                Foreground="{TemplateBinding Foreground}"
+                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+            </Grid>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button:pointerover /template/ Border#Tint">
+      <Setter Property="Background" Value="{DynamicResource Rollover}"/>
+    </Style>
+    <Style Selector="Button:pressed /template/ Border#Tint">
+      <Setter Property="Background" Value="#30000000"/>
+    </Style>
+    <Style Selector="Button:focus-visible">
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector="Button:disabled"><Setter Property="Opacity" Value="0.5"/></Style>
+    <Style Selector="Button.flat">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="Padding" Value="4,1"/>
+      <Setter Property="Foreground" Value="{DynamicResource Second}"/>
+    </Style>
+    <Style Selector="Button.tab">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="CornerRadius" Value="5"/>
+      <Setter Property="MinHeight" Value="21"/>
+    </Style>
+    <Style Selector="Button.pick">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Padding" Value="9,2"/>
+      <Setter Property="Background" Value="{DynamicResource ControlFill}"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.mini">
+      <Setter Property="FontSize" Value="11.5"/>
+      <Setter Property="MinHeight" Value="21"/>
+      <Setter Property="Padding" Value="5,1"/>
+    </Style>
+    <Style Selector="Button.tab.chosen">
+      <Setter Property="Background" Value="#116EEF"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+    </Style>
+    <Style Selector="Button.main">
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Background" Value="#0963D6"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Button.stop">
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Background" Value="#CA2841"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Button.action">
+      <Setter Property="Height" Value="29"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="CornerRadius" Value="8"/>
+    </Style>
+    <Style Selector="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBlock.small">
+      <Setter Property="FontSize" Value="11.5"/>
+      <Setter Property="Foreground" Value="{DynamicResource Second}"/>
+    </Style>
+    <Style Selector="TextBlock.heading">
+      <Setter Property="FontSize" Value="16"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="LetterSpacing" Value="-0.35"/>
+    </Style>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Border.card">
+      <Setter Property="CornerRadius" Value="9"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Background" Value="{DynamicResource Card}"/>
+      <Setter Property="Padding" Value="11,8"/>
+    </Style>
+    <Style Selector="Border.rule">
+      <Setter Property="Height" Value="1"/>
+      <Setter Property="Background" Value="{DynamicResource Line}"/>
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="PlaceholderForeground" Value="{DynamicResource Second}"/>
+      <Setter Property="Background" Value="{DynamicResource Card}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+      <Setter Property="CornerRadius" Value="9"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="MinHeight" Value="27"/>
+      <Setter Property="Padding" Value="8,3"/>
+    </Style>
+    <Style Selector="TextBox /template/ TextBlock#PART_Watermark">
+      <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="CheckBox">
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="MinHeight" Value="21"/>
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid ColumnDefinitions="14,*" ColumnSpacing="7" Background="Transparent">
+            <Border Name="Ring" Width="14" Height="14" CornerRadius="7" VerticalAlignment="Center"
+                    BorderBrush="{DynamicResource Second}" BorderThickness="1">
+              <Path Name="Tick" Data="M2 6 L5 9 L10 3" Stroke="White" StrokeThickness="1.5" IsVisible="False"/>
+            </Border>
+            <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}" VerticalAlignment="Center"
+                              Foreground="{TemplateBinding Foreground}"/>
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="CheckBox.box /template/ Border#Ring"><Setter Property="CornerRadius" Value="4"/></Style>
+    <Style Selector="CheckBox:pointerover /template/ Border#Ring">
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector="CheckBox:checked /template/ Border#Ring">
+      <Setter Property="Background" Value="#0963D6"/>
+      <Setter Property="BorderBrush" Value="#0963D6"/>
+    </Style>
+    <Style Selector="CheckBox:checked /template/ Path#Tick"><Setter Property="IsVisible" Value="True"/></Style>
+    <Style Selector="TextBlock.completed"><Setter Property="Foreground" Value="{DynamicResource Good}"/></Style>
+    <Style Selector="TextBlock.waiting"><Setter Property="Foreground" Value="{DynamicResource Second}"/></Style>
+    <Style Selector="TextBlock.due"><Setter Property="Foreground" Value="{DynamicResource Accent}"/></Style>
+  </Application.Styles>
+</Application>

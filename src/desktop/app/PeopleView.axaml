@@ -1,0 +1,12 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:local="using:Notchscribe.Desktop" x:Class="Notchscribe.Desktop.PeopleView">
+ <StackPanel Spacing="9">
+  <Grid ColumnDefinitions="*,Auto">
+   <TextBlock x:Name="Count" Classes="section"/>
+   <Button Classes="flat mini" Grid.Column="1" Content="Reset demo" Click="Reset"/>
+  </Grid>
+  <Border Classes="card"><StackPanel x:Name="Rows" Spacing="7"/></Border>
+  <TextBlock Text="Sample voices only. Renaming a speaker updates the demo captions. No voiceprint is read or saved." TextWrapping="Wrap" Classes="small" LineHeight="16"/>
+ </StackPanel>
+</UserControl>

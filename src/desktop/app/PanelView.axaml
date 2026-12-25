@@ -1,0 +1,73 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:local="using:Notchscribe.Desktop" x:Class="Notchscribe.Desktop.PanelView"
+ FontSize="13" Foreground="{DynamicResource Ink}">
+ <UserControl.Styles>
+   <Style Selector="Border#Sheet"><Setter Property="Background" Value="{DynamicResource Glass}"/></Style>
+   <Style Selector="Border#Sheet.acrylic"><Setter Property="Background" Value="{DynamicResource Acrylic}"/></Style>
+   <Style Selector="Border#Sheet.solid"><Setter Property="Background" Value="{DynamicResource Surface}"/></Style>
+ </UserControl.Styles>
+ <Border x:Name="Sheet" CornerRadius="14" BorderBrush="{DynamicResource Line}"
+         BorderThickness="1" ClipToBounds="True" Padding="14,11,14,8">
+  <Grid RowDefinitions="26,10,*,9,1,6,23">
+   <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="5">
+    <Border Background="{DynamicResource Rail}" CornerRadius="7" Padding="2">
+     <Grid ColumnDefinitions="1*,0.9*,1.4*" ColumnSpacing="1">
+      <Button x:Name="RecordTab" Classes="flat tab chosen" Click="OpenRecording" Content="Record"/>
+      <Button x:Name="TodayTab" Grid.Column="1" Classes="flat tab" Click="OpenToday" Content="Today"/>
+      <Button x:Name="PeopleTab" Grid.Column="2" Classes="flat tab" Click="OpenPeople" Content="People &amp; voices"/>
+     </Grid>
+    </Border>
+    <Button Grid.Column="1" x:Name="DraftTab" Classes="flat tab" Click="OpenDraft" ToolTip.Tip="Meeting draft" AutomationProperties.Name="Draft">
+     <local:Glyph Kind="note" Width="16" Height="16"/>
+    </Button>
+    <Button Grid.Column="2" x:Name="Dismiss" Classes="flat" Click="ClosePreview" ToolTip.Tip="Hide panel" AutomationProperties.Name="Hide panel"><local:Glyph Kind="close"/></Button>
+   </Grid>
+   <ScrollViewer Grid.Row="2" x:Name="Viewport" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel x:Name="Body" VerticalAlignment="Top" Spacing="8">
+     <local:RecordView x:Name="Recording"/>
+     <local:TranscriptView x:Name="Reader" IsVisible="False"/>
+     <local:DraftView x:Name="Draft" IsVisible="False"/>
+     <local:TodayView x:Name="Today" IsVisible="False"/>
+     <local:PeopleView x:Name="People" IsVisible="False"/>
+     <Border x:Name="Preferences" Classes="card" IsVisible="False">
+      <StackPanel Spacing="6">
+       <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
+        <TextBlock Text="Caption size"/>
+        <Button Grid.Column="1" Content="A−" Click="Smaller" AutomationProperties.Name="Smaller captions"/>
+        <TextBlock Grid.Column="2" x:Name="CaptionSize" Text="12 pt" MinWidth="34" TextAlignment="Center"/>
+        <Button Grid.Column="3" Content="A+" Click="Larger" AutomationProperties.Name="Larger captions"/>
+       </Grid>
+       <CheckBox x:Name="ShowTimes" Content="Show timestamps in the transcript" IsCheckedChanged="Timestamps"/>
+       <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="5">
+        <TextBlock Text="Position, glass and theme" Classes="small"/>
+        <Button Grid.Column="1" x:Name="PreviewPosition" Classes="flat" Click="ChangePosition" AutomationProperties.Name="Preview panel position"><local:Glyph x:Name="PositionIcon" Kind="corner"/></Button>
+        <Button Grid.Column="2" x:Name="PreviewGlass" Classes="flat" Click="ChangeGlass" ToolTip.Tip="Use a solid background" AutomationProperties.Name="Toggle glass"><local:Glyph x:Name="GlassIcon" Kind="layers"/></Button>
+        <Button Grid.Column="3" x:Name="PreviewTheme" Classes="flat" Click="ChangeAppearance" AutomationProperties.Name="Switch theme"><local:Glyph x:Name="AppearanceIcon" Kind="sun"/></Button>
+       </Grid>
+      </StackPanel>
+     </Border>
+     <Border x:Name="Notice" IsVisible="False" Classes="card">
+       <TextBlock Classes="small" TextWrapping="Wrap" LineHeight="16" Text="The preview shows live video when you share a source. The microphone is used only during Test. Demo calls, voice labels and drafts are samples. Transcripts you open are read locally. Nothing is saved."/>
+     </Border>
+     <Border x:Name="Options" IsVisible="False" Classes="card">
+       <Grid ColumnDefinitions="*,*" ColumnSpacing="7"><Button Click="OpenDraft" Content="Review draft" HorizontalAlignment="Stretch"/><Button Click="QuitPreview" Grid.Column="1" Content="Quit preview" HorizontalAlignment="Stretch"/></Grid>
+     </Border>
+    </StackPanel>
+   </ScrollViewer>
+   <Border Grid.Row="4" Classes="rule"/>
+   <Grid Grid.Row="6" ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="4">
+    <StackPanel Orientation="Horizontal" Spacing="6">
+     <local:Glyph Kind="wave" Width="14" Height="14" Foreground="{DynamicResource Accent}"/>
+     <TextBlock Text="notchscribe" FontSize="12" FontWeight="SemiBold"/>
+     <TextBlock Text="Preview" Classes="small"/>
+    </StackPanel>
+    <Button x:Name="Bell" Grid.Column="2" Classes="flat mini" Click="ShowNotice" ToolTip.Tip="Demo privacy" AutomationProperties.Name="Demo information">
+     <StackPanel Orientation="Horizontal" Spacing="3"><local:Glyph Kind="bell" Width="14" Height="14"/><TextBlock x:Name="NoticeCount" Text="1" FontSize="10" Foreground="{DynamicResource Signal}"/></StackPanel>
+    </Button>
+    <Button x:Name="Settings" Grid.Column="3" Classes="flat mini" Click="ShowSettings" Content="Settings…" Foreground="{DynamicResource Accent}"/>
+    <Button Grid.Column="4" Classes="flat mini" Click="More" AutomationProperties.Name="More"><local:Glyph Kind="more"/></Button>
+   </Grid>
+  </Grid>
+ </Border>
+</UserControl>

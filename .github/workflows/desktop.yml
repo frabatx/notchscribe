@@ -28,3 +28,24 @@ jobs:
         run: |
           $bin = swift build -c release --show-bin-path
           python -B tests/desktop/test_bridge.py "$bin/notchscribe-desktop-core.exe"
+      - name: Compile the shared application layer
+        run: swift build -c release --target ApplicationCore
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore locked UI dependencies
+        run: dotnet restore src/desktop/app --locked-mode
+      - name: Build Avalonia and copy the native Swift reader
+        run: dotnet build src/desktop/app -c Release --no-restore
+      - name: Check placement at four display scales
+        run: dotnet .build/desktop/bin/Release/net10.0/Notchscribe.Desktop.dll --test-placement
+      - name: Read a transcript from C# through the Windows Swift executable
+        run: dotnet .build/desktop/bin/Release/net10.0/Notchscribe.Desktop.dll --test-transcript
+      - name: Exercise the panel with synthetic data
+        run: dotnet .build/desktop/bin/Release/net10.0/Notchscribe.Desktop.dll --render .build/desktop/previews
+      - name: Check the Windows tray and panel visibility
+        timeout-minutes: 2
+        run: |
+          dotnet .build/desktop/bin/Release/net10.0/Notchscribe.Desktop.dll --test-shell .build/desktop/shell.log
+          Get-Content .build/desktop/shell.log
+          if (-not (Select-String -Quiet -Pattern '^PASS$' -Path .build/desktop/shell.log)) { throw 'Panel checks failed' }

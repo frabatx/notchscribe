@@ -1,0 +1,58 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
+
+namespace Notchscribe.Desktop;
+
+internal static class Program
+{
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        if (args is ["--test-transcript"]) { ShellTests.Transcript().GetAwaiter().GetResult(); return 0; }
+        if (args is ["--test-placement"]) { ShellTests.Placement(); return 0; }
+        var builder = AppBuilder.Configure<App>().UsePlatformDetect();
+        if (OperatingSystem.IsMacOS())
+            builder.With(new MacOSPlatformOptions { ShowInDock = false });
+        if (OperatingSystem.IsWindows())
+            builder.With(new Win32PlatformOptions { WinUICompositionBackdropCornerRadius = 14 });
+        return builder.StartWithClassicDesktopLifetime(args);
+    }
+}
+
+public partial class App : Application
+{
+    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            if (desktop.Args is ["--test-preview", var destination] && OperatingSystem.IsMacOS())
+                MonitorTest.Run(desktop, destination);
+            else if (desktop.Args is ["--render", var directory])
+                PreviewExport.Run(desktop, directory);
+            else
+            {
+                desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                Dispatcher.UIThread.Post(() =>
+                {
+                    var host = new PanelHost(desktop);
+                    desktop.Exit += (_, _) => host.Dispose();
+                    if (this.TryGetFeature<IActivatableLifetime>() is { } lifetime)
+                        lifetime.Activated += (_, e) =>
+                        {
+                            if (e.Kind == ActivationKind.Reopen) host.Open();
+                        };
+                    if (desktop.Args is ["--test-shell", var log])
+                        ShellTests.Run(desktop, host, log);
+                    else
+                        host.Open();
+                });
+            }
+        }
+        base.OnFrameworkInitializationCompleted();
+    }
+}

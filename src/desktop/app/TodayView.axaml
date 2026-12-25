@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:local="using:Notchscribe.Desktop" x:Class="Notchscribe.Desktop.TodayView">
+ <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8">
+  <Grid ColumnDefinitions="*,Auto" Margin="2,0">
+   <StackPanel Spacing="3">
+    <TextBlock Classes="heading" Text="Today"/>
+    <TextBlock x:Name="Progress" Classes="small"/>
+   </StackPanel>
+   <Button Grid.Column="1" Classes="flat" Click="Reset" ToolTip.Tip="Restore sample tasks">
+    <StackPanel Orientation="Horizontal" Spacing="6"><local:Glyph Kind="refresh"/><TextBlock Text="Reset demo"/></StackPanel>
+   </Button>
+  </Grid>
+  <ProgressBar Grid.Row="1" Height="3" x:Name="Completed" Foreground="{DynamicResource Accent}"
+               Background="{DynamicResource Rail}" CornerRadius="3" AutomationProperties.Name="Completed tasks"/>
+  <StackPanel Grid.Row="2" Spacing="7">
+   <Border Classes="card" Padding="10,6,10,5">
+    <StackPanel Spacing="2">
+     <TextBlock Classes="section" Text="My tasks"/>
+     <StackPanel x:Name="Mine"/>
+    </StackPanel>
+   </Border>
+   <Border Classes="card" Padding="10,6,10,5">
+    <StackPanel Spacing="2">
+     <TextBlock Classes="section" Text="Waiting on others"/>
+     <StackPanel x:Name="Others"/>
+    </StackPanel>
+   </Border>
+  </StackPanel>
+  <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="9">
+   <TextBox x:Name="NewTask" PlaceholderText="New task…" AutomationProperties.Name="New demo task"
+            MaxLength="80" KeyDown="OnEnter" TextChanged="EnableAdd"/>
+   <Button Grid.Column="1" Classes="main" x:Name="AddButton" IsEnabled="False" Click="AddTask" Padding="12,3">
+    <StackPanel Orientation="Horizontal" Spacing="6"><local:Glyph Kind="plus"/><TextBlock Text="Add"/></StackPanel>
+   </Button>
+  </Grid>
+ </Grid>
+</UserControl>

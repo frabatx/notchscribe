@@ -1,0 +1,183 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Styling;
+using Avalonia.Threading;
+
+namespace Notchscribe.Desktop;
+
+public partial class RecordView : UserControl
+{
+    readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    readonly List<string> markers = [];
+    readonly HashSet<int> mutedLines = [];
+    int seconds, last = 6;
+    bool pinned, times, freeze;
+    string[] names = ["Giulia Bianchi", "Marco Verdi"];
+    internal bool Muted { get; private set; }
+    internal int CaptionSize { get; private set; } = 12;
+    internal bool KeepOpen => Media.Busy || (IsVisible && InCall.IsVisible && pinned);
+    internal string LastPoint { get; private set; } = "04:12   Share the revised release plan today.";
+    internal event Action? Stopped;
+    internal event Action<int>? FontChanged;
+
+    static readonly (int Speaker, string It, string En)[] Sample = [
+        (0,"Iniziamo dalla nuova versione.","Let’s start with the new release."),
+        (1,"La versione per Mac è pronta.","The Mac version is ready."),
+        (2,"Ci resta da provare il secondo monitor.","We still need to test the second display."),
+        (0,"Riusciamo a pubblicare lunedì?","Can we ship on Monday?"),
+        (1,"Sì, se rimandiamo l’integrazione.","Yes, if we defer the integration."),
+        (2,"La proviamo con calma la prossima settimana.","We can test it in full next week."),
+        (0,"Va bene, teniamo la data di lunedì.","Agreed, let’s keep the Monday release."),
+        (1,"Controllo anche le impostazioni del microfono.","I’ll also check the microphone settings."),
+        (2,"Oggi aggiorno il piano e ve lo mando.","I’ll update the plan and share it today."),
+        (1,"Per Windows faccio una prova al 125%.","I’ll test Windows at 125% scaling."),
+        (0,"Ricordiamoci della modalità scura.","Let’s check dark mode too."),
+        (2,"Aggiungo entrambe le prove alla lista.","I’ll add both checks to the list.")
+    ];
+
+    public RecordView()
+    {
+        InitializeComponent();
+        if (OperatingSystem.IsWindows())
+        {
+            RecognizeText.Text = "Recognize voices with the local library";
+            Shortcut.Text = "Ctrl+Alt+R";
+        }
+        ActualThemeVariantChanged += (_, _) => DrawLines();
+        Media.Changed += RefreshInfo;
+        RefreshInfo();
+        timer.Tick += (_, _) =>
+        {
+            Elapsed.Text = Clock(++seconds);
+            if (seconds % 5 == 0 && last < Sample.Length - 1) { last++; if (Muted && Sample[last].Speaker == 2) mutedLines.Add(last); DrawLines(); }
+        };
+    }
+
+    internal void Freeze() { freeze = true; timer.Stop(); }
+    internal void Activate(bool active) => Media.SetActive(active);
+    internal void SetNames(string[] value) { names = value; DrawLines(); }
+    static string Clock(int n) => $"{n / 60:00}:{n % 60:00}";
+    void Recognition(object? sender, RoutedEventArgs e) { if (Lines != null) DrawLines(); }
+    void RefreshInfo()
+    {
+        PresetInfo.Text = PresetName.Text == "Test (transcript only)" ? "Transcript only · Skip the meeting note" :
+            (Media.AudioOnly ? "Audio only" : "With headphones") + " · Review the draft · Folder suggested by Claude";
+    }
+    void PresetMenu(object? sender, RoutedEventArgs e) =>
+        Choices.Show(PresetButton, new[] { "Full screen", "Teams call", "Audio only", "Test (transcript only)" }
+          .Select(name => (name, (Action)(() => SelectPreset(name)))));
+    internal void SelectPreset(string name)
+    {
+        PresetName.Text = name; Media.Preset(name); RefreshInfo();
+    }
+    void LanguageMenu(object? sender, RoutedEventArgs e) =>
+        Choices.Show(LanguageButton, new[] { "Italian", "English", "Off" }.Select(name => (name, (Action)(() => ChooseLanguage(name)))));
+    internal void ChooseLanguage(string name)
+    {
+        Language.Text = name; DrawLines();
+    }
+    internal void ShowTimestamps(bool enabled) { times = enabled; DrawLines(); }
+    void Increase(object? sender, RoutedEventArgs e) => Adjust(1);
+    void Decrease(object? sender, RoutedEventArgs e) => Adjust(-1);
+    internal void Adjust(int delta)
+    {
+        CaptionSize = Math.Clamp(CaptionSize + delta, 11, 16);
+        FontChanged?.Invoke(CaptionSize);
+        DrawLines();
+    }
+
+    void DrawLines()
+    {
+        bool on = InCall.IsVisible && Language.Text != "Off";
+        FontTools.IsVisible = Transcript.IsVisible = on;
+        if (!on) return;
+        Smaller.IsEnabled = CaptionSize > 11; Larger.IsEnabled = CaptionSize < 16;
+        bool italian = Language.Text == "Italian";
+        bool dark = ActualThemeVariant == ThemeVariant.Dark;
+        Lines.Children.Clear();
+        for (int i = 0; i <= last; i++)
+        {
+            var (speaker, it, en) = Sample[i];
+            bool me = speaker == 2;
+            if (mutedLines.Contains(i)) continue;
+            var name = me ? (italian ? "Tu" : "You") :
+                Recognize.IsChecked == true && names[speaker].Length > 0 ? names[speaker].Split(' ')[0] :
+                (italian ? "Voce " : "Voice ") + (speaker + 1);
+            var label = Clock(i * 5);
+            var line = new TextBlock { FontSize = CaptionSize, TextWrapping = TextWrapping.Wrap, LineHeight = CaptionSize + 3 };
+            ToolTip.SetTip(line, label);
+            if (times) line.Inlines!.Add(new Run(label + "   ") { FontSize = 11, Foreground = Brush.Parse(dark ? "#CBD0DB" : "#50576B") });
+            line.Inlines!.Add(new Run(name + "  ")
+            {
+                FontWeight = FontWeight.SemiBold,
+                Foreground = Brush.Parse(me ? (dark ? "#65E7BA" : "#006B4C") : (dark ? "#8CC3FF" : "#0954BA"))
+            });
+            line.Inlines.Add(new Run(italian ? it : en));
+            Lines.Children.Add(line);
+        }
+        Dispatcher.UIThread.Post(() => TranscriptScroll.ScrollToEnd(), DispatcherPriority.Background);
+    }
+
+    internal void ToggleCall() { if (InCall.IsVisible) Stop(null, null); else Start(null, null); }
+    void Start(object? sender, RoutedEventArgs? e)
+    {
+        Media.StopTest();
+        mutedLines.Clear(); markers.Clear(); MarkText.Text = "Mark moment"; last = 6; seconds = 30;
+        Elapsed.Text = Clock(seconds);
+        PresetRow.IsVisible = Setup.IsVisible = false;
+        TimerRow.IsVisible = InCall.IsVisible = true;
+        DrawLines();
+        if (!freeze) timer.Start();
+    }
+    void Keep(object? sender, RoutedEventArgs e)
+    {
+        pinned = !pinned;
+        Pin.Classes.Set("main", pinned); PinLabel.Text = pinned ? "Pinned" : "Keep open";
+    }
+    void ToggleMute(object? sender, RoutedEventArgs e)
+    {
+        Muted = !Muted;
+        MuteText.Text = Muted ? "Unmute" : "Mute microphone";
+        MicIcon.Kind = Muted ? "mute" : "mic";
+        if (Muted) Media.StopTest();
+    }
+    void Mark(object? sender, RoutedEventArgs? e)
+    {
+        var note = Point.Text?.Trim();
+        if (string.IsNullOrEmpty(note)) note = "Review this moment in the call.";
+        markers.Add(Clock(seconds) + "   " + note);
+        MarkText.Text = $"Marked · {markers.Count}";
+        Point.Text = "";
+    }
+    void MarkOnEnter(object? sender, KeyEventArgs e) { if (e.Key == Key.Enter) { e.Handled = true; Mark(sender, e); } }
+    void Stop(object? sender, RoutedEventArgs? e)
+    {
+        if (!string.IsNullOrWhiteSpace(Point.Text)) Mark(sender, e);
+        if (!string.IsNullOrWhiteSpace(MustInclude.Text)) markers.Add(MustInclude.Text.Trim());
+        LastPoint = markers.Count > 0 ? string.Join(Environment.NewLine, markers) : "Share the revised release plan today.";
+        End();
+        if (PresetName.Text != "Test (transcript only)") Stopped?.Invoke();
+    }
+    void Confirm(object? sender, RoutedEventArgs e) { Question.IsVisible = true; Actions.IsVisible = false; }
+    void Cancel(object? sender, RoutedEventArgs e) => CancelQuestion();
+    internal bool CancelQuestion()
+    {
+        bool wasOpen = Question.IsVisible;
+        Question.IsVisible = false; Actions.IsVisible = true; return wasOpen;
+    }
+    void Forget(object? sender, RoutedEventArgs e) => End();
+    void End()
+    {
+        timer.Stop(); Media.StopTest(); CancelQuestion();
+        if (Muted) ToggleMute(null, new RoutedEventArgs());
+        if (pinned) Keep(null, new RoutedEventArgs());
+        TimerRow.IsVisible = InCall.IsVisible = FontTools.IsVisible = false;
+        PresetRow.IsVisible = Setup.IsVisible = true;
+        Point.Text = MustInclude.Text = "";
+        markers.Clear();
+    }
+}
