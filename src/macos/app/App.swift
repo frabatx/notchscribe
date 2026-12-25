@@ -102,7 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel = PanelController(model: model, icon: statusItem.button) { [weak self] in self?.showMenu() }
         model.services.notifications.setUp { [weak self] folder in
             self?.model.openRecording(folder)
-            self?.panel.open(pinned: true)
+            self?.panel.open()
         }
         hotKeys = HotKeys()
         hotKeys.register(keyCode: kVK_ANSI_R, id: 1) { [weak self] in
@@ -128,7 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let index = CommandLine.arguments.firstIndex(of: "--registrazione"), index + 1 < CommandLine.arguments.count {
             model.showRecording(URL(fileURLWithPath: CommandLine.arguments[index + 1]))
         }
-        if CommandLine.arguments.contains("--show") || model.panelTab == .people { panel.open(pinned: true) }
+        if CommandLine.arguments.contains("--show") || model.panelTab == .people { panel.open() }
         // A new installation, or back from a restart asked by the guide (screen recording permission): the guide
         if !CommandLine.arguments.contains(where: snapshotFlags.contains) {
             if let step = model.settings.guideStep.flatMap(GuideStep.init(rawValue:)) {
@@ -156,26 +156,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 // In the queue, in the background: it never takes the place of a recording or of a draft open
                 guard let folder, MeetingPackage.isPackage(folder) else { break }
                 model.prepareNote(folder)
-                panel.open(pinned: true)
+                panel.open()
             case "persone":
                 model.panelTab = .people
-                panel.open(pinned: true)
+                panel.open()
             case "oggi":
                 model.panelTab = .today
-                panel.open(pinned: true)
+                panel.open()
             case "bacheca":
                 model.openBoard()
             case "rivedi":
                 // A draft waiting to be looked at, open in the panel (the guide's example)
                 if let folder { model.openDraft(folder) }
-                panel.open(pinned: true)
+                panel.open()
             case "guida":
                 // `notchscribe://guida`, or one step only: `notchscribe://guida?passo=notes`
                 let step = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
                     .first { $0.name == "passo" }?.value.flatMap(GuideStep.init(rawValue:))
                 GuideWindow.show(model: model, steps: step.map { [$0] } ?? GuideStep.full)
             default:
-                panel.open(pinned: true)
+                panel.open()
             }
         }
     }
@@ -189,7 +189,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if model.sparkle?.shouldDelayQuit == true {
             model.notify("Update waiting", detail: "Finish calls, let processing complete and review drafts before quitting.", problem: false)
             model.showingNotices = true
-            panel.open(pinned: true)
+            panel.open()
             return .terminateCancel
         }
         guard model.isRecording else { return .terminateNow }

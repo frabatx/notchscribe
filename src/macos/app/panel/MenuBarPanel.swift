@@ -13,12 +13,9 @@ final class PanelController {
     /// Asks SwiftUI how much room the current content needs
     private let measurer: NSHostingController<PanelRootView>
     private weak var icon: NSStatusBarButton?
-    private var clickMonitor: Any?
+    private let clickMonitor = OutsideClickMonitor()
     private var anchor: CGPoint?
-    private var openedAt: TimeInterval?
     private var presentation = 0
-    /// Opened by itself: a click elsewhere does not close it for a while, so it is not missed
-    private var pinnedUntil: Date?
     private var subscriptions = Set<AnyCancellable>()
 
     var isOpen: Bool { window.isVisible }
@@ -49,16 +46,16 @@ final class PanelController {
 
         model.$phase.receive(on: RunLoop.main).sink { [weak self] phase in
             switch phase {
-            case .done, .failed, .review: self?.open(pinned: true)
+            case .done, .failed, .review: self?.open()
             default: break
             }
         }.store(in: &subscriptions)
         model.$prompt.receive(on: RunLoop.main).sink { [weak self] prompt in
-            if prompt != nil { self?.open(pinned: true) }
+            if prompt != nil { self?.open() }
         }.store(in: &subscriptions)
         // Notifications don't open the panel, except when the call's sound stops arriving: then it opens on them
         model.$showingNotices.receive(on: RunLoop.main).sink { [weak self] showing in
-            if showing, self?.isOpen == false { self?.open(pinned: true) }
+            if showing, self?.isOpen == false { self?.open() }
         }.store(in: &subscriptions)
         // Any change of content (the next phase, a caption line, a banner) can change the panel's size
         model.objectWillChange.merge(with: model.updates.objectWillChange)
@@ -77,19 +74,13 @@ final class PanelController {
         }
     }
 
-    func open(pinned: Bool = false, at point: CGPoint? = nil, timestamp: TimeInterval? = nil) {
+    func open(at point: CGPoint? = nil, timestamp: TimeInterval? = nil) {
         presentation += 1
         anchor = point ?? (isOpen ? anchor : nil)
-        openedAt = timestamp
         if NSApp.isHidden { NSApp.unhideWithoutActivation() }
-        pinnedUntil = pinned ? Date().addingTimeInterval(20) : nil
-        if clickMonitor == nil {
-            // Clicks in other apps only: a click on the icon toggles the panel, one inside it is the panel's own.
-            // Mouse clicks need no permission, unlike keys
-            clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
-                let timestamp = event.timestamp
-                Task { @MainActor in self?.clickedElsewhere(at: timestamp) }
-            }
+        clickMonitor.start(panel: window, button: icon, openedAt: timestamp) { [weak self] in
+            guard let self, !(model.keepOpen && model.isRecording) else { return }
+            close()
         }
         model.panelOpen = true
         refit(show: true)
@@ -100,17 +91,7 @@ final class PanelController {
         anchor = nil
         window.orderOut(nil)
         model.panelOpen = false
-        if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
-        clickMonitor = nil
-    }
-
-    private func clickedElsewhere(at timestamp: TimeInterval) {
-        // A global mouse-down delivered after the button's mouse-up belongs to the opening click.
-        if let openedAt, timestamp <= openedAt { return }
-        // Pinned with 📌 to follow the live captions, or just opened by itself
-        if model.keepOpen && model.isRecording { return }
-        if let pinnedUntil, Date() < pinnedUntil { return }
-        close()
+        clickMonitor.stop()
     }
 
     /// SwiftUI measures on the next pass. A queued resize must not reopen a dismissed panel.

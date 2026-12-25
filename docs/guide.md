@@ -200,7 +200,9 @@ warnings or ask again for permissions on an ad hoc build.
 ### Before: choose what to record
 
 Click the icon in the menu bar or press ⌃⌥N. A bell means there is an unread alert. The same click opens
-the panel on that display. Click again to close it. If the panel is out of sight, reopen the running app
+the panel on that display. Click the icon again or click outside to hide it, even when it opened automatically.
+During a call, use the pin to keep captions visible while working in another app.
+If the panel is out of sight, reopen the running app
 from Finder. In the panel, **Media** shows a preview of what will go into the recording.
 
 <p align="center">

@@ -40,7 +40,8 @@ You can read the entire demo on GitHub without installing the app or signing in.
 
 ## What it does
 
-notchscribe lives in your Mac's menu bar. Click its icon to open the panel. When it detects a call it can
+notchscribe lives in your Mac's menu bar. Click its icon to open the panel and click outside to hide it.
+When it detects a call it can
 offer to record. During a call you can follow captions and mark important moments. Afterwards you review
 the note and choose which tasks to keep.
 

@@ -33,7 +33,7 @@ let package = Package(
             name: "engine-tests",
             dependencies: buildMac ? ["EngineCore", "ApplicationCore", "EngineMac", "WidgetFeed"] : ["EngineCore", "ApplicationCore"],
             path: buildMac ? "tests" : "tests/core",
-            exclude: buildMac ? ["plugin"] : [],
+            exclude: buildMac ? ["plugin", "desktop"] : [],
             sources: buildMac ? ["core", "macos"] : nil,
             swiftSettings: testSwiftSettings,
             linkerSettings: testLinkerSettings

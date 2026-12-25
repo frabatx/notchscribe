@@ -26,6 +26,11 @@ if you want to test saving away from your usual notes.
 Look in the Mac menu bar for a waveform, bell, document or hourglass. Click it or press **⌃⌥N** to show
 the panel. Right-click for **Setup guide…**, **Settings…** and **Task board**. There is no Dock icon.
 
+### Does clicking outside the panel stop a recording?
+
+No. It hides the panel and the call keeps recording. To follow captions while working elsewhere, turn on
+the pin during the call. Click the menu bar timer to reopen the panel and choose **Stop** to finish.
+
 ### How much does it cost?
 
 Transcription runs locally. Assistant requests use your Claude Code or Codex account and count towards
