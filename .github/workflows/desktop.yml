@@ -1,0 +1,30 @@
+name: Desktop port
+
+on:
+  push:
+    branches: [feat/desktop-port]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: SwiftyLab/setup-swift@d60245579ea3836a3f2fa65ebbe1e8891d577c76 # v1.14.2
+        with:
+          swift-version: '6.2.4'
+      - name: Compile the shared Swift engine
+        run: swift build -c release --product notchscribe-desktop-core
+      - name: Read English and Italian transcripts
+        run: |
+          $bin = swift build -c release --show-bin-path
+          python -B tests/desktop/test_bridge.py "$bin/notchscribe-desktop-core.exe"

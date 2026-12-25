@@ -22,10 +22,12 @@ let testLinkerSettings: [LinkerSetting] = []
 let package = Package(
     name: "notchscribe",
     products: [
+        .executable(name: "notchscribe-desktop-core", targets: ["notchscribe-desktop-core"]),
         .library(name: "EngineCore", targets: ["EngineCore"]),
         .library(name: "ApplicationCore", targets: ["ApplicationCore"]),
     ],
     targets: [
+        .executableTarget(name: "notchscribe-desktop-core", dependencies: ["EngineCore"], path: "src/desktop/bridge"),
         .target(name: "EngineCore", path: "src/core/engine"),
         .target(name: "ApplicationCore", dependencies: ["EngineCore"], path: "src/core/application"),
         // With the CLT alone 'swift test' builds but does not run the suites.

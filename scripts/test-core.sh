@@ -4,8 +4,9 @@ set -eu
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-mkdir -p "$work/src" "$work/tests"
+mkdir -p "$work/src/desktop" "$work/tests"
 cp Package.swift "$work/"
+cp -R src/desktop/bridge "$work/src/desktop/"
 cp -R src/core "$work/src/"
 cp -R tests/core "$work/tests/"
 cd "$work"
