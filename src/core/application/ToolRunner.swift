@@ -47,7 +47,7 @@ package protocol ToolRunner: Sendable {
     var codexModel: String? { get }
 
     func execute(
-        _ executable: URL, arguments: [String], in folder: URL, apiKey: String?,
+        _ executable: URL, arguments: [String], in folder: URL, apiKey: String?, input: URL?,
         timeout: TimeInterval?, priority: ToolPriority, onLine: @escaping (String) -> Void
     ) async throws -> (status: Int32, lines: [String])
 }
@@ -57,6 +57,6 @@ extension ToolRunner {
         -> (status: Int32, lines: [String])
     {
         try await execute(executable, arguments: arguments, in: FileManager.default.temporaryDirectory,
-                          apiKey: nil, timeout: timeout, priority: .normal, onLine: { _ in })
+                          apiKey: nil, input: nil, timeout: timeout, priority: .normal, onLine: { _ in })
     }
 }

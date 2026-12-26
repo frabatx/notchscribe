@@ -23,6 +23,7 @@ private actor ExampleTools: ToolRunner {
         let arguments: [String]
         let key: String?
         let priority: ToolPriority
+        let input: String?
     }
     private(set) var calls: [Call] = []
     private var failures: [(Int32, String)]
@@ -42,10 +43,11 @@ private actor ExampleTools: ToolRunner {
     }
 
     func execute(
-        _ executable: URL, arguments: [String], in folder: URL, apiKey: String?,
+        _ executable: URL, arguments: [String], in folder: URL, apiKey: String?, input: URL?,
         timeout: TimeInterval?, priority: ToolPriority, onLine: @escaping (String) -> Void
     ) async throws -> (status: Int32, lines: [String]) {
-        calls.append(Call(tool: executable.lastPathComponent, arguments: arguments, key: apiKey, priority: priority))
+        calls.append(Call(tool: executable.lastPathComponent, arguments: arguments, key: apiKey, priority: priority,
+                          input: try input.map { try String(contentsOf: $0, encoding: .utf8) }))
         if !failures.isEmpty {
             let (code, message) = failures.removeFirst()
             return (code, [message])
@@ -187,6 +189,80 @@ private final class ExampleHost: RecordingWorkspace, NotificationService {
             person: "Host", language: .english, secret: ExampleSecret(), assistant: nil)
         #expect(result.proposals.isEmpty)
         #expect(await tools.calls.isEmpty)
+    }
+
+    @Test func desktopReviewRequiresExplicitConsentAndProtectsExistingFiles() async throws {
+        let space = TestWorkspace()
+        defer { space.remove() }
+        let package = try space.meeting()
+        let tools = try ExampleTools(root: space.root)
+        let host = ExampleHost(space.folders())
+        host.settings.assistant = "claude"
+        let workflow = RecordingWorkflow(processing: Processing(tools: tools, log: { _ in }),
+                                         secret: ExampleSecret(), notifications: host, mode: .review)
+        workflow.enqueue(package.folder, .transcribe, in: host)
+        try await host.waitForQueue()
+        #expect(host.events == ["transcript", "Transcript ready"])
+        let first = await tools.calls
+        #expect(first.map(\.tool) == ["engine"])
+        #expect(!first[0].arguments.contains("--force"))
+        workflow.enqueue(package.folder, .draft, in: host)
+        try await host.waitForQueue()
+        #expect(await tools.calls.count == 1) // no spoken lines yet
+        let text = """
+        ## Frames
+        **Private** [00:01 → 00:02]
+        : Private screen text
+        ## Transcript
+        **Speaker** [00:02 → 00:04]
+        : Launch on Monday
+        ## Appendix
+        **Private** [00:01 → 00:02]
+        : Private screen text at the end
+        """
+        try Data(text.utf8).write(to: package.folder.appendingPathComponent("transcript.md"))
+        try MeetingPackage.append(MarkerEntry(time: 2, note: "Schedule"), to: package.markersURL)
+        var points = NotePoints(folder: package.folder)
+        points.text = "Include timing"
+        try points.save(for: package.folder)
+        workflow.enqueue(package.folder, .draft, in: host)
+        workflow.enqueue(package.folder, .draft, in: host)
+        try await host.waitForQueue()
+        let calls = await tools.calls
+        #expect(calls.map(\.tool) == ["engine", "claude"])
+        let call = try #require(calls.last)
+        let input = try #require(call.input)
+        #expect(input.contains("Launch on Monday") && input.contains("Schedule") && input.contains("Include timing"))
+        #expect(!input.contains("Private screen") && !input.contains(package.folder.path))
+        #expect(!call.arguments.joined().contains("Launch on Monday") && call.arguments.contains("--safe-mode"))
+        #expect(NoteDraft.load(from: package)?.markdown == "reply")
+        let saved = package.folder.appendingPathComponent("note.md")
+        #expect(!FileManager.default.fileExists(atPath: saved.path))
+        #expect(throws: (any Error).self) { try NoteDraft.approveReview(in: package, markdown: "  ") }
+        try NoteDraft.approveReview(in: package, markdown: "# Edited")
+        #expect(throws: (any Error).self) { try NoteDraft.approveReview(in: package, markdown: "# Replace") }
+        workflow.enqueue(package.folder, .draft, in: host)
+        try await host.waitForQueue()
+        #expect(await tools.calls.count == 2)
+        #expect(try String(contentsOf: saved, encoding: .utf8) == "# Edited")
+    }
+
+    @Test func desktopReviewDoesNotSwitchProvidersOnFailure() async throws {
+        let space = TestWorkspace()
+        defer { space.remove() }
+        let package = try space.meeting()
+        try Data("## Transcript\n**Speaker** [00:01 → 00:04]\n: Hello".utf8)
+            .write(to: package.folder.appendingPathComponent("transcript.md"))
+        let tools = try ExampleTools(root: space.root, failures: [(1, "not logged in")])
+        let host = ExampleHost(space.folders())
+        host.settings.assistant = "claude"
+        let workflow = RecordingWorkflow(processing: Processing(tools: tools, log: { _ in }),
+                                         secret: ExampleSecret(), notifications: host, mode: .review)
+        workflow.enqueue(package.folder, .draft, in: host)
+        try await host.waitForQueue()
+        #expect(await tools.calls.map(\.tool) == ["claude"])
+        #expect(host.events.last == "failed")
+        #expect(NoteDraft.load(from: package) == nil)
     }
 
     @Test func transcriptThenDraftSurvivesRestartUntilApproval() async throws {

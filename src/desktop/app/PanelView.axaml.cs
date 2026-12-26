@@ -18,12 +18,34 @@ public partial class PanelView : UserControl
         Recording.ReadFile.Click += OpenTranscript;
         Reader.Smaller.Click += Smaller;
         Reader.Larger.Click += Larger;
-        Reader.Back.Click += OpenRecording;
+        Reader.Back.Click += (_, _) => Select(readerOrigin);
         SyncNames();
         Recording.Stopped += () => Select(1);
         Draft.Saved += (tasks, project) => { Today.Receive(tasks, project); Select(2); };
         ActualThemeVariantChanged += (_, _) => SyncAppearance();
         SyncAppearance();
+    }
+
+    int readerOrigin;
+    internal void AttachReview(IReviewService device)
+    {
+        Review.Attach(device);
+        Recording.Completed += (folder, complete) =>
+        {
+            Review.AddMeeting(folder, complete);
+            if (complete) Select(1);
+        };
+        Review.OpenTranscript += async path =>
+        {
+            readerOrigin = 1;
+            try
+            {
+                await using var stream = File.OpenRead(path);
+                await ReadTranscript(stream);
+            }
+            catch (Exception) { ShowTranscript("Could not open this recording’s transcript."); }
+        };
+        ToolTip.SetTip(DraftTab, "Transcripts and meeting notes");
     }
 
     int navigation;
@@ -33,6 +55,7 @@ public partial class PanelView : UserControl
     async void OpenTranscript(object? sender, RoutedEventArgs e)
     {
         if (Recording.IsCapturing || pickingFile || TopLevel.GetTopLevel(this) is not Window host) return;
+        readerOrigin = 0;
         var token = navigation;
         try
         {
@@ -84,7 +107,7 @@ public partial class PanelView : UserControl
     {
         Fold(null);
         Recording.Activate(false);
-        Recording.IsVisible = false;
+        Recording.IsVisible = Review.IsVisible = false;
         Reader.IsVisible = true;
         Reader.Show([], message);
         Viewport.Offset = default;
@@ -136,7 +159,7 @@ public partial class PanelView : UserControl
     internal bool CancelEdit()
     {
         if (Preferences.IsVisible || Options.IsVisible || Notice.IsVisible) { Fold(null); return true; }
-        if (Reader.IsVisible) { Select(0); return true; }
+        if (Reader.IsVisible) { Select(readerOrigin); return true; }
         if (Draft.IsVisible && Draft.CloseEditor()) return true;
         return Recording.IsVisible && Recording.CancelQuestion();
     }
@@ -148,14 +171,14 @@ public partial class PanelView : UserControl
         navigation++;
         if (Reader.IsVisible) { Reader.IsVisible = false; Reader.Show([]); }
         Button[] tabs = [RecordTab, DraftTab, TodayTab, PeopleTab];
-        Control[] views = [Recording, Draft, Today, People];
+        Control[] views = [Recording, Review.EnabledForDevice ? Review : Draft, Today, People];
         for (var i = 0; i < tabs.Length; i++)
         {
             tabs[i].Classes.Set("chosen", i == selected);
             views[i].IsVisible = i == selected;
         }
         Recording.Activate(selected == 0);
-        if (selected == 1) Draft.SetMarker(Recording.LastPoint);
+        if (selected == 1 && !Review.EnabledForDevice) Draft.SetMarker(Recording.LastPoint);
         Viewport.Offset = default;
     }
 }

@@ -6,6 +6,16 @@ import EngineCore
 import EngineMac
 import ScreenCaptureKit
 
+enum DesktopMeetings {
+    static var root: URL {
+        let args = CommandLine.arguments
+        if let index = args.firstIndex(of: "--test-record"), index + 1 < args.count {
+            return URL(fileURLWithPath: args[index + 1]).appendingPathComponent("meetings")
+        }
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Movies/Notchscribe Desktop")
+    }
+}
+
 private struct Selection: Decodable {
     let source: String
     let mic: String
@@ -53,14 +63,13 @@ private struct Selection: Decodable {
     private func begin(_ choice: Selection) async throws {
         let args = CommandLine.arguments
         let test = args.firstIndex(of: "--test-record")
-        let root: URL
+        let root = DesktopMeetings.root
         let input: TestAudio?
         if let index = test {
             guard index + 1 < args.count, choice.source.hasPrefix("self:") else {
                 throw Preview.SelectionError.unavailable
             }
             let fixture = URL(fileURLWithPath: args[index + 1])
-            root = fixture.appendingPathComponent("meetings")
             input = try TestAudio(speech: choice.locale == "off" ? nil : fixture.appendingPathComponent("speech.wav"))
         } else {
             input = nil
@@ -69,8 +78,6 @@ private struct Selection: Decodable {
                 finish("failed", "A recording is already open in notchscribe.")
                 return
             }
-            root = FileManager.default.homeDirectoryForCurrentUser
-                .appendingPathComponent("Movies/Notchscribe Desktop")
         }
 
         let filter = choice.source == "audio" ? nil : try await Preview.filter(for: choice.source)

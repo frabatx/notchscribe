@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:local="using:Notchscribe.Desktop" x:Class="Notchscribe.Desktop.ReviewView">
+ <StackPanel Spacing="8">
+  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+   <TextBlock Classes="section" Text="Recording" VerticalAlignment="Center"/>
+   <Button Grid.Column="1" x:Name="Choose" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+           AutomationProperties.Name="Choose a recent recording" IsEnabled="False">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+     <TextBlock x:Name="DateLabel" Text="No recordings yet" TextTrimming="CharacterEllipsis"/>
+     <local:Glyph Grid.Column="1" Kind="down" Foreground="{DynamicResource Second}" Width="13" Height="13"/>
+    </Grid>
+   </Button>
+   <Button Grid.Column="2" x:Name="Folder" ToolTip.Tip="Open recording folder" IsEnabled="False"
+           AutomationProperties.Name="Open recording folder">
+    <local:Glyph Kind="folder" Width="18" Height="18"/>
+   </Button>
+  </Grid>
+  <Border Classes="card">
+   <StackPanel Spacing="7">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="7">
+     <TextBlock x:Name="Heading" Classes="section" Text="Final transcript" VerticalAlignment="Center"/>
+     <Button Grid.Column="1" x:Name="Read" Classes="mini" Content="Read transcript" IsVisible="False"/>
+    </Grid>
+    <TextBlock x:Name="Status" Classes="small" TextWrapping="Wrap" LineHeight="16"
+               Text="Stop a recording to transcribe it on this device."/>
+    <ProgressBar x:Name="Progress" Height="3" IsIndeterminate="True" IsVisible="False"/>
+    <Button x:Name="Retry" Content="Transcribe" IsVisible="False"/>
+   </StackPanel>
+  </Border>
+  <StackPanel x:Name="Offer" Spacing="6" IsVisible="False" Margin="2,1">
+   <TextBlock x:Name="Provider" Classes="section" TextWrapping="Wrap"/>
+   <TextBlock Classes="small" TextWrapping="Wrap" LineHeight="16"
+              Text="Generate sends the spoken transcript, markers and typed points to this assistant. Audio and screenshots stay on this device."/>
+   <Button x:Name="Generate" Classes="main" Content="Generate note" HorizontalAlignment="Right"/>
+  </StackPanel>
+  <StackPanel x:Name="Note" Spacing="7" IsVisible="False">
+   <TextBox x:Name="Editor" Height="222" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+            ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Meeting note in Markdown"/>
+   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+    <TextBlock x:Name="Destination" Classes="small" TextWrapping="Wrap" VerticalAlignment="Center"/>
+    <Button x:Name="Approve" Grid.Column="1" Classes="main" Content="Save note"/>
+   </Grid>
+  </StackPanel>
+ </StackPanel>
+</UserControl>

@@ -85,6 +85,19 @@ internal static class RecordingTest
             Check(File.ReadAllLines(Path.Combine(folder, "markers.jsonl")).Length == 2, "both marks saved");
             Check(File.ReadAllText(Path.Combine(folder, "punti.md")) == "Local note only", "note points");
             Check(!File.Exists(Path.Combine(path, "meetings", ".current.json")), "tracking cleared");
+            if (speech)
+            {
+                var review = host.Panel.Review;
+                Check(review.IsVisible, "final transcript panel");
+                for (int i = 0; i < 1200 && review.Busy; i++) await Task.Delay(100);
+                Check(review.Offer.IsVisible && review.Read.IsVisible, "final speech ready");
+                Check(!File.Exists(Path.Combine(folder, "nota-bozza.md")), "no automatic assistant request");
+                Click(review.Read);
+                await Wait(() => host.Panel.Reader.IsVisible && host.Panel.Reader.Results.ItemCount > 0, "read final transcript");
+                Click(host.Panel.Reader.Back);
+                Check(review.IsVisible, "back to note generation");
+                Click(host.Panel.RecordTab);
+            }
             view.ChooseLanguage("Off");
             Click(view.StartButton);
             await Wait(() => view.InCall.IsVisible && view.RecordingFolder != null, "second meeting");

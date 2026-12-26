@@ -14,6 +14,7 @@ public partial class RecordView
     internal bool IsCapturing => phase != Phase.Idle;
     internal bool Starting => phase == Phase.Starting;
     internal event Action<bool>? CaptureChanged;
+    internal event Action<string, bool>? Completed;
     internal event Action? Attention;
     internal string? RecordingFolder { get; private set; }
 
@@ -111,6 +112,8 @@ public partial class RecordView
                 Media.SetRecording(false, finished: state is "saved" or "partial" or "discarded");
                 if (state is "failed" or "discarded") RecordingFolder = null;
                 Feedback(message, RecordingFolder != null);
+                if (state is "saved" or "partial" && RecordingFolder != null)
+                    Completed?.Invoke(RecordingFolder, state == "saved");
                 CaptureChanged?.Invoke(false);
                 if (state is "failed" or "partial") Attention?.Invoke();
                 return;

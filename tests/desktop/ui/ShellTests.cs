@@ -10,6 +10,26 @@ internal static class ShellTests
 {
     [System.Runtime.InteropServices.DllImport("StudioMenu")] static extern void studio_test_outside();
 
+    sealed class SampleReview : IReviewService
+    {
+        public event Action<string, string, string>? Changed;
+        public string? Saved;
+        public void Send(string action, string folder, string text)
+        {
+            switch (action)
+            {
+                case "list": Changed?.Invoke("", "provider", "Sample assistant"); break;
+                case "transcribe": EmitState(folder, "ready"); break;
+                case "draft": EmitState(folder, "writing"); break;
+                case "approve":
+                    Saved = text;
+                    EmitState(folder, "approved", text);
+                    break;
+            }
+        }
+        public void EmitState(string folder, string state, string value = "") => Changed?.Invoke(folder, state, value);
+    }
+
     internal static async Task Transcript()
     {
         using var sample = Sample();
@@ -173,6 +193,33 @@ internal static class ShellTests
                 await Task.Delay(160);
                 Check(!host.Window.IsVisible, "Esc hides panel");
             }
+            view.Select(0);
+            var service = new SampleReview();
+            view.AttachReview(service);
+            var review = view.Review;
+            review.AddMeeting("first", true);
+            view.Select(1);
+            host.Open();
+            await Task.Delay(350);
+            Check(review.IsVisible && review.Offer.IsVisible && !view.Draft.IsVisible, "recording ready for explicit review");
+            Click(review.Generate);
+            Check(review.Busy && !review.Offer.IsVisible, "one request per recording");
+            service.EmitState("first", "draftFailed", "Offline");
+            Check(!review.Busy && review.Offer.IsVisible, "retry without transcribing again");
+            Click(review.Generate);
+            review.AddMeeting("second", true);
+            service.EmitState("first", "draft", "# Older");
+            Check(!review.Note.IsVisible && !review.Busy, "late draft stays with its recording");
+            Click(review.Generate);
+            service.EmitState("second", "draft", "# New");
+            await Task.Delay(350);
+            Check(review.Editor.Text == "# New" && !review.Editor.IsReadOnly, "editable Markdown");
+            review.Editor.Text = "# Edited";
+            Click(view.RecordTab);
+            Click(view.DraftTab);
+            Check(review.Editor.Text == "# Edited", "edits survive navigation");
+            Click(review.Approve);
+            Check(service.Saved == "# Edited" && review.Editor.IsReadOnly && !review.Approve.IsVisible, "save reviewed note once");
             Log("PASS");
             host.Quit();
         }

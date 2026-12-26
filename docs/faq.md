@@ -20,8 +20,10 @@ Back to the [README](../README.md) · the [guide](guide.md)
 
 Yes, on Mac. **Record** starts local capture in Notchscribe Desktop. Clicking outside hides
 the panel while the recording continues. Click the red menu bar icon to reopen it, then choose
-**Stop → Open folder**. The [desktop preview](../src/desktop/app/README.md) runs separately from
-the stable app. The **Demo call** button on Windows still uses fictional data.
+**Stop**. The [desktop preview](../src/desktop/app/README.md) transcribes the audio locally and
+opens the review panel. **Generate note** is optional. It shares the spoken transcript, markers and
+typed points with the named assistant. The folder button reveals the recording and any saved note.
+The **Demo call** button on Windows still uses fictional data.
 
 ## Can I try it without recording anyone?
 

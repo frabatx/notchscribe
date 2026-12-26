@@ -27,6 +27,7 @@
     <StackPanel x:Name="Body" VerticalAlignment="Top" Spacing="8">
      <local:RecordView x:Name="Recording"/>
      <local:TranscriptView x:Name="Reader" IsVisible="False"/>
+     <local:ReviewView x:Name="Review" IsVisible="False"/>
      <local:DraftView x:Name="Draft" IsVisible="False"/>
      <local:TodayView x:Name="Today" IsVisible="False"/>
      <local:PeopleView x:Name="People" IsVisible="False"/>

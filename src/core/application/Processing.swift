@@ -57,10 +57,10 @@ package final class Processing {
     }
 
     private func run(
-        _ executable: URL, arguments: [String], in folder: URL, apiKey: String? = nil,
+        _ executable: URL, arguments: [String], in folder: URL, apiKey: String? = nil, input: URL? = nil,
         timeout: TimeInterval? = nil, priority: ToolPriority = .normal, onLine: @escaping (String) -> Void
     ) async throws -> (status: Int32, lines: [String]) {
-        try await tools.execute(executable, arguments: arguments, in: folder, apiKey: apiKey,
+        try await tools.execute(executable, arguments: arguments, in: folder, apiKey: apiKey, input: input,
                                 timeout: timeout, priority: priority, onLine: onLine)
     }
 
@@ -74,7 +74,7 @@ package final class Processing {
     /// The key for `.claudeAPI`, from the keychain; nil for the others (Claude uses the subscription).
     package var claudeCommand: ClaudeCommand { tools.claudeCommand }
 
-    private func claudeExecutable(apiKey: String?) throws -> URL {
+    func claudeExecutable(apiKey: String?) throws -> URL {
         let command = claudeCommand
         guard let url = command.executable else {
             throw ProcessingError.missingTool(command.usesProfile ? "the configured Claude profile" : "the claude command")
@@ -85,7 +85,7 @@ package final class Processing {
         return url
     }
 
-    private func apiKey(for assistant: Assistant, in secret: any SecretStore) throws -> String? {
+    func apiKey(for assistant: Assistant, in secret: any SecretStore) throws -> String? {
         guard assistant == .claudeAPI else { return nil }
         guard let key = secret.read() else {
             throw ProcessingError.missingTool("the Anthropic API key (Settings › Assistant)")
@@ -115,13 +115,13 @@ package final class Processing {
 
     /// Transcribes the package; `progress` receives the engine's step lines ("✓ Trascrizione…").
     package func runEngine(
-        _ package: MeetingPackage, priority: ToolPriority = .normal, progress: @escaping (String) -> Void
+        _ package: MeetingPackage, priority: ToolPriority = .normal, replace: Bool = true, progress: @escaping (String) -> Void
     ) async throws {
         guard let engineURL = tools.engineURL else {
             throw ProcessingError.missingTool("notchscribe-engine")
         }
         let output = try await run(
-            engineURL, arguments: [package.folder.path, "--force"], in: package.folder, priority: priority
+            engineURL, arguments: [package.folder.path] + (replace ? ["--force"] : []), in: package.folder, priority: priority
         ) { line in
             // The engine rewrites "… step" as "✓ step" on the same line; FluidAudio adds its own timing lines
             if let last = line.split(separator: "\r").last, !last.contains("[Profiling]") { progress(String(last)) }
@@ -250,7 +250,7 @@ package final class Processing {
     /// Read-only, or writing only in `folder`. Returns its last message, the tokens it used and the model (nil: Codex's
     /// default). The model of config.toml is replaced when this copy of Codex can't use it, and a model refused by
     /// the server is replaced by the next one: a model that doesn't work never stops the work.
-    private func runCodex(_ prompt: String, in folder: URL, writable: Bool, effort: String, timeout: TimeInterval)
+    func runCodex(_ prompt: String, in folder: URL, writable: Bool, effort: String, timeout: TimeInterval, input: URL? = nil)
         async throws -> (answer: String, input: Int?, output: Int?, cached: Int?, model: String?)
     {
         guard let codex = tools.codexURL else { throw ProcessingError.missingTool("the codex command") }
@@ -264,7 +264,7 @@ package final class Processing {
                     "exec", "--json", "--skip-git-repo-check", "--ephemeral", "-s", writable ? "workspace-write" : "read-only",
                     "-C", folder.path, "-c", "approval_policy=\"never\"", "-c", "model_reasoning_effort=\"\(effort)\"",
                 ] + (model.map { ["-m", $0] } ?? []) + [prompt],
-                in: folder, timeout: timeout
+                in: folder, input: input, timeout: timeout
             ) { _ in }
             var answer = ""
             var failure: String?
@@ -408,12 +408,12 @@ package final class Processing {
     }
 
     /// Retry a refused model once with Claude Code's default, keeping the caller's permissions.
-    private func runClaude(
-        _ claude: URL, arguments: [String], in folder: URL, model: String, apiKey: String?, timeout: TimeInterval? = nil
+    func runClaude(
+        _ claude: URL, arguments: [String], in folder: URL, model: String, apiKey: String?, timeout: TimeInterval? = nil, input: URL? = nil
     ) async throws -> [String: Any] {
         var args = arguments
         while true {
-            let output = try await run(claude, arguments: args, in: folder, apiKey: apiKey, timeout: timeout) { _ in }
+            let output = try await run(claude, arguments: args, in: folder, apiKey: apiKey, input: input, timeout: timeout) { _ in }
             if output.status == 15, let timeout {
                 throw ProcessingError.failed("Claude", "did not answer in \(Int(timeout)) seconds")
             }

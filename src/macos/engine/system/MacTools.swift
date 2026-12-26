@@ -8,7 +8,10 @@ package struct MacTools: ToolRunner {
     private let home: URL
     private let profileFile: URL
 
-    package init(folders: UserFolders = .current) {
+    private let pinnedCommand: ClaudeCommand?
+
+    package init(folders: UserFolders = .current, pinnedCommand: ClaudeCommand? = nil) {
+        self.pinnedCommand = pinnedCommand
         home = folders.home
         profileFile = folders.support.appendingPathComponent("claude-profile")
     }
@@ -78,6 +81,7 @@ package struct MacTools: ToolRunner {
     package var engineCommandURL: URL { home.appendingPathComponent(".local/bin/notchscribe-engine") }
 
     package var claudeCommand: ClaudeCommand {
+        if let pinnedCommand { return pinnedCommand }
         let files = FileManager.default
         do {
             // Only a missing preference enables normal discovery. An unreadable file,
@@ -123,7 +127,7 @@ package struct MacTools: ToolRunner {
     /// `claude`: with it Claude Code is paid per use on the key's account; without it (also with a key left in the
     /// environment) it uses the subscription it is logged in with.
     package func execute(
-        _ executable: URL, arguments: [String], in folder: URL, apiKey: String?,
+        _ executable: URL, arguments: [String], in folder: URL, apiKey: String?, input: URL? = nil,
         timeout: TimeInterval?, priority: ToolPriority, onLine: @escaping (String) -> Void
     ) async throws -> (status: Int32, lines: [String]) {
         let process = Process()
@@ -143,8 +147,10 @@ package struct MacTools: ToolRunner {
             + ["/opt/homebrew/bin", home.appendingPathComponent(".local/bin").path, "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
         environment["PATH"] = folders.joined(separator: ":")
         process.environment = environment
-        // No input: otherwise `claude -p` waits 3 s for stdin and prints a warning before its JSON
-        process.standardInput = FileHandle.nullDevice
+        // Pass long or private prompts via stdin, outside the process argument list.
+        let handle = try input.map { try FileHandle(forReadingFrom: $0) }
+        defer { try? handle?.close() }
+        process.standardInput = handle ?? FileHandle.nullDevice
         switch priority {
         case .normal: process.qualityOfService = .default
         case .utility: process.qualityOfService = .utility

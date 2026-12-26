@@ -203,15 +203,22 @@ package struct NoteDraft: Equatable {
     }
 
     /// Writes the draft back into the recording folder, as it is now.
-    package func write(in package: MeetingPackage) throws {
-        try markdown.write(to: draftURL, atomically: true, encoding: .utf8)
+    package func write(in package: MeetingPackage, replace: Bool = true) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         let plan = Plan(
             target: target, why: why, alternatives: alternatives, images: images, tasks: tasks,
             closes: closes.isEmpty ? nil : closes, decisions: decisions.isEmpty ? nil : decisions, root: root?.path,
             board: board)
-        try encoder.encode(plan).write(to: package.folder.appendingPathComponent("nota-bozza.json"), options: .atomic)
+        let metadata = try encoder.encode(plan)
+        let options: Data.WritingOptions = replace ? .atomic : .withoutOverwriting
+        try Data(markdown.utf8).write(to: draftURL, options: options)
+        do {
+            try metadata.write(to: package.folder.appendingPathComponent("nota-bozza.json"), options: options)
+        } catch {
+            if !replace { try? FileManager.default.removeItem(at: draftURL) }
+            throw error
+        }
     }
 
     /// The note's file, once saved: `root`, or the notes folder.

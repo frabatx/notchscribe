@@ -21,13 +21,13 @@ dotnet publish "$project" -c Release -r osx-arm64 --self-contained true \
     -p:DebugSymbols=false -p:NuGetLockFilePath="$work/macos.lock.json" \
     -p:BaseIntermediateOutputPath="$work/obj/" -p:BaseOutputPath="$work/bin/" \
     -o "$work/publish"
-cp "$work/publish/Notchscribe.Desktop" "$work/publish/notchscribe-desktop-core" "$work/publish/"*.dylib "$bin/"
+cp "$work/publish/Notchscribe.Desktop" "$work/publish/notchscribe-desktop-core" "$work/publish/notchscribe-engine" "$work/publish/"*.dylib "$bin/"
 cp "$project/platform/Info.plist" "$app/Contents/"
 # Render only synthetic content and generate the icon from the shared drawing.
 "$work/publish/Notchscribe.Desktop" --render "$work/previews"
 iconutil -c icns "$work/previews/Studio.iconset" -o "$assets/Studio.icns"
 identity=${NOTCHSCRIBE_SIGN_IDENTITY:--}
-for file in "$bin/"*.dylib "$bin/notchscribe-desktop-core"; do
+for file in "$bin/"*.dylib "$bin/notchscribe-desktop-core" "$bin/notchscribe-engine"; do
     codesign --force --sign "$identity" "$file"
 done
 codesign --force --sign "$identity" "$app"

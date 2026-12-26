@@ -66,14 +66,19 @@ internal sealed class PanelHost : IDisposable
             if (OperatingSystem.IsMacOS())
             {
                 Panel.Recording.AttachRecorder(new MacRecordingDevice());
-                Panel.PrivacyText.Text = "Record saves local audio and, for video sources, screenshots when the picture changes. Captions stay on this Mac. Drafts, tasks and people are still samples.";
+                if (desktop.Args is not ["--test-record", var testDir] || File.Exists(Path.Combine(testDir, "speech.wav")))
+                {
+                    Panel.AttachReview(new MacReviewService());
+                    Panel.Review.Idle += () => { if (quitAfterSave && !Panel.Recording.IsCapturing) Quit(); };
+                }
+                Panel.PrivacyText.Text = "Audio, screenshots and transcription stay on this Mac. Generate note shares spoken text, markers and typed points with the named assistant. Tasks and people are samples.";
                 Panel.Recording.CaptureChanged += active => {
                     Panel.DraftTab.IsEnabled = Panel.TodayTab.IsEnabled = Panel.PeopleTab.IsEnabled = !active;
                     if (!active && quitAfterSave) Quit();
                 };
                 Panel.Recording.Attention += () => { if (!closing && !Window.IsVisible) Open(); };
                 desktop.ShutdownRequested += (_, args) => {
-                    if (Panel.Recording.IsCapturing) { args.Cancel = true; Quit(); }
+                    if (Panel.Recording.IsCapturing || Panel.Review.Busy) { args.Cancel = true; Quit(); }
                 };
             }
         }
@@ -223,6 +228,12 @@ internal sealed class PanelHost : IDisposable
         {
             quitAfterSave = true;
             Panel.Recording.FinishRecording(false);
+            return;
+        }
+        if (Panel.Review.Busy)
+        {
+            quitAfterSave = true;
+            Hide();
             return;
         }
         closing = true;

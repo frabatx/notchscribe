@@ -14,16 +14,28 @@ package protocol RecordingWorkspace: AnyObject {
     func jobFailed(_ job: RecordingJob, title: String, message: String)
 }
 
+/// Local review and sample meetings never need a project map or a task board.
+extension Processing.NoteContext {
+    package static func local(_ package: MeetingPackage, settings: Settings) -> Self {
+        Self(notes: package.folder, inbox: "", attachments: "", projects: [], recent: [], tree: [],
+             destination: settings.destination, language: settings.notesLanguage)
+    }
+}
+
 /// One worker per workspace. A cancelled tool must return before its successor can
 /// touch the same recording. Jobs are identified by request ID, even on a retry.
 @MainActor
 package final class RecordingWorkflow {
+    package enum Mode { case configured, review }
+    private let mode: Mode
     private let processing: Processing
     private let secret: any SecretStore
     private let notifications: any NotificationService
     private var running: (folder: URL, task: Task<Void, Never>)?
 
-    package init(processing: Processing, secret: any SecretStore, notifications: any NotificationService) {
+    package init(processing: Processing, secret: any SecretStore, notifications: any NotificationService,
+                 mode: Mode = .configured) {
+        self.mode = mode
         self.processing = processing
         self.secret = secret
         self.notifications = notifications
@@ -67,19 +79,20 @@ package final class RecordingWorkflow {
             switch job.kind {
             case .transcribe:
                 workspace.jobs.progress(job, "Transcribing…")
-                try await processing.runEngine(package, priority: workspace.isRecording ? .utility : .normal) { line in
+                try await processing.runEngine(package, priority: workspace.isRecording ? .utility : .normal,
+                                               replace: mode == .configured) { line in
                     Task { @MainActor in workspace.jobs.progress(job, line) }
                 }
                 // Read the current choice after the await. The user can skip the note during transcription.
-                let wantsNote = workspace.settings.writesNote(for: info)
+                let wantsNote = mode == .configured && workspace.settings.writesNote(for: info)
                 let requested = workspace.jobs.job(for: job.folder)?.note == true
                 let result = workspace.jobs.finishTranscript(job, wantsNote: wantsNote)
                 guard result != .ignored else { return }
-                let lines = TranscriptLine.load(from: package)
+                let lines = mode == .review ? TranscriptLine.reviewLines(from: package) : TranscriptLine.load(from: package)
                 workspace.transcriptReady(in: job.folder, lines: lines)
                 processing.log("transcript ready: \(job.folder.path), \(lines.count) paragraphs")
                 if result == .complete {
-                    if requested && !wantsNote {
+                    if mode == .configured && requested && !wantsNote {
                         processing.log("no note after the transcript: the preset \(info.preset) is transcript only, or it can't be told")
                     }
                     notifications.post(title: "Transcript ready", body: job.title, folder: job.folder)
@@ -88,17 +101,24 @@ package final class RecordingWorkflow {
                 let settings = workspace.settings
                 let assistant = processing.assistant(for: settings.assistant).name
                 workspace.jobs.progress(job, "\(assistant) is writing the note…")
-                // The setup trial must not load a real map, task board, folder history or Notion projects.
-                let context = info.example == true
-                    ? Processing.NoteContext(notes: package.folder, inbox: "", attachments: "", projects: [],
-                                             recent: [], tree: [], destination: settings.destination,
-                                             language: settings.notesLanguage)
-                    : workspace.noteContext(for: package, info: info)
-                processing.log("note of \(job.folder.lastPathComponent): project according to the app \(context.guess?.name ?? "none")")
-                let draft = try await processing.draftNote(
-                    package, info: info, context: context, assistant: settings.assistant,
-                    secret: secret, notifications: notifications, model: settings.noteModelName)
+                let draft: NoteDraft
+                if mode == .review {
+                    draft = try await processing.reviewDraft(package, settings: settings, secret: secret)
+                } else {
+                    // The setup trial must not load a real map, task board, folder history or Notion projects.
+                    let context = info.example == true
+                        ? Processing.NoteContext.local(package, settings: settings)
+                        : workspace.noteContext(for: package, info: info)
+                    processing.log("note of \(job.folder.lastPathComponent): project according to the app \(context.guess?.name ?? "none")")
+                    draft = try await processing.draftNote(
+                        package, info: info, context: context, assistant: settings.assistant,
+                        secret: secret, notifications: notifications, model: settings.noteModelName)
+                }
                 guard workspace.jobs.finishDraft(job) else { return }
+                if mode == .review {
+                    workspace.draftReady(in: job.folder)
+                    return
+                }
                 processing.log("folder chosen by \(processing.assistant(for: settings.assistant).name): \(draft.folder)"
                     + (draft.alternatives.isEmpty ? "" : " (or \(draft.alternatives.map(\.folder).joined(separator: ", ")))"))
                 let pending = PendingDraft(folder: job.folder, draft: draft, date: Date())
