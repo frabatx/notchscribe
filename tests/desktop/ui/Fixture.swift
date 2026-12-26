@@ -2,6 +2,7 @@ import AppKit
 
 // Self-contained test target. Its window is the only source used by --test-preview.
 @MainActor private var fixture: NSWindow?
+@MainActor private var alternate: NSWindow?
 @MainActor private final class Report: NSView {
     var revision = 0
     override var isFlipped: Bool { true }
@@ -45,7 +46,17 @@ import AppKit
 public func report(_ mode:Int32) -> Int32 {
     if mode == 0 {
         fixture?.orderOut(nil); fixture=nil
+        alternate?.orderOut(nil); alternate=nil
         return 0
+    }
+    if mode == 4 {
+        let w = NSWindow(contentRect: NSRect(x: 48, y: 120, width: 650, height: 420),
+                         styleMask: [.titled], backing: .buffered, defer: false)
+        w.title = "Studio North · Agenda"
+        w.backgroundColor = .systemIndigo
+        w.orderFrontRegardless()
+        alternate = w
+        return Int32(w.windowNumber)
     }
     if fixture == nil {
         let w=NSWindow(contentRect:NSRect(x:40,y:100,width:800,height:490),styleMask:[.titled],backing:.buffered,defer:false)

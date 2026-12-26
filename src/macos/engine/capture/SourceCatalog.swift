@@ -3,12 +3,16 @@ import EngineCore
 import ScreenCaptureKit
 
 /// Lists what is on screen now: Teams, the apps with visible windows, their windows, the screens.
-enum SourceCatalog {
+package enum SourceCatalog {
     static func load() async -> [SourceOption] {
         guard let content = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true) else {
             return [SourceOption(kind: .teams, label: "Teams"), SourceOption(kind: .display(id: CGMainDisplayID()), label: "Main screen"),
                     SourceOption(kind: .audio, label: "Audio only")]
         }
+        return options(in: content)
+    }
+
+    package static func options(in content: SCShareableContent, separateTeams: Bool = true) -> [SourceOption] {
         let ownPID = ProcessInfo.processInfo.processIdentifier
         // Real windows only: no menu bar items, panels or tiny helper windows
         let windows = content.windows.filter { window in
@@ -19,12 +23,12 @@ enum SourceCatalog {
 
         var options: [SourceOption] = []
         // Also with no window on screen: open in the background, Teams still has the call's audio
-        if NSWorkspace.shared.runningApplications.contains(where: { $0.bundleIdentifier.map(CallApps.isTeams) == true }) {
+        if separateTeams, NSWorkspace.shared.runningApplications.contains(where: { $0.bundleIdentifier.map(CallApps.isTeams) == true }) {
             options.append(SourceOption(kind: .teams, label: "Teams: call windows and audio"))
         }
         var seenApps = Set<String>()
         for window in windows {
-            guard let app = window.owningApplication, !CallApps.isTeams(app.bundleIdentifier),
+            guard let app = window.owningApplication, !separateTeams || !CallApps.isTeams(app.bundleIdentifier),
                   seenApps.insert(app.bundleIdentifier).inserted else { continue }
             options.append(SourceOption(kind: .app(bundleID: app.bundleIdentifier), label: "App: \(app.applicationName)"))
         }

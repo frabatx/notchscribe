@@ -12,13 +12,21 @@
    <Border x:Name="PreviewBox" Background="{DynamicResource Rail}" CornerRadius="7" ClipToBounds="True" Height="168" Padding="4">
     <Grid>
      <Image x:Name="Picture" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" AutomationProperties.Name="Live monitor preview"/>
+     <Button x:Name="ChangePreview" Classes="flat" IsVisible="False" Click="SourceMenu"
+             HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Cursor="Hand"
+             ToolTip.Tip="Change screen, app or window" AutomationProperties.Name="Change preview source"/>
      <StackPanel x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="7" MaxWidth="310">
       <local:Glyph x:Name="ScreenIcon" Kind="monitor" Width="27" Height="27" HorizontalAlignment="Center" Foreground="{DynamicResource Accent}"/>
       <TextBlock x:Name="Status" Text="Choose a source to see a live preview." Classes="small" TextAlignment="Center" TextWrapping="Wrap" LineHeight="15"/>
-      <Button x:Name="StartPreview" Classes="main" Click="RequestPreview" Content="Choose screen or app…" HorizontalAlignment="Center"/>
+      <Button x:Name="StartPreview" Classes="main" Click="RequestPreview" Content="Choose source…" HorizontalAlignment="Center"/>
      </StackPanel>
     </Grid>
    </Border>
+   <Grid x:Name="Sharing" ColumnDefinitions="1.25*,*,*" ColumnSpacing="5" IsVisible="False">
+    <Button x:Name="ShareScreen" Click="ShareDisplay" Content="Share entire screen" Classes="mini" HorizontalAlignment="Stretch"/>
+    <Button x:Name="ShareApp" Grid.Column="1" Click="ShareApplication" Content="Share app…" Classes="mini" HorizontalAlignment="Stretch"/>
+    <Button x:Name="ShareWindow" Grid.Column="2" Click="ShareSingleWindow" Content="Share window…" Classes="mini" HorizontalAlignment="Stretch"/>
+   </Grid>
    <TextBlock Classes="small" x:Name="Summary" TextWrapping="Wrap" LineHeight="15"/>
    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="7">
     <TextBlock x:Name="SourceLabel" Text="Screen or app"/>
@@ -28,11 +36,11 @@
       <local:Glyph Grid.Column="1" Kind="choice" Width="14" Height="14"/>
      </Grid>
     </Button>
-    <Button x:Name="Rescan" Grid.Column="2" Click="Refresh" ToolTip.Tip="Refresh displays and microphones" AutomationProperties.Name="Refresh devices">
+    <Button x:Name="Rescan" Grid.Column="2" Click="Refresh" ToolTip.Tip="Refresh screens, apps and microphones" AutomationProperties.Name="Refresh devices">
      <local:Glyph Kind="refresh" Width="15" Height="15"/>
     </Button>
    </Grid>
-   <Grid ColumnDefinitions="Auto,*,57,Auto" ColumnSpacing="7">
+   <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="7">
     <TextBlock Text="Microphone"/>
     <Button Classes="pick" x:Name="MicButton" Grid.Column="1" ClipToBounds="True" Click="MicMenu">
      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="3">

@@ -47,9 +47,9 @@
   <StackPanel x:Name="InCall" IsVisible="False" Spacing="7">
    <Grid x:Name="AudioBars" ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="7" IsVisible="False">
     <TextBlock Text="Mic" Classes="small"/>
-    <ProgressBar Grid.Column="1" x:Name="MicLevel" Maximum="100" Height="4" CornerRadius="2" Foreground="{DynamicResource Good}" Background="{DynamicResource Rail}" AutomationProperties.Name="Recorded microphone level"/>
+    <ProgressBar Grid.Column="1" x:Name="MicLevel" MinWidth="0" ClipToBounds="True" Maximum="100" Height="4" CornerRadius="2" Foreground="{DynamicResource Good}" Background="{DynamicResource Rail}" AutomationProperties.Name="Recorded microphone level"/>
     <TextBlock Grid.Column="2" Text="Call" Classes="small"/>
-    <ProgressBar Grid.Column="3" x:Name="CallLevel" Maximum="100" Height="4" CornerRadius="2" Foreground="{DynamicResource Accent}" Background="{DynamicResource Rail}" AutomationProperties.Name="Recorded call level"/>
+    <ProgressBar Grid.Column="3" x:Name="CallLevel" MinWidth="0" ClipToBounds="True" Maximum="100" Height="4" CornerRadius="2" Foreground="{DynamicResource Accent}" Background="{DynamicResource Rail}" AutomationProperties.Name="Recorded call level"/>
    </Grid>
    <Border Classes="card" x:Name="Transcript" Padding="9,7">
     <ScrollViewer x:Name="TranscriptScroll" Height="112" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">

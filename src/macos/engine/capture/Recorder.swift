@@ -366,11 +366,7 @@ final class Recorder: NSObject, MeetingRecorder, SCStreamOutput, SCStreamDelegat
             target = try await Self.resolvedTarget(for: preset, in: content)
             separateAudio = Self.audioTarget(for: preset, in: content)
         }
-        let config = Self.configuration(for: preset, size: target.size)
-        if audioInput != nil {
-            config.captureMicrophone = false
-            config.capturesAudio = false
-        }
+        let config = streamConfiguration(preset, size: target.size)
         let stream = SCStream(filter: target.filter, configuration: config, delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: screenQueue)
         if config.capturesAudio || separateAudio != nil { try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: queue) }
@@ -395,18 +391,55 @@ final class Recorder: NSObject, MeetingRecorder, SCStreamOutput, SCStreamDelegat
         try await changes.perform { [self] in try await applySource(preset) }
     }
 
-    @MainActor private func applySource(_ preset: CaptureInput) async throws -> WindowsSeen {
+    @MainActor func switchTo(_ preset: CaptureInput, using filter: SCContentFilter) async throws -> WindowsSeen {
+        try await changes.perform { [self] in try await applySource(preset, using: filter) }
+    }
+
+    private func streamConfiguration(_ input: CaptureInput, size: CGSize) -> SCStreamConfiguration {
+        let config = Self.configuration(for: input, size: size)
+        if audioInput != nil {
+            config.captureMicrophone = false
+            config.capturesAudio = false
+        }
+        return config
+    }
+
+    @MainActor private func applySource(_ preset: CaptureInput, using filter: SCContentFilter? = nil) async throws -> WindowsSeen {
         guard let stream, !stopped else { throw CancellationError() }
         let microphone = effectiveMicrophoneID(preset.microphoneID)
         let newMicrophone = microphone != microphoneInUse
-        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
-        let target = try await Self.resolvedTarget(for: preset, in: content)
-        // The sound moves from one capture to the other without the two ever writing at the same time: leaving Teams
-        // its capture stops first, coming to Teams it starts after the picture's stopped taking sound
-        let audio = Self.audioTarget(for: preset, in: content)
-        if audio == nil { await stopAudio() }
-        try await stream.updateContentFilter(target.filter)
-        try await stream.updateConfiguration(Self.configuration(for: preset, size: target.size))
+        let target: Target
+        var audio: (filter: SCContentFilter, shape: [Int32])?
+        if let filter {
+            target = Target(filter: filter, titles: [], size: filter.contentRect.size)
+            // Change the capture boundary last. A rejected filter must leave the previous source active.
+            let previous = streamConfiguration(self.preset, size: size)
+            // Audio-only still needs a tiny display stream. Block screenshots before
+            // changing the filter so even its first buffer cannot enter the meeting.
+            let wasEnabled = screenSelection.withLock { state in
+                let enabled = state.enabled
+                state.enabled = false
+                return enabled
+            }
+            do {
+                try await stream.updateConfiguration(streamConfiguration(preset, size: target.size))
+                try await stream.updateContentFilter(filter)
+            } catch {
+                do {
+                    try await stream.updateConfiguration(previous)
+                    screenSelection.withLock { $0 = (wasEnabled, true) }
+                } catch { onStop?(error) }
+                throw error
+            }
+        } else {
+            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+            target = try await Self.resolvedTarget(for: preset, in: content)
+            // Stop the separate Teams audio stream before returning to audio from the screen stream.
+            audio = Self.audioTarget(for: preset, in: content)
+            if audio == nil { await stopAudio() }
+            try await stream.updateContentFilter(target.filter)
+            try await stream.updateConfiguration(streamConfiguration(preset, size: target.size))
+        }
         // followAudio checks the active source after awaiting startCapture.
         // Publish the applied source first, including on the very first switch into Teams.
         self.preset = preset

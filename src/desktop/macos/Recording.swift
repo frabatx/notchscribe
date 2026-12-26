@@ -20,6 +20,13 @@ private struct Selection: Decodable {
     let source: String
     let mic: String
     let locale: String
+
+    func kind(_ filter: SCContentFilter?) -> CaptureInput.Source {
+        if source == "audio" { return .audio }
+        if source.hasPrefix("app:") || source.hasSuffix(":app") || filter?.style == .application { return .app }
+        if filter?.style == .window { return .window }
+        return .display
+    }
 }
 
 @MainActor private final class DesktopRecording {
@@ -82,11 +89,7 @@ private struct Selection: Decodable {
 
         let filter = choice.source == "audio" ? nil : try await Preview.filter(for: choice.source)
         try Task.checkCancellation()
-        let source: CaptureInput.Source
-        if choice.source == "audio" { source = .audio }
-        else if filter?.style == .window { source = .window }
-        else if filter?.style == .application { source = .app }
-        else { source = .display }
+        let source = choice.kind(filter)
         let mic = choice.mic.isEmpty ? nil : choice.mic
         if test == nil {
             guard Bundle.main.object(forInfoDictionaryKey: "NSMicrophoneUsageDescription") != nil else {
@@ -180,6 +183,34 @@ private struct Selection: Decodable {
         if let bytes = try? JSONEncoder().encode(rows) { send(3, bytes) }
     }
 
+    private func changeInput(_ request: String, recorder: Recorder) async {
+        let testing = CommandLine.arguments.contains("--test-record")
+        do {
+            let choice = try JSONDecoder().decode(Selection.self, from: Data(request.utf8))
+            guard choice.source.hasPrefix("self:") == testing else { throw Preview.SelectionError.unavailable }
+            let mic = choice.mic.isEmpty ? nil : choice.mic
+            if !testing, let mic, AVCaptureDevice(uniqueID: mic)?.hasMediaType(.audio) != true {
+                throw Preview.SelectionError.unavailable
+            }
+            let filter = try await Preview.filter(for: choice.source)
+            guard !closing, session?.recorder === recorder else { return }
+            let input = CaptureInput(source: choice.kind(filter), microphoneID: mic)
+            try await MacCapture.switchSource(recorder, input: input, filter: filter)
+            guard !closing, session?.recorder === recorder else { return }
+            event("changed")
+            do {
+                var info = try recorder.package.readInfo()
+                info.source = input.source.rawValue
+                try recorder.package.writeInfo(info)
+            }
+            catch { event("warning", "Changed source. Could not update recording metadata.") }
+        } catch {
+            if !closing, session?.recorder === recorder {
+                event("changeFailed", "Could not switch. The previous source is still selected.")
+            }
+        }
+    }
+
     func command(_ action: String, value: String) {
         if action == "cancel" {
             opening?.cancel()
@@ -191,6 +222,7 @@ private struct Selection: Decodable {
         }
         guard !closing, let session, let recorder = session.recorder else { return }
         switch action {
+        case "change": Task { await changeInput(value, recorder: recorder) }
         case "mute": session.setMicrophone(off: value == "true")
         case "mark": recorder.mark(note: value.isEmpty ? nil : value)
         case "stop", "discard":

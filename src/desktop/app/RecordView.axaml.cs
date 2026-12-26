@@ -65,11 +65,10 @@ public partial class RecordView : UserControl
     void Recognition(object? sender, RoutedEventArgs e) { if (Lines != null) DrawLines(); }
     void RefreshInfo()
     {
+        if (PresetName.Text != "Test (transcript only)" || device != null)
+            PresetName.Text = Media.PresetLabel;
         if (device != null)
         {
-            PresetName.Text = Media.SourceId switch {
-                "audio" => "Audio only", "teams" => "Teams call", "picked" => "Custom selection", _ => "Full screen"
-            };
             var content = Media.AudioOnly ? "Audio" : "Audio and screenshots";
             PresetInfo.Text = content + " · Movies/Notchscribe Desktop · Get everyone’s permission before recording.";
             return;
@@ -78,8 +77,8 @@ public partial class RecordView : UserControl
             (Media.AudioOnly ? "Audio only" : "With headphones") + " · Review the draft · Folder suggested by Claude";
     }
     void PresetMenu(object? sender, RoutedEventArgs e) =>
-        Choices.Show(PresetButton, new[] { "Full screen", "Teams call", "Audio only", "Test (transcript only)" }
-          .Where(name => name != "Teams call" || OperatingSystem.IsMacOS())
+        Choices.Show(PresetButton, new[] { "Full screen", "Application…", "Window…", "Teams call", "Audio only", "Test (transcript only)" }
+          .Where(name => OperatingSystem.IsMacOS() || name is not ("Teams call" or "Application…" or "Window…"))
           .Where(name => device == null || name != "Test (transcript only)")
           .Select(name => (name, (Action)(() => SelectPreset(name)))));
     internal void SelectPreset(string name)

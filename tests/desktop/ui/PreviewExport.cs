@@ -140,6 +140,7 @@ internal static class PreviewExport
                     Check(!request.KeepOpen, "cancelled picker releases the panel");
                     request.Media.Release();
                 }
+                SourceTests.Run(host, directory, Check);
                 var record = left.Recording;
                 Click(record.StartButton);
                 await Layout();

@@ -2,7 +2,6 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
-using System.Text;
 using System.Text.Json;
 
 namespace Notchscribe.Desktop;
@@ -40,8 +39,9 @@ public partial class MediaView : UserControl
     {
         StopTest();
         recording = enabled;
-        SourceButton.IsEnabled = MicButton.IsEnabled = Rescan.IsEnabled = TestButton.IsEnabled = !enabled;
-        TestButton.IsVisible = !enabled;
+        live = false;
+        pending = null;
+        Controls();
         if (finished) expanded = false;
         lastFrame = null;
         RefreshText();
@@ -51,9 +51,9 @@ public partial class MediaView : UserControl
     {
         if (!recording || AudioOnly) return;
         lastFrame = frame;
-        if (VisiblePreview) Display(frame);
+        if (VisiblePreview && !choosing && pending == null) Display(frame);
     }
-    internal bool Busy => choosing || requestMic;
+    internal bool Busy => choosing || requestMic || pending != null;
     internal bool AudioOnly => source.id == "audio";
     internal bool HasFrame => Picture.Source != null;
     internal int FrameCount { get; private set; }
@@ -75,8 +75,10 @@ public partial class MediaView : UserControl
         RefreshText();
     }
 
-    internal void Attach(Window window, PreviewDevice device)
+    internal void Attach(Window window, PreviewDevice device, SourceHistory? preferences = null)
     {
+        history = preferences;
+        Sharing.IsVisible = OperatingSystem.IsMacOS();
         host = window; native = device;
         native.Received = Receive;
         native.Send(Request.Refresh);
@@ -101,21 +103,6 @@ public partial class MediaView : UserControl
         if (!value) StopTest();
         Restart();
     }
-    internal void Preset(string preset)
-    {
-        if (preset == "Audio only") SelectSource(new("audio", "Audio only"));
-        else if (preset == "Teams call" && OperatingSystem.IsMacOS())
-            SelectSource(new("teams", "Choose a Teams window…"));
-        else SelectSource(screens.FirstOrDefault() ?? new("screen:", "Main screen"));
-    }
-
-    void SelectSource(Device next)
-    {
-        source = next;
-        if (AudioOnly) zoomed = false;
-        RefreshText(); Restart(); Changed?.Invoke();
-    }
-
     void RefreshText()
     {
         SourceName.Text = source.label;
@@ -123,11 +110,16 @@ public partial class MediaView : UserControl
         ToolTip.SetTip(SourceButton, source.label);
         ToolTip.SetTip(MicButton, mic.label);
         var label = mic.label.Replace("Mac default (", "").TrimEnd(')');
-        Summary.Text = (AudioOnly ? "System audio, no screenshots. " :
-            source.id == "teams" ? "Select the Teams window in the system picker. " :
-            source.id == "picked" ? "Selected source · App or system audio. " :
-            source.id.StartsWith("self:") ? "Preview of the sample window. " :
-            "Full screen preset · System audio. ") + "Voice from " + label + ".";
+        var capture = source.Kind switch
+        {
+            "audio" => "System audio, no screenshots.",
+            "app" => "App windows and app audio.",
+            "window" => "One window and its app’s audio.",
+            "self" => "Preview of the sample window.",
+            "missing" => "Last source unavailable. Choose a new one.",
+            _ => "Entire screen and system audio."
+        };
+        Summary.Text = capture + " Voice from " + label + ".";
         PreviewBox.Height = AudioOnly ? 44 : zoomed ? 252 : 168;
         PreviewBox.IsVisible = expanded;
         Enlarge.IsVisible = expanded && !AudioOnly && HasFrame;
@@ -137,6 +129,7 @@ public partial class MediaView : UserControl
     }
     void EmptyState(string message, bool action)
     {
+        ChangePreview.IsVisible = false;
         Empty.IsVisible = true;
         Status.Text = message;
         StartPreview.IsVisible = action;
@@ -154,6 +147,7 @@ public partial class MediaView : UserControl
         // Cancelling a native picker also invalidates its eventual completion callback.
         // Release the temporary hold now, even when devices refresh or the preview folds.
         choosing = false;
+        Controls();
         videoId = ++serial;
         firstFrame.Stop();
         native?.Send(Request.Stop);
@@ -173,9 +167,10 @@ public partial class MediaView : UserControl
             else EmptyState("Waiting for the first recorded frame…", false);
             return;
         }
-        if (source.id == "teams") { EmptyState("Select the Teams window to preview it.", true); return; }
+        if (source == Missing) { StartPreview.Content = "Choose source…"; EmptyState("Last source unavailable. Choose what to share.", true); return; }
+        if (source.needsPicker) { EmptyState("Choose what to share in macOS.", true); return; }
         if (OperatingSystem.IsWindows() && !windowsEnabled)
-        { EmptyState("Preview the selected display in this panel.", true); return; }
+        { StartPreview.Content = "Show this display"; EmptyState("Preview the selected display in this panel.", true); return; }
         EmptyState("Connecting to the selected source…", false);
         native.Send(Request.Start, videoId, source.id);
         firstFrame.Start();
@@ -184,35 +179,32 @@ public partial class MediaView : UserControl
     {
         host = window; native = device; native.Received = Receive;
         ready = true;
+        Sharing.IsVisible = OperatingSystem.IsMacOS();
         SelectSource(new($"self:{id}", "Studio North · Weekly sync"));
         SetOpen(true);
     }
     void RequestPreview(object? sender, RoutedEventArgs e)
     {
-        if (OperatingSystem.IsWindows()) { windowsEnabled = true; Restart(); }
-        else Pick(source.id == "teams");
+        if (OperatingSystem.IsWindows() && source != Missing) { windowsEnabled = true; Restart(); }
+        else if (ready) SourceMenu(sender, e);
+        else if (OperatingSystem.IsMacOS()) Pick("screen");
     }
-    void Pick(bool window)
+    void Pick(string kind)
     {
-        if (choosing || native == null) return;
+        if (Busy || native == null || (recording && !live)) return;
         StopPreview(); StopTest();
         expanded = true; choosing = true;
+        Controls(); RefreshText();
         EmptyState("Choose what to preview in macOS…", false);
-        native.Send(Request.Start, videoId, window ? "picker" : "chooseDisplay");
+        native.Send(Request.Start, videoId, "pick:" + kind);
     }
 
     void Receive(Update kind, int id, byte[] bytes)
     {
-        if (kind == Update.Devices && !recording)
+        if (kind == Update.Devices)
         {
-            var list = JsonSerializer.Deserialize<Device[]>(bytes) ?? [];
-            screens = list.Where(d => d.id.StartsWith("screen:")).ToArray();
-            mics = list.Where(d => d.id.StartsWith("mic:")).ToArray();
-            if (source.id.StartsWith("screen:"))
-                source = screens.FirstOrDefault(d => d.id == source.id) ??
-                    (source.id == "screen:" ? screens.FirstOrDefault() : null) ?? new(source.id, "Display unavailable");
-            mic = mics.FirstOrDefault(d => d.id == mic.id) ?? new(mic.id, "Microphone unavailable");
-            ready = true; RefreshText(); Restart(); return;
+            UpdateDevices(JsonSerializer.Deserialize<Device[]>(bytes) ?? []);
+            return;
         }
         if (kind is Update.Level or Update.MicrophoneFailed or Update.PermissionFinished)
         {
@@ -225,12 +217,14 @@ public partial class MediaView : UserControl
             return;
         }
         if (id != videoId) return;
-        if (kind is Update.Chosen or Update.Cancelled)
+        if (choosing && kind is (Update.Chosen or Update.Cancelled or Update.Failed))
         {
             choosing = false;
+            Controls();
             if (!open || !active) return;
             host?.Activate();
-            if (kind == Update.Chosen) SelectSource(new("picked", Encoding.UTF8.GetString(bytes)));
+            if (kind == Update.Chosen && JsonSerializer.Deserialize<Device>(bytes) is { } granted)
+                SelectSource(granted);
             else Restart();
             return;
         }
@@ -252,25 +246,13 @@ public partial class MediaView : UserControl
             var next = new Bitmap(stream);
             var old = Picture.Source as Bitmap;
             Picture.Source = next; old?.Dispose();
-            Empty.IsVisible = false; Enlarge.IsVisible = true; FrameCount++;
+            Empty.IsVisible = false; Enlarge.IsVisible = true; ChangePreview.IsVisible = true; FrameCount++;
         }
         catch (Exception) { StopPreview(); EmptyState("Could not display this source.", !recording); }
     }
 
-    void SourceMenu(object? sender, RoutedEventArgs e)
-    {
-        var options = screens.Select(d => (d.label, (Action)(() =>
-        {
-            if (source.id == d.id && StartPreview.IsVisible && Empty.IsVisible && expanded && OperatingSystem.IsMacOS())
-                Pick(false);
-            else SelectSource(d);
-        }))).ToList();
-        if (OperatingSystem.IsMacOS()) options.Add(("Choose a window, app or display…", () => Pick(true)));
-        options.Add(("Audio only", () => SelectSource(new("audio", "Audio only"))));
-        Choices.Show(SourceButton, options);
-    }
     void MicMenu(object? sender, RoutedEventArgs e) =>
-        Choices.Show(MicButton, mics.Select(d => (d.label, (Action)(() => { StopTest(); mic = d; RefreshText(); }))));
+        Choices.Show(MicButton, mics.Select(d => (d.label, (Action)(() => Choose(source, d)))));
     void Refresh(object? sender, RoutedEventArgs e) { StopTest(); native?.Send(Request.Refresh); }
     void Test(object? sender, RoutedEventArgs e)
     {

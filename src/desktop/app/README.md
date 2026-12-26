@@ -14,9 +14,10 @@ pick a screen or respond to a permission request. Right-click the icon and choos
   [fictional meeting](../../../resources/example/transcript.md). Find a speaker or a phrase and use
   **A−** and **A+** to adjust the text. Closing the reader clears its results. Only the selected UTF-8
   file is read, up to 8 MiB. The reader accepts English and Italian section headings.
-- **Media** shows a live preview. On a Mac with existing permission this can start when you open
-  Record. Otherwise use the macOS picker for a display, window or app. On Windows choose a display
-  and press **Show this display**. Keep confidential content off the selected screen.
+- **Media** starts with the main display and remembers your last source. If that source
+  disappears, choose another one. The panel never substitutes the whole desktop for a missing
+  app or window. macOS can require a new picker grant after a restart. On Windows, select a
+  display and press **Show this display**. Keep confidential content off the selected screen.
 - **Test** uses the selected microphone for up to 20 seconds to show its level. Hiding the panel,
   leaving Record or opening a transcript stops the preview and the microphone test.
 - On Windows, **Demo call**, captions and drafts still use samples. The people and task views
@@ -25,15 +26,26 @@ pick a screen or respond to a permission request. Right-click the icon and choos
 ## Record on Mac
 
 Use the app bundle built below. Ask everyone before recording. Check **Screen or app** and
-**Microphone** before pressing **Record**. Use **Choose a window, app or display…** for the macOS
-picker. An app can include multiple windows and audio from that app. A display can include
-notifications and other apps. **Audio only** keeps system audio and the microphone, with no pictures.
+**Microphone** before pressing **Record**. With screen recording access, opening Record can
+start the preview. Click the preview or **Screen or app** to change the source. The preset,
+source menu and buttons under the preview all update the same selection.
+
+- **Share entire screen** returns to the last selected display in the session, or the main display.
+  Choose a specific monitor from the menu. A display can include notifications and other apps.
+- **Share app…** asks macOS for one application. It can include multiple windows and app audio.
+- **Share window…** selects one window, with audio from its app. For a Teams call, pick the call window.
+- **Audio only** keeps system audio and the microphone, with no pictures.
+
+The desktop preference stores the source identifier locally. Window titles and system picker
+grants are excluded. Use refresh to update the list of running apps, windows and devices.
 
 1. Choose Italian, English or **Off** for live captions. macOS may download a language model the
    first time. Grant the preview microphone and screen or system audio access when prompted.
 2. During recording, the red menu bar icon reopens the panel. **Media** shows frames from the
-   recorder itself. Clicking outside hides the panel and keeps recording. **Mute microphone**
-   silences only your track in the recording. It does not mute your conference app.
+   recorder itself. You can switch source or microphone without starting a new meeting.
+   The panel keeps the old selection until the recorder confirms a change. **Mic** and **Call**
+   show the two recorded tracks. Clicking outside hides the panel and keeps recording.
+   **Mute microphone** silences only your recorded voice. It does not mute your conference app.
 3. **Mark moment** adds a timestamp with an optional comment. The text below the markers is saved
    separately. **Stop** finishes the files and opens the transcript panel. The folder button
    reveals the recording. Confirming **Discard** moves just that meeting to the Trash.
@@ -57,8 +69,10 @@ transcription manually.
    launcher takes priority and an unavailable launcher stops the request. There is no automatic
    switch to a different assistant. Claude Code needs support for safe mode.
 4. Review the Markdown and choose **Save note** to create `note.md` alongside `transcript.md`.
-   Unsaved edits are kept in the running app. A saved note is never overwritten. Use the stable
-   app for project routing, voice matching, task extraction and publishing to a vault or Notion.
+   Edit the first Markdown heading to change the title. This does not rename the file or
+   change its destination. Unsaved edits are kept in the running app. A saved note is never
+   overwritten. Use the stable app for project suggestions, destination changes, voice matching,
+   task extraction and publishing to a vault or Notion.
 
 ## Build from the repository root
 
@@ -116,8 +130,9 @@ On macOS, run `./scripts/test-panel.sh` to check event routing, and use
 to check video frames from a synthetic window owned by the test.
 
 To test a full local recording on Mac, run the following in a graphical session. The test only
-captures its own window, injects two audio signals and checks the files. It moves a second test
-meeting to the Trash after exercising discard confirmation. It never uses the microphone or system
+captures its own test windows, injects two audio signals and checks the files. During a second
+meeting it switches between two windows, rejects a missing one and tests moving the meeting to
+the Trash after confirmation. It never uses the microphone or system
 audio. Uncomment the `say` line to check live captions, final transcription and returning from
 the reader. The capture test disables assistant calls.
 

@@ -3,9 +3,13 @@ using System.Runtime.InteropServices;
 
 namespace Notchscribe.Desktop;
 
-internal record Device(string id, string label);
+internal record Device(string id, string label, string? key = null, bool needsPicker = false)
+{
+    internal string Identity => key ?? id;
+    internal string Kind => Identity.Split(':', 2)[0];
+}
 internal enum Update { Devices, Frame, Failed, Chosen, Cancelled, NeedsPicker, Level, MicrophoneFailed, PermissionFinished }
-internal enum Request { Refresh, Start, Stop, Test, StopTest, Dispose }
+internal enum Request { Refresh, Start, Stop, Test, StopTest, Dispose, RetainGrant }
 
 internal abstract class PreviewDevice : IDisposable
 {

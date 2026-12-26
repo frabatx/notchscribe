@@ -28,7 +28,9 @@ private final class FrameOutput: NSObject, SCStreamOutput, SCStreamDelegate {
     var callback: Callback?
     var token: Int32 = -1
     var pickerToken: Int32?
-    var picked: SCContentFilter?
+    private var grants: [String: SCContentFilter] = [:]
+    private var expectedStyle: SCShareableContentStyle?
+    private var discovery: Task<Void, Never>?
     private var output: FrameOutput?
     var stream: SCStream?
     private var mic: Meter?
@@ -48,32 +50,42 @@ private final class FrameOutput: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     func devices() {
-        var list = [[String:String]]()
-        for (index,screen) in NSScreen.screens.enumerated() {
-            guard let display = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { continue }
-            let name = index == 0 ? "Main screen" : screen.localizedName
-            list.append(["id":"screen:\(display)","label":"\(name) (\(Int(screen.frame.width))×\(Int(screen.frame.height)))"])
-        }
+        discovery?.cancel()
+        let allowed = CGPreflightScreenCaptureAccess()
+        var list = DesktopSources.screens(authorized: allowed)
         let current = AVCaptureDevice.default(for: .audio)
-        list.append(["id":"mic:","label":current.map { "Mac default (\($0.localizedName))" } ?? "Mac default"])
-        let discovery = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone,.external], mediaType:.audio,position:.unspecified)
-        for mic in discovery.devices where mic.hasMediaType(.audio) {
-            list.append(["id":"mic:" + mic.uniqueID,"label":mic.localizedName])
+        list.append(DesktopDevice(id: "mic:", label: current.map { "Mac default (\($0.localizedName))" } ?? "Mac default"))
+        let microphones = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone,.external], mediaType:.audio,position:.unspecified)
+        for mic in microphones.devices where mic.hasMediaType(.audio) {
+            list.append(DesktopDevice(id: "mic:" + mic.uniqueID, label: mic.localizedName))
         }
-        if let json = try? JSONSerialization.data(withJSONObject:list) { send(0,0,json) }
+        discovery = Task {
+            if allowed, !CommandLine.arguments.contains("--test-preview"),
+               let content = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true) {
+                list += DesktopSources.choices(content)
+            }
+            guard !Task.isCancelled, let json = try? JSONEncoder().encode(list) else { return }
+            send(0, 0, json)
+        }
     }
 
-    func choose(_ id:Int32, window:Bool) {
+    func choose(_ id:Int32, mode: String) {
         guard pickerToken == nil else { send(4,id); return }
         pickerToken = id
         var config = SCContentSharingPickerConfiguration()
-        config.allowedPickerModes = [.singleDisplay,.singleWindow,.singleApplication]
+        let style: SCShareableContentStyle
+        switch mode {
+        case "pick:app": config.allowedPickerModes = .singleApplication; style = .application
+        case "pick:window": config.allowedPickerModes = .singleWindow; style = .window
+        default: config.allowedPickerModes = .singleDisplay; style = .display
+        }
+        expectedStyle = style
         config.excludedBundleIDs = [Bundle.main.bundleIdentifier].compactMap { $0 }
         config.allowsChangingSelectedContent = false
         picker.defaultConfiguration = config
         picker.add(self)
         picker.isActive = true
-        picker.present(using: window ? .window : .display)
+        picker.present(using: style)
     }
     func complete(_ filter:SCContentFilter?) {
         guard let id = pickerToken else { return }
@@ -81,12 +93,28 @@ private final class FrameOutput: NSObject, SCStreamOutput, SCStreamDelegate {
         picker.remove(self)
         guard token == id else { return }
         guard let filter else { send(4,id); return }
-        picked = filter
-        var label = filter.style == .display ? "Shared screen" : (filter.style == .window ? "Shared window" : "Shared app")
-        if #available(macOS 15.2, *), filter.style == .window, let name = filter.includedWindows.first?.owningApplication?.applicationName {
-            label = name + " window"
-        }
-        send(3,id,Data(label.utf8))
+        // Some display-bound app filters report a display style. Only accept that
+        // representation if the filter explicitly includes the selected application.
+        guard let expectedStyle, filter.style == expectedStyle ||
+              (expectedStyle == .application && filter.style == .display && filter.includedApplications.count == 1)
+        else { send(2, id); return }
+        let device = DesktopSources.grant(filter, style: expectedStyle, token: id)
+        grants[device.id] = filter
+        if let json = try? JSONEncoder().encode(device) { send(3, id, json) }
+    }
+
+    func retainGrant(_ id: String) {
+        grants = grants.filter { $0.key == id }
+    }
+
+    func release() {
+        stop()
+        stopTest()
+        discovery?.cancel()
+        callback = nil
+        picker.remove(self)
+        picker.isActive = false
+        grants.removeAll()
     }
     nonisolated func contentSharingPicker(_ picker:SCContentSharingPicker, didCancelFor stream:SCStream?) {
         Task { @MainActor in self.complete(nil) }
@@ -111,26 +139,21 @@ private final class FrameOutput: NSObject, SCStreamOutput, SCStreamDelegate {
     enum SelectionError: Error { case unavailable }
 
     static func filter(for source: String) async throws -> SCContentFilter {
-        if source == "picked", let chosen = shared.picked { return chosen }
+        if let chosen = shared.grants[source] { return chosen }
         if source.hasPrefix("self:") {
             let own = try await SCShareableContent.currentProcess
             guard let w = own.windows.first(where: { String($0.windowID) == source.dropFirst(5) })
             else { throw SelectionError.unavailable }
             return SCContentFilter(desktopIndependentWindow: w)
         }
-        guard source.hasPrefix("screen:"), CGPreflightScreenCaptureAccess() else { throw SelectionError.unavailable }
-        let list = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-        guard let display = list.displays.first(where: { "screen:\($0.displayID)" == source })
-        else { throw SelectionError.unavailable }
-        let app = list.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
-        return SCContentFilter(display: display, excludingApplications: app, exceptingWindows: [])
+        return try await DesktopSources.filter(source)
     }
 
     func begin(_ source:String, _ id:Int32) {
         stop()
         token = id
-        if source == "picker" || source == "chooseDisplay" {
-            choose(id,window:source == "picker")
+        if source.hasPrefix("pick:") {
+            choose(id, mode: source)
             return
         }
         Task {
@@ -236,12 +259,7 @@ public func request(_ command:Int32,_ id:Int32,_ value:UnsafePointer<CChar>) {
     case 2: preview.stop()
     case 3: preview.test(String(cString:value),id)
     case 4: preview.stopTest()
-    default:
-        preview.stop()
-        preview.stopTest()
-        preview.callback = nil
-        preview.picker.remove(preview)
-        preview.picker.isActive = false
-        preview.picked = nil
+    case 6: preview.retainGrant(String(cString: value))
+    default: preview.release()
     }
 }

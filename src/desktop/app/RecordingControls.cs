@@ -29,11 +29,12 @@ public partial class RecordView
         CancelStart.Click += (_, _) => FinishRecording(false);
         Reveal.Click += (_, _) => device.ShowFolder();
         device.State += OnState;
+        Media.ChangeRequested += device.Change;
         device.Frame += Media.RecordedFrame;
         device.Levels += (mic, call) =>
         {
             if (!IsCapturing) return;
-            MicLevel.Value = Media.Level.Value = mic;
+            MicLevel.Value = mic;
             CallLevel.Value = call;
         };
         device.Captions += lines => { if (IsCapturing) { live = lines; DrawLines(); } };
@@ -50,7 +51,7 @@ public partial class RecordView
     void StartRecording()
     {
         if (phase != Phase.Idle || Media.Busy) return;
-        if (Media.SourceId is "teams" or "screen:")
+        if (!Media.CanRecord)
         {
             Feedback("Choose a screen, app or window first.");
             return;
@@ -77,6 +78,7 @@ public partial class RecordView
             case "started":
                 RecordingFolder = message;
                 phase = Phase.Recording;
+                Media.RecordingStarted();
                 CancelStart.IsVisible = false;
                 // The native stream can open just before the cancellation reaches it.
                 if (cancelling) { FinishRecording(true); return; }
@@ -88,6 +90,11 @@ public partial class RecordView
                 AudioBars.IsVisible = TimerRow.IsVisible = InCall.IsVisible = true;
                 DrawLines();
                 timer.Start();
+                return;
+            case "changed":
+            case "changeFailed":
+                Media.ChangeCompleted(state == "changed");
+                Feedback(message);
                 return;
             case "warning":
                 Feedback(message);
@@ -132,6 +139,7 @@ public partial class RecordView
         }
         if (phase != Phase.Recording) return;
         phase = Phase.Closing;
+        Media.RecordingEnding();
         timer.Stop();
         if (!discard && !string.IsNullOrWhiteSpace(Point.Text)) Mark(null, null);
         Feedback(discard ? "Moving to Trash…" : "Finishing the audio tracks…");

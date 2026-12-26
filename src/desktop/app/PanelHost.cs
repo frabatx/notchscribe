@@ -62,7 +62,8 @@ internal sealed class PanelHost : IDisposable
         if (desktop.Args is not ["--test-shell", _])
         {
             if (desktop.Args is not ["--test-record", _])
-                Panel.Recording.Media.Attach(Window, OperatingSystem.IsMacOS() ? new MacDevice() : new WindowsDevice(Window));
+                Panel.Recording.Media.Attach(Window, OperatingSystem.IsMacOS() ? new MacDevice() : new WindowsDevice(Window),
+                    SourceHistory.Local());
             if (OperatingSystem.IsMacOS())
             {
                 Panel.Recording.AttachRecorder(new MacRecordingDevice());

@@ -1,5 +1,7 @@
 using System.Runtime.InteropServices;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media.Imaging;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Interactivity;
 
@@ -53,6 +55,15 @@ internal static class RecordingTest
                 "isolated recording folder");
             await Wait(() => view.MicLevel.Value > 0 && view.CallLevel.Value > 0, "both audio inputs");
             await Wait(() => media.HasFrame, "preview from recording");
+            Check(!media.Level.IsVisible && view.AudioBars.IsVisible && view.MicLevel.IsVisible &&
+                view.CallLevel.IsVisible, "one microphone meter and one call meter");
+            Check(media.MicButton.IsEnabled && media.SourceButton.IsEnabled, "live input selection");
+            using (var picture = new RenderTargetBitmap(
+                       new PixelSize((int)view.Bounds.Width * 2, (int)view.Bounds.Height * 2), new Vector(192, 192)))
+            {
+                picture.Render(view);
+                picture.Save(Path.Combine(path, "recording.png"), PngBitmapEncoderOptions.Default);
+            }
             await Task.Delay(1100);
             view.Point.Text = "Sample milestone";
             Click(view.MarkButton);
@@ -76,6 +87,7 @@ internal static class RecordingTest
             await Wait(() => !view.IsCapturing, "stop");
             Check(view.ResultText.Text!.StartsWith("Saved") && view.Reveal.IsVisible, "saved folder available");
             Check(!host.Panel.Draft.IsVisible && !media.HasFrame, "no sample draft or active preview");
+            Check(!view.AudioBars.IsVisible && media.Level.IsVisible, "setup microphone test restored");
             foreach (var name in new[] { "meeting.json", "mic.m4a", "call.m4a", "frames.jsonl", "muted.jsonl", "markers.jsonl", "punti.md" })
                 Check(new FileInfo(Path.Combine(folder, name)).Length > 0, name);
             Check(File.ReadAllLines(Path.Combine(folder, "frames.jsonl")).Length >= 2, "recorded screen change while hidden");
@@ -104,6 +116,18 @@ internal static class RecordingTest
             var second = view.RecordingFolder!;
             Check(second != folder, "unique recording folder");
             await Wait(() => view.CallLevel.Value > 0, "second meeting audio");
+            if (!media.PreviewBox.IsVisible) Click(media.Collapse);
+            await Wait(() => media.HasFrame, "second meeting preview");
+            var other = studio_fixture(4);
+            Check(other > 0 && other != id, "second isolated window");
+            await Task.Delay(350);
+            media.SelectSource(new Device($"self:{other}", "Sample agenda"));
+            await Wait(() => !media.Busy && media.SourceId == $"self:{other}" && media.HasFrame, "switch live window");
+            media.SelectSource(new Device("self:0", "Unavailable window"));
+            await Wait(() => !media.Busy && media.SourceId == $"self:{other}", "failed switch retains previous selection");
+            media.SelectSource(new Device($"self:{id}", "Sample report"));
+            await Wait(() => !media.Busy && media.SourceId == $"self:{id}" && media.HasFrame, "return to first window");
+            Check(view.RecordingFolder == second && view.IsCapturing && view.CallLevel.Value > 0, "same session and audio");
             Click(view.Discard);
             Check(view.Question.IsVisible && view.IsCapturing, "discard needs confirmation");
             Click(view.ConfirmDiscard);

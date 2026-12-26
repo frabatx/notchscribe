@@ -24,6 +24,8 @@ internal sealed class MacRecordingDevice : IRecordingDevice
 
     public void Start(string source, string microphone, string locale) =>
         studio_record_start(callback, ++session, JsonSerializer.Serialize(new { source, mic = microphone, locale }));
+    public void Change(string source, string microphone) =>
+        studio_record_command("change", JsonSerializer.Serialize(new { source, mic = microphone, locale = "" }));
     public void CancelStart() => studio_record_command("cancel", "");
     public void SetMuted(bool muted) => studio_record_command("mute", muted ? "true" : "false");
     public void Mark(string text) => studio_record_command("mark", text);

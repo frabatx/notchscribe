@@ -21,6 +21,17 @@ package struct MacCapture: CaptureService {
         self.audioInput = audioInput
     }
 
+    package static func applicationFilter(bundle: String, in content: SCShareableContent) throws -> SCContentFilter {
+        try Recorder.target(for: CaptureInput(source: .app, appID: bundle), in: content).filter
+    }
+
+    /// Keep a system picker grant intact instead of re-resolving the selection by title.
+    package static func switchSource(_ recorder: any MeetingRecorder<CGImage>, input: CaptureInput,
+                                     filter: SCContentFilter) async throws {
+        guard let recorder = recorder as? Recorder else { throw CancellationError() }
+        _ = try await recorder.switchTo(input, using: filter)
+    }
+
     package func makeRecorder(
         package: MeetingPackage, input: CaptureInput, part: Int, startOffset: Double, microphoneOff: Bool
     ) -> any MeetingRecorder<CGImage> {
