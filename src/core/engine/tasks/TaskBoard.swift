@@ -223,12 +223,12 @@ public struct TaskBoard: Sendable {
     public func add(_ task: BoardTask, now: Date = Date()) throws -> BoardTask {
         try prepare()
         var task = task
-        let next = (load().map(\.number).max() ?? 0) + 1
+        let next = (try loadChecked().map(\.number).max() ?? 0) + 1
         task.id = "TASK-\(next)"
         if task.created.isEmpty { task.created = Self.stamp(now) }
         if !Self.statuses.contains(task.status) { task.status = Self.statuses[0] }
         task.fileName = "task-\(next) - \(Self.fileTitle(task.title)).md"
-        try Self.serialize(task).write(to: tasksFolder.appendingPathComponent(task.fileName), atomically: true, encoding: .utf8)
+        try Data(Self.serialize(task).utf8).write(to: tasksFolder.appendingPathComponent(task.fileName), options: .withoutOverwriting)
         return task
     }
 

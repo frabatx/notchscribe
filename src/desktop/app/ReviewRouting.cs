@@ -7,7 +7,7 @@ namespace Notchscribe.Desktop;
 public partial class ReviewView
 {
     internal record ProjectInput(string Name, string Client, string Keywords, string Folder);
-    internal record Choice(string Mode, string Root, string Title, string Path, ProjectInput? Project, string Markdown, string Wish);
+    internal record Choice(string Mode, string Root, string Title, string Path, ProjectInput? Project, string Markdown, string Wish, Actions? Actions = null);
     internal record ProjectOption(string Name, string Path);
     internal record ReviewCatalog(string Mode, string Root, string Title, string Prefix, string Inbox, string Path,
         string Reason, ProjectOption[] Projects, string[] Folders, bool CanRegister);
@@ -22,6 +22,7 @@ public partial class ReviewView
         public ProjectInput? Project;
         public (string Path, string Reason)? BeforeProject;
         public bool Editing, Asking;
+        public readonly TaskForm Tasks = new();
         public bool Notion => Options?.Mode == "notion";
         public bool Local => Options?.Mode is "folder" or "obsidian";
     }
@@ -171,16 +172,16 @@ public partial class ReviewView
         if (action == "plan" && item.Local && item.Project is { } project && string.IsNullOrWhiteSpace(project.Folder))
             item.Project = project with { Folder = project.Name.Trim() };
         var choice = new Choice(mode ?? item.Options!.Mode, root ?? item.Options!.Root, item.Title, item.Path,
-            item.Project, Editor.Text ?? "", item.Wish);
+            item.Project, Editor.Text ?? "", item.Wish, action == "approve" ? item.Tasks.Selected() : null);
         var text = JsonSerializer.Serialize(choice, JsonSerializerOptions.Web);
         if (action == "approve") { Request(action, text); return; }
         if (!pending.Add(current)) return;
         edits[current] = choice.Markdown;
-        Routing.IsEnabled = Editor.IsEnabled = Approve.IsEnabled = false;
+        Routing.IsEnabled = Editor.IsEnabled = Approve.IsEnabled = TaskSection.IsEnabled = false;
         Progress.IsVisible = true;
         Reason.Text = action switch
         {
-            "suggest" => $"Asking {provider}…",
+            "suggest" or "tasks" => $"Asking {provider}…",
             "plan" => "Checking the project…",
             _ => "Loading destinations…"
         };
@@ -193,6 +194,9 @@ public partial class ReviewView
         item.Error = "";
         switch (state)
         {
+            case "taskChoices":
+                item.Tasks.Offer(Decode<Actions>(message));
+                break;
             case "routes":
                 var data = Decode<ReviewCatalog>(message);
                 item.Options = data;
@@ -237,7 +241,7 @@ public partial class ReviewView
         }
         var options = item.Options;
         bool busy = pending.Contains(current);
-        Routing.IsEnabled = Editor.IsEnabled = !busy;
+        Routing.IsEnabled = Editor.IsEnabled = TaskSection.IsEnabled = !busy;
         Progress.IsVisible = busy;
         NoteTitle.Text = item.Title;
         ModeLabel.Text = options?.Mode switch
@@ -278,6 +282,7 @@ public partial class ReviewView
         if (item.Notion && !item.Editing && item.Error == "" && !busy)
             Reason.Text = (item.Reason == "" ? "" : item.Reason + ". ") + "Save sends the note and transcript to Notion.";
         Approve.Content = item.Project != null && !item.Editing ? "Save + register" : item.Notion ? "Save to Notion" : "Save note";
+        RenderTasks(item);
         ShowTarget();
     }
 

@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:local="using:Notchscribe.Desktop" x:Class="Notchscribe.Desktop.LibraryView">
+ <StackPanel Spacing="8">
+  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="7">
+   <StackPanel Spacing="2">
+    <TextBlock Classes="heading" Text="People &amp; voices"/>
+    <TextBlock x:Name="Count" Classes="small" Text="Local voice library"/>
+   </StackPanel>
+   <Button Grid.Column="1" x:Name="Refresh" Classes="flat" AutomationProperties.Name="Refresh voices"><local:Glyph Kind="refresh"/></Button>
+  </Grid>
+  <TextBlock Classes="small" x:Name="Message" TextWrapping="Wrap" IsVisible="False"/>
+  <Border x:Name="Editor" IsVisible="False" Classes="card">
+   <StackPanel Spacing="6">
+    <TextBlock x:Name="Heading" Classes="section" TextWrapping="Wrap"/>
+    <TextBlock x:Name="Hint" Classes="small" TextWrapping="Wrap" LineHeight="16"/>
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" x:Name="NameRow">
+     <TextBox x:Name="PersonName" MaxLength="120" PlaceholderText="First and last name" AutomationProperties.Name="Speaker name"/>
+     <Button x:Name="Known" Grid.Column="1" Content="Choose"/>
+    </Grid>
+    <CheckBox x:Name="AllCalls" Content="Also update the other recordings"/>
+    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+     <Button x:Name="Play" Content="Play clip"/>
+     <Button Grid.Column="2" x:Name="Cancel" Content="Cancel"/>
+     <Button Grid.Column="3" x:Name="Confirm" Classes="main"/>
+    </Grid>
+   </StackPanel>
+  </Border>
+  <StackPanel x:Name="Browser" Spacing="7">
+   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+    <TextBox x:Name="Search" PlaceholderText="Search by name or voice" AutomationProperties.Name="Search people and voices"/>
+    <Button Grid.Column="1" x:Name="Filter" Content="All ▾"/>
+   </Grid>
+   <StackPanel x:Name="Rows" Spacing="7"/>
+   <Button x:Name="More" Content="Show more" HorizontalAlignment="Center" IsVisible="False"/>
+   <TextBlock Text="Voiceprints stay on this Mac. Enable recognition before recording to match voices in the final transcript."
+              TextWrapping="Wrap" Classes="small" LineHeight="16"/>
+  </StackPanel>
+ </StackPanel>
+</UserControl>

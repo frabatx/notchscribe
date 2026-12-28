@@ -35,6 +35,13 @@
    <CheckBox x:Name="Recognize" Classes="box" IsChecked="True" IsCheckedChanged="Recognition">
     <TextBlock x:Name="RecognizeText" Text="Recognize voices with the library (only on this Mac)" TextWrapping="Wrap"/>
    </CheckBox>
+   <StackPanel x:Name="VoiceConsent" IsVisible="False" Spacing="5">
+    <TextBlock Classes="small" TextWrapping="Wrap" Text="This stores voiceprints on this Mac, including unnamed voices. Enable only with everyone’s explicit permission for this call."/>
+    <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Right">
+     <Button x:Name="DeclineVoices" Classes="mini" Content="Leave off"/>
+     <Button x:Name="AllowVoices" Classes="mini" Content="Enable for this call"/>
+    </StackPanel>
+   </StackPanel>
    <TextBlock x:Name="PresetInfo" Classes="small" TextWrapping="Wrap" LineHeight="15"/>
    <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
     <Button Classes="stop" Click="Start" x:Name="StartButton" MinHeight="27" Padding="12,3" ToolTip.Tip="Start a demo call. No recording is saved.">

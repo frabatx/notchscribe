@@ -47,7 +47,7 @@ extension Processing {
             let model = settings.noteModelName
             let args = ["-p", "--output-format", "json", "--model", model, "--max-turns", "1",
                         "--safe-mode", "--tools", "", "--strict-mcp-config", "--no-session-persistence",
-                        "--system-prompt", "Review meeting notes using only the supplied evidence. Follow the requested output format."]
+                        "--system-prompt", "Review meeting notes and tasks using only the supplied evidence. Follow the requested output format."]
             let json = try await runClaude(executable, arguments: args, in: folder, model: model,
                                            apiKey: key, timeout: 600, input: input)
             answer = json["result"] as? String ?? ""

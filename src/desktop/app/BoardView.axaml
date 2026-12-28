@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:local="using:Notchscribe.Desktop" x:Class="Notchscribe.Desktop.BoardView">
+ <StackPanel Spacing="7">
+  <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="7">
+   <StackPanel Spacing="2">
+    <TextBlock Classes="heading" x:Name="Heading" Text="Today"/>
+    <TextBlock x:Name="Summary" Classes="small" TextWrapping="Wrap"/>
+   </StackPanel>
+   <Button Grid.Column="1" x:Name="Refresh" Classes="flat" AutomationProperties.Name="Refresh tasks"><local:Glyph Kind="refresh"/></Button>
+   <Button Grid.Column="2" x:Name="New" Classes="main" Content="+ Task"/>
+  </Grid>
+  <TextBlock x:Name="Error" Classes="small" TextWrapping="Wrap" IsVisible="False"/>
+  <StackPanel x:Name="List" Spacing="7">
+   <ProgressBar Height="3" x:Name="Progress" Foreground="{DynamicResource Accent}" Background="{DynamicResource Rail}"
+                CornerRadius="3" AutomationProperties.Name="Completed tasks"/>
+   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+    <TextBox x:Name="Search" PlaceholderText="Search by task, person or project" AutomationProperties.Name="Search tasks"/>
+    <Button x:Name="Filter" Grid.Column="1" Content="Open ▾"/>
+   </Grid>
+   <StackPanel x:Name="ReviewBoard" IsVisible="False" Spacing="6">
+    <Button x:Name="CheckBoard" Classes="mini" Content="Check open tasks…" HorizontalAlignment="Left"/>
+    <Border x:Name="CheckPanel" Classes="card" IsVisible="False">
+     <StackPanel Spacing="5">
+      <TextBlock x:Name="CheckDisclosure" Classes="small" TextWrapping="Wrap" LineHeight="16"/>
+      <Button x:Name="CheckNow" Content="Check now" HorizontalAlignment="Right"/>
+     </StackPanel>
+    </Border>
+    <StackPanel x:Name="Proposals" Spacing="6"/>
+   </StackPanel>
+   <StackPanel x:Name="Sections" Spacing="7"/>
+   <Button x:Name="More" Content="Show more" HorizontalAlignment="Center" IsVisible="False"/>
+  </StackPanel>
+  <Border x:Name="Form" Classes="card" IsVisible="False">
+   <StackPanel Spacing="7">
+    <TextBox x:Name="TaskTitle" PlaceholderText="What needs doing?" MaxLength="512" AutomationProperties.Name="Task title"/>
+    <Grid ColumnDefinitions="66,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="6" RowSpacing="6">
+     <TextBlock Text="Status" VerticalAlignment="Center"/>
+     <Button x:Name="Status" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Stretch"/>
+     <TextBlock Text="Who" Grid.Row="1" VerticalAlignment="Center"/>
+     <TextBox x:Name="Assignees" Grid.Row="1" Grid.Column="1" PlaceholderText="Names, comma-separated" AutomationProperties.Name="Assignees"/>
+     <Button x:Name="Who" Grid.Row="1" Grid.Column="2" Content="Choose"/>
+     <TextBlock Text="Project" Grid.Row="2" VerticalAlignment="Center"/>
+     <TextBox x:Name="Labels" Grid.Row="2" Grid.Column="1" PlaceholderText="Tags, comma-separated" AutomationProperties.Name="Project tags"/>
+     <Button x:Name="Project" Grid.Row="2" Grid.Column="2" Content="Choose"/>
+     <TextBlock Text="Due" Grid.Row="3" VerticalAlignment="Center"/>
+     <TextBox x:Name="Due" Grid.Row="3" Grid.Column="1" PlaceholderText="YYYY-MM-DD" AutomationProperties.Name="Due date"/>
+     <Button x:Name="When" Grid.Row="3" Grid.Column="2" Content="Choose"/>
+     <TextBlock Text="Priority" Grid.Row="4" VerticalAlignment="Center"/>
+     <Button x:Name="Priority" Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Stretch"/>
+    </Grid>
+    <TextBox x:Name="Details" AcceptsReturn="True" Height="85" TextWrapping="Wrap" VerticalContentAlignment="Top"
+             ScrollViewer.VerticalScrollBarVisibility="Auto" PlaceholderText="Details" AutomationProperties.Name="Task description"/>
+    <StackPanel x:Name="Prepare" Spacing="6" IsVisible="False">
+     <TextBlock x:Name="Explain" Classes="small" TextWrapping="Wrap" LineHeight="16"/>
+     <Button x:Name="Ask" Classes="mini" Content="Suggest details" HorizontalAlignment="Left"/>
+    </StackPanel>
+    <StackPanel x:Name="References" Spacing="4"/>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="7">
+     <Button x:Name="Cancel" Content="Cancel"/>
+     <Button x:Name="Save" Classes="main" Content="Save task"/>
+    </StackPanel>
+   </StackPanel>
+  </Border>
+ </StackPanel>
+</UserControl>

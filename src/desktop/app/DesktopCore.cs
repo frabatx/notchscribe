@@ -14,6 +14,12 @@ internal static class DesktopCore
     internal const int Limit = 8 * 1024 * 1024;
     internal static async Task<TranscriptLine[]> ReadTranscriptAsync(Stream input)
     {
+        var lines = await RunAsync<TranscriptLine[]>("transcript", input);
+        return lines.Length > 0 ? lines : throw new InvalidDataException();
+    }
+
+    internal static async Task<T> RunAsync<T>(string command, Stream input) where T : class
+    {
         if (input.CanSeek && input.Length > Limit) throw new InvalidDataException();
         var name = OperatingSystem.IsWindows() ? "notchscribe-desktop-core.exe" : "notchscribe-desktop-core";
         var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, name))
@@ -23,7 +29,7 @@ internal static class DesktopCore
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            ArgumentList = { "transcript" }
+            ArgumentList = { command }
         };
         using var worker = Process.Start(start) ?? throw new InvalidOperationException();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
@@ -43,10 +49,10 @@ internal static class DesktopCore
                 }
             }
 
-            var lines = await JsonSerializer.DeserializeAsync<TranscriptLine[]>(
+            var lines = await JsonSerializer.DeserializeAsync<T>(
                 worker.StandardOutput.BaseStream, JsonSerializerOptions.Web, cancel);
             await Task.WhenAll(worker.WaitForExitAsync(cancel), errors);
-            if (worker.ExitCode != 0 || lines is not { Length: > 0 }) throw new InvalidDataException();
+            if (worker.ExitCode != 0 || lines == null) throw new InvalidDataException();
             return lines;
         }
         finally

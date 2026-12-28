@@ -7,7 +7,7 @@ internal interface IRecordingDevice
     event Action<byte[]>? Frame;
     event Action<int, int>? Levels;
     event Action<TranscriptLine[]>? Captions;
-    void Start(string source, string microphone, string locale);
+    void Start(string source, string microphone, string locale, bool recognize);
     void Change(string source, string microphone);
     void CancelStart();
     void SetMuted(bool muted);

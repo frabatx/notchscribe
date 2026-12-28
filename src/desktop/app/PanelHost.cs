@@ -61,7 +61,8 @@ internal sealed class PanelHost : IDisposable
 
         if (desktop.Args is not ["--test-shell", _])
         {
-            if (desktop.Args is not ["--test-record", _])
+            Panel.LiveBoard = desktop.Args is not ["--test-record", _];
+            if (Panel.LiveBoard)
                 Panel.Recording.Media.Attach(Window, OperatingSystem.IsMacOS() ? new MacDevice() : new WindowsDevice(Window),
                     SourceHistory.Local());
             if (OperatingSystem.IsMacOS())
@@ -70,18 +71,25 @@ internal sealed class PanelHost : IDisposable
                 if (desktop.Args is not ["--test-record", var testDir] || File.Exists(Path.Combine(testDir, "speech.wav")))
                 {
                     Panel.AttachReview(new MacReviewService());
-                    Panel.Review.Idle += () => { if (quitAfterSave && !Panel.Recording.IsCapturing) Quit(); };
                 }
-                Panel.PrivacyText.Text = "Audio, screenshots and transcription stay on this Mac. Generate note shares spoken text, markers and typed points with the named assistant. Tasks and people are samples.";
+                Panel.PrivacyText.Text = "Audio, screenshots and transcription stay on this Mac. Generate note shares spoken text, markers and typed points with the named assistant. Tasks use your local Markdown board. Voiceprints stay on this Mac when recognition is enabled.";
                 Panel.Recording.CaptureChanged += active => {
                     Panel.DraftTab.IsEnabled = Panel.TodayTab.IsEnabled = Panel.PeopleTab.IsEnabled = !active;
                     if (!active && quitAfterSave) Quit();
                 };
                 Panel.Recording.Attention += () => { if (!closing && !Window.IsVisible) Open(); };
-                desktop.ShutdownRequested += (_, args) => {
-                    if (Panel.Recording.IsCapturing || Panel.Review.Busy) { args.Cancel = true; Quit(); }
-                };
             }
+            else
+            {
+                Panel.PrivacyText.Text = "Today uses the local Markdown board. Calls, drafts and voices on Windows still use samples.";
+            }
+            void OnIdle() { if (quitAfterSave && !Panel.Recording.IsCapturing && !Panel.Busy) Quit(); }
+            Panel.Review.Idle += OnIdle;
+            Panel.Library.Idle += OnIdle;
+            Panel.Board.Idle += OnIdle;
+            desktop.ShutdownRequested += (_, args) => {
+                if (Panel.Recording.IsCapturing || Panel.Busy) { args.Cancel = true; Quit(); }
+            };
         }
         Panel.QuitRequested += Quit;
         Panel.Body.SizeChanged += (_, _) => RequestFit();
@@ -194,6 +202,8 @@ internal sealed class PanelHost : IDisposable
         Place();
         if (!Window.IsVisible) Window.Show();
         Place();
+        if (Panel.Board.IsVisible) Panel.Board.Reload();
+        if (Panel.Library.IsVisible) Panel.Library.Reload(Panel.Review.CurrentFolder);
         Panel.Recording.Media.SetOpen(true);
         RequestFit();
         UpdateMaterial();
@@ -218,6 +228,7 @@ internal sealed class PanelHost : IDisposable
         ++presentation;
         pending = false;
         if (!Window.IsVisible) return;
+        Panel.Library.Stop();
         Panel.Recording.Media.SetOpen(false);
         MenuBar?.SetVisible(false);
         Window.Hide();
@@ -231,7 +242,7 @@ internal sealed class PanelHost : IDisposable
             Panel.Recording.FinishRecording(false);
             return;
         }
-        if (Panel.Review.Busy)
+        if (Panel.Busy)
         {
             quitAfterSave = true;
             Hide();

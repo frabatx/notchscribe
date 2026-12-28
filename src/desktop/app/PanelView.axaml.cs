@@ -13,6 +13,7 @@ public partial class PanelView : UserControl
     {
         InitializeComponent();
         People.Changed += SyncNames;
+        Board.Editing += () => Viewport.Offset = default;
         Reader.SetSize(Recording.CaptionSize);
         Recording.FontChanged += size => { CaptionSize.Text = $"{size} pt"; Reader.SetSize(size); };
         Recording.ReadFile.Click += OpenTranscript;
@@ -27,8 +28,13 @@ public partial class PanelView : UserControl
     }
 
     int readerOrigin;
+    internal bool LiveBoard { get; set; }
+    internal bool Busy => Review.Busy || Board.Busy || Library.Busy;
     internal void AttachReview(IReviewService device)
     {
+        Board.Attach(device);
+        Library.Attach(device);
+        Library.Editing += () => Viewport.Offset = default;
         Review.Attach(device);
         Recording.Completed += (folder, complete) =>
         {
@@ -160,6 +166,8 @@ public partial class PanelView : UserControl
     {
         if (Preferences.IsVisible || Options.IsVisible || Notice.IsVisible) { Fold(null); return true; }
         if (Reader.IsVisible) { Select(readerOrigin); return true; }
+        if (Board.IsVisible && Board.CancelEdit()) return true;
+        if (Library.IsVisible && Library.CancelEdit()) return true;
         if (Draft.IsVisible && Draft.CloseEditor()) return true;
         return Recording.IsVisible && Recording.CancelQuestion();
     }
@@ -171,7 +179,11 @@ public partial class PanelView : UserControl
         navigation++;
         if (Reader.IsVisible) { Reader.IsVisible = false; Reader.Show([]); }
         Button[] tabs = [RecordTab, DraftTab, TodayTab, PeopleTab];
-        Control[] views = [Recording, Review.EnabledForDevice ? Review : Draft, Today, People];
+        if (selected != 3) Library.Stop();
+        if (selected == 2 && LiveBoard) Board.Reload();
+        if (selected == 3 && Review.EnabledForDevice) Library.Reload(Review.CurrentFolder);
+        Control[] views = [Recording, Review.EnabledForDevice ? Review : Draft,
+            LiveBoard ? Board : Today, Review.EnabledForDevice ? Library : People];
         for (var i = 0; i < tabs.Length; i++)
         {
             tabs[i].Classes.Set("chosen", i == selected);

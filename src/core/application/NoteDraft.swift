@@ -360,7 +360,7 @@ package struct UnnamedVoice: Identifiable, Equatable {
             .turns ?? []
         return row.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { match in
             let part = { (i: Int) in String(text[Range(match.range(at: i), in: text)!]) }
-            guard let minutes = Double(part(2)), minutes >= 0.25 else { return nil }
+            guard let minutes = Double(part(2)), minutes.isFinite, minutes >= 0.25 else { return nil }
             let said = lines.filter { $0.speaker == part(3) }
             let sample = (said.first { $0.text.split(separator: " ").count >= 4 } ?? said.first)?.text ?? ""
             return UnnamedVoice(
@@ -399,11 +399,12 @@ package struct VoiceGroup: Identifiable, Equatable {
     /// version 1.0. Nothing is saved here: `forget` (nil when nothing is to go) is deleted on the main actor from the
     /// store read again (`AppModel.forgetVoiceprints`), where "Don't suggest it again" and "Who's this?" change it
     /// too, so no copy read before their change is saved over it. Not in the snapshots.
-    package nonisolated static func load(including current: URL?, tidy: Bool = true) -> (groups: [VoiceGroup], forget: Set<String>?) {
+    package nonisolated static func load(including current: URL?, tidy: Bool = true,
+                                          allowedFolders: Set<String>? = nil) -> (groups: [VoiceGroup], forget: Set<String>?) {
         let read = UnknownVoices.read()
         var store = read.store
         var forget: Set<String>?
-        if tidy {
+        if tidy && allowedFolders == nil {
             let gone = store.printsToForget { recording in
                 try? String(contentsOf: URL(fileURLWithPath: recording).appendingPathComponent("transcript.md"), encoding: .utf8)
             }
@@ -413,6 +414,7 @@ package struct VoiceGroup: Identifiable, Equatable {
         let library = VoiceLibrary.load()
         var folders = Set(store.proposable.map(\.recording))
         if let current { folders.insert(current.path) }
+        if let allowedFolders { folders.formIntersection(allowedFolders) }
         var voices: [String: UnnamedVoice] = [:]
         for path in folders where FileManager.default.fileExists(atPath: path) {
             let package = MeetingPackage(folder: URL(fileURLWithPath: path))

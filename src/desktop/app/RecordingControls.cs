@@ -23,7 +23,10 @@ public partial class RecordView
         device = recorder;
         StartLabel.Text = "Record";
         ToolTip.SetTip(StartButton, "Record the selected source and microphone to a new local folder.");
-        Recognize.IsVisible = false;
+        Recognize.IsChecked = false;
+        RecognizeText.Text = "Recognize voices on this Mac for this call";
+        AllowVoices.Click += (_, _) => VoiceConsent.IsVisible = false;
+        DeclineVoices.Click += (_, _) => Recognize.IsChecked = false;
         SessionLabel.Text = "Recording";
         DiscardText.Text = "Move this recording to Trash?";
         CancelStart.Click += (_, _) => FinishRecording(false);
@@ -51,6 +54,7 @@ public partial class RecordView
     void StartRecording()
     {
         if (phase != Phase.Idle || Media.Busy) return;
+        if (VoiceConsent.IsVisible) { Feedback("Confirm voice recognition or choose Leave off."); return; }
         if (!Media.CanRecord)
         {
             Feedback("Choose a screen, app or window first.");
@@ -68,7 +72,7 @@ public partial class RecordView
         Setup.IsEnabled = PresetRow.IsEnabled = LanguageButton.IsEnabled = false;
         Media.SetRecording(true);
         var locale = Language.Text switch { "English" => "en_US", "Italian" => "it_IT", _ => "off" };
-        device!.Start(Media.SourceId, Media.MicrophoneId, locale);
+        device!.Start(Media.SourceId, Media.MicrophoneId, locale, Recognize.IsChecked == true);
     }
 
     void OnState(string state, string message)
@@ -109,6 +113,7 @@ public partial class RecordView
             case "failed":
                 phase = Phase.Idle;
                 CancelStart.IsVisible = false;
+                Recognize.IsChecked = false;
                 elapsed.Reset();
                 End();
                 live = [];

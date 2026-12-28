@@ -9,7 +9,9 @@ Open the note icon to read the transcript. **Generate note** shares spoken text,
 points with the displayed assistant. Edit **Title**, then choose **Save to** and **Projects** to
 route the note to a vault, Markdown folder, configured Notion database or recording folder.
 Use **+ New** to register a project when you save. [See the review steps](../src/desktop/app/README.md#review-on-mac).
-The preview still shows sample tasks and people.
+On Mac, open **People & voices** to play clips and name speakers from Desktop recordings.
+Voice recognition starts off for each call. **Today** edits the local task board on Mac and Windows.
+Use **Review tasks…** in a Mac draft to choose additions and closures before saving.
 
 - [Installation, step by step](#installation-step-by-step)
 - [Your first call](#your-first-call)

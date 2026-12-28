@@ -18,6 +18,7 @@ import EngineMac
     private let command: ClaudeCommand
     private let provider: String
     private var routing = Set<URL>()
+    private let people = DesktopPeople()
     private lazy var processing = Processing(tools: MacTools(pinnedCommand: command), log: { _ in })
     private let secret = KeychainSecret(service: "it.frabatx.notchscribe.anthropic", account: "api-key",
                                         label: "notchscribe — Anthropic API key")
@@ -32,6 +33,9 @@ import EngineMac
             preferences = values
         }
         preferences.noteLanguage = NoteLanguage.load().rawValue
+        let shared = SharedSettings.load()
+        preferences.tasksFolder = shared.tasks.path
+        preferences.recorderName = shared.name.isEmpty ? "You" : shared.name
         let chosen = launcher.usesProfile ? Assistant.claude :
             (preferences.assistant.flatMap(Assistant.init(rawValue:)) ?? .claude)
         preferences.assistant = chosen.rawValue
@@ -57,6 +61,35 @@ import EngineMac
     }
 
     func handle(_ action: String, path: String, text: String) {
+        if action == "quickTask" || action == "checkTasks" {
+            Task {
+                let root = DesktopMeetings.root
+                do {
+                    guard !CommandLine.arguments.contains("--test-record"), !command.usesProfile || command.executable != nil else {
+                        throw ProjectIssue("Check the configured assistant and restart the preview.")
+                    }
+                    if action == "checkTasks" {
+                        let folders = try FileManager.default.contentsOfDirectory(at: root,
+                            includingPropertiesForKeys: nil, options: .skipsHiddenFiles).filter(valid)
+                        let proposals = try await processing.checkDesktopBoard(folders, settings: settings, secret: secret)
+                        sendValue("boardChecked", root, proposals)
+                    } else {
+                        sendValue("taskPrepared", root, try await processing.prepareTask(text, settings: settings, secret: secret))
+                    }
+                } catch {
+                    send("taskFailed", root, (error as? ProjectIssue)?.errorDescription ?? "Assistant unavailable. Edit the task manually.")
+                }
+            }
+            return
+        }
+        if action.hasPrefix("people") {
+            people.handle(action, path: path, text: text, processing: processing, valid: { url in
+                guard self.valid(url), !self.routing.contains(url) else { return false }
+                if let job = self.jobs.job(for: url) { return job.failure != nil }
+                return true
+            }, send: send)
+            return
+        }
         if action == "list" {
             let folders = (try? FileManager.default.contentsOfDirectory(at: DesktopMeetings.root,
                 includingPropertiesForKeys: [.isSymbolicLinkKey], options: .skipsHiddenFiles)) ?? []
@@ -102,7 +135,7 @@ import EngineMac
         if NoteDraft.hasDecision(in: package) || files.fileExists(atPath: folder.appendingPathComponent("desktop-note.json").path) {
             return send("missing", folder, "This draft was already reviewed. Check its recording folder.")
         }
-        if ["routes", "suggest", "plan", "approve"].contains(action) {
+        if ["routes", "suggest", "plan", "approve", "tasks"].contains(action) {
             guard routing.insert(folder).inserted else { return }
             Task {
                 defer { routing.remove(folder) }
@@ -153,7 +186,7 @@ import EngineMac
             let history = UserFolders.current.support.deletingLastPathComponent()
                 .appendingPathComponent("Notchscribe Desktop/review.json")
             var notion: NotionClient?
-            if input.usesNotion, settings.notionDataSource != nil {
+            if input.usesNotion, action != "tasks", settings.notionDataSource != nil {
                 let key = KeychainSecret(service: "it.frabatx.notchscribe.notion", account: "integration",
                                          label: "notchscribe — Notion integration")
                 if let token = key.read() { notion = NotionClient(token: token) }
@@ -164,6 +197,11 @@ import EngineMac
                 sendValue("published", folder, try await routes.approve(in: package, choice: input))
             case "plan":
                 send("planned", folder, try await routes.plan(input))
+            case "tasks":
+                guard !command.usesProfile || command.executable != nil else {
+                    throw ProjectIssue("Check the configured assistant profile and restart the preview.")
+                }
+                sendValue("taskChoices", folder, try await processing.reviewTasks(input, settings: settings, secret: secret))
             case "suggest":
                 guard !command.usesProfile || command.executable != nil else {
                     throw ProjectIssue("Check the configured assistant profile and restart the preview.")

@@ -1,7 +1,8 @@
 # notchscribe desktop preview
 
 This branch builds one Avalonia panel for macOS and Windows. The preview has its own icon and
-bundle ID. It runs alongside the stable Mac app and leaves its recordings and preferences alone.
+bundle ID. It keeps recordings and preferences separate from the stable Mac app. The Markdown
+board and Mac voice library are shared. Changes you confirm there are visible in both apps.
 
 ## Try it
 
@@ -20,8 +21,8 @@ pick a screen or respond to a permission request. Right-click the icon and choos
   display and press **Show this display**. Keep confidential content off the selected screen.
 - **Test** uses the selected microphone for up to 20 seconds to show its level. Hiding the panel,
   leaving Record or opening a transcript stops the preview and the microphone test.
-- On Windows, **Demo call**, captions and drafts still use samples. The people and task views
-  contain sample data on both platforms.
+- On Windows, **Demo call**, captions, drafts and people still use samples. **Today** uses real
+  local tasks on both platforms. Demo drafts never add sample tasks to your real board.
 
 ## Record on Mac
 
@@ -90,7 +91,41 @@ transcription manually.
    recording-folder option keeps the simpler `note.md` next to `transcript.md`. Notion receives
    the note, meeting properties and transcript, with the transcript nested under the call.
    **Show note** reveals the actual saved file or opens the Notion page. Unsaved edits last
-   until you quit. Use the stable app for voice matching and task extraction.
+   until you quit.
+
+## People & voices on Mac
+
+- Recognition is off for each new recording. Ask everyone for explicit permission before enabling
+  **Recognize voices on this Mac for this call**. Matching runs during final transcription. Voiceprints,
+  including unnamed ones, stay in the local library. Skipping recognition preserves existing voiceprints.
+- Choose a recording from the note icon and open **People & voices → This call**. Play a short clip
+  to identify an unnamed speaker. **Name** updates their transcript and pending draft. You can also
+  include other matching Desktop recordings. Approved notes and stable recordings stay unchanged.
+  A call with recognition off can still be labelled manually. It does not teach the library.
+- **Ignore** discards the unnamed prints in the selected group. **Rename** corrects a known name for
+  future calls. Using another known name merges the voices. **Forget** deletes that person's prints.
+  Review the confirmation before making a change.
+
+## Today and the local board
+
+**Today** uses the configured Backlog.md board, or the default tasks folder on a new installation.
+Choose **+ Task**, enter a title, assign people, select project tags, priority, date and status, then
+save. Search for a person or project and filter by status or due date. Click a title to edit details
+and open linked notes. The checkbox completes a task. Choose **Done** to reopen one. Refresh reads
+external changes. An outdated edit is rejected so you can reload the current task.
+
+Three optional Mac actions show what the displayed assistant will receive before it runs.
+
+- **Suggest details** in a new task sends the title, selections, recorder name and project map names,
+  people and keywords. Review the suggested fields and questions, then save or cancel.
+- **Review tasks…** in a draft lets you add tasks manually. **Suggest tasks** sends the draft and
+  open task summaries for the chosen project, including assignees. Check only the additions and
+  closures you want. Saving the note applies those choices and links the tasks to the saved note.
+- **Check open tasks… → Check now** sends the recorder name, up to 200 open task summaries and
+  up to 100,000 characters from approved Desktop notes for the last seven calendar days.
+  It excludes session histories, commits, audio and screenshots. Review the evidence before choosing
+  **Close task** or **Keep open**. This check is manual. The scheduled evening check and widget
+  remain in the stable Mac app.
 
 ## Build from the repository root
 
@@ -132,7 +167,10 @@ The bundled engine creates the transcript. The [note request](../../core/applica
 runs in a temporary directory with the meeting text on standard input.
 [ReviewRouting](ReviewRouting.cs) keeps each recording's form separate. The shared
 [review routes](../../core/application/ReviewRoutes.swift) validate destinations and handle
-project suggestions, project registration, saving and receipts.
+project suggestions, project registration, saving and receipts. The Swift command also accepts
+`board` requests for the [local board](../../core/engine/tasks/DesktopBoard.swift). The
+[voice service](../macos/People.swift) handles local playback and library updates. The Avalonia
+panel receives speaker labels and clip metadata without voice vectors.
 
 ## Verify the preview
 

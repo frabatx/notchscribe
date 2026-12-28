@@ -27,7 +27,10 @@ chooses the destination. **Projects** lists existing routes. **+ New** prepares 
 **Suggest…** explains which details a separate assistant request would share. Saving to Notion sends
 the approved note and transcript to the configured database. **Show note** reveals the saved file or
 opens its Notion page.
-The **Demo call** button on Windows still uses fictional data.
+The **Demo call** button on Windows still uses fictional data. **Today** edits real Markdown tasks on
+both platforms. On Mac, **People & voices** shares the stable app’s voice library. Enabling recognition
+stores voiceprints locally for that call. Ask everyone first. The [desktop guide](../src/desktop/app/README.md#today-and-the-local-board)
+describes the optional assistant requests for tasks.
 
 ## Can I try it without recording anyone?
 

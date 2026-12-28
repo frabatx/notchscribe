@@ -20,6 +20,7 @@ private struct Selection: Decodable {
     let source: String
     let mic: String
     let locale: String
+    let recognize: Bool?
 
     func kind(_ filter: SCContentFilter?) -> CaptureInput.Source {
         if source == "audio" { return .audio }
@@ -121,8 +122,11 @@ private struct Selection: Decodable {
             trackingURL: root.appendingPathComponent(".current.json"),
             trash: { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) })
         session = capture
-        let preset = Preset.localRecording(source: source, microphone: mic)
-        let recorder = try await capture.start(in: root, at: Date(), preset: preset, recorderName: "You") { recorder in
+        var preset = Preset.localRecording(source: source, microphone: mic)
+        preset.recognizeVoices = test == nil && choice.recognize == true
+        // Match the recorder under the same name as the Mac library, never under a shared "You" alias.
+        let owner = preset.recognizeVoices == true ? SharedSettings.load().name : "You"
+        let recorder = try await capture.start(in: root, at: Date(), preset: preset, recorderName: owner) { recorder in
             self.connect(recorder)
             return try await recorder.start(localeID: choice.locale) { [weak self, weak recorder] text, speaker, final in
                 guard let self, let recorder, self.session?.recorder === recorder else { return }

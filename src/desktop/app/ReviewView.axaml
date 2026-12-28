@@ -99,6 +99,22 @@
    </StackPanel>
    <TextBox x:Name="Editor" Height="150" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
             ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Meeting note in Markdown"/>
+   <StackPanel x:Name="TaskSection" Spacing="6" IsVisible="False">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+     <TextBlock x:Name="TaskCount" Classes="small" TextWrapping="Wrap" VerticalAlignment="Center"/>
+     <Button Grid.Column="1" x:Name="ToggleTasks" Classes="mini" Content="Review tasks…"/>
+    </Grid>
+    <Border Classes="card" x:Name="TaskDetails" IsVisible="False">
+     <StackPanel Spacing="6">
+      <TextBlock x:Name="TaskDisclosure" Classes="small" TextWrapping="Wrap" LineHeight="16"/>
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+       <Button x:Name="FindTasks" Classes="mini" Content="Suggest tasks"/>
+       <Button Grid.Column="2" x:Name="AddAction" Classes="mini" Content="+ Task"/>
+      </Grid>
+      <StackPanel x:Name="TaskRows" Spacing="7"/>
+     </StackPanel>
+    </Border>
+   </StackPanel>
    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
     <TextBlock x:Name="Destination" Classes="small" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
     <Button x:Name="Approve" Grid.Column="1" Classes="main" Content="Save note"/>

@@ -62,7 +62,11 @@ public partial class RecordView : UserControl
     internal void Activate(bool active) => Media.SetActive(active);
     internal void SetNames(string[] value) { names = value; DrawLines(); }
     static string Clock(int n) => $"{n / 60:00}:{n % 60:00}";
-    void Recognition(object? sender, RoutedEventArgs e) { if (Lines != null) DrawLines(); }
+    void Recognition(object? sender, RoutedEventArgs e)
+    {
+        if (device != null) VoiceConsent.IsVisible = Recognize.IsChecked == true;
+        else if (Lines != null) DrawLines();
+    }
     void RefreshInfo()
     {
         if (PresetName.Text != "Test (transcript only)" || device != null)

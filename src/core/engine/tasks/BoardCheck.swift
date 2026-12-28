@@ -181,8 +181,10 @@ public struct BoardCheck: Codable, Equatable, Sendable {
 /// What the assistant is asked in the evening: the open tasks, one line each, and the evidence of the period.
 public func boardCheckPrompt(
     tasks: [BoardTask], evidence: String, person: String, from: String, to: String, limit: Int = 200,
-    language: NoteLanguage = .english
+    language: NoteLanguage = .english, notesOnly: Bool = false
 ) -> String {
+    let sources = notesOnly ? "approved meeting notes only" :
+        "the calls and documents, the work done with Claude Code and Codex (what was asked, the commits, the outcomes) and the commits in the projects' repositories"
     let open = tasks.filter { !$0.isDone }.sorted { ($0.created, $0.number) > ($1.created, $1.number) }.prefix(limit)
     let list = open.map { task in
         let people = task.assignees.isEmpty ? "" : " · for \(task.assignees.joined(separator: ", "))"
@@ -191,8 +193,7 @@ public func boardCheckPrompt(
     }.joined(separator: "\n")
     return """
         Evening check of \(person)'s task board. Below are the tasks still open and the evidence of what happened \
-        from \(from) to \(to): the calls and documents, the work done with Claude Code and Codex (what was asked, \
-        the commits, the outcomes) and the commits in the projects' repositories.
+        from \(from) to \(to): \(sources).
 
         Find the tasks this evidence CLEARLY shows as:
         - done: there is proof it was done (a commit, a document, a delivery sent, a call that calls it finished);

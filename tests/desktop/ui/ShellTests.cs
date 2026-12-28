@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Avalonia;
+using Avalonia.VisualTree;
+using Avalonia.Media.Imaging;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Interactivity;
@@ -16,12 +18,34 @@ internal static class ShellTests
         public event Action<string, string, string>? Changed;
         public ReviewView.Choice? Saved;
         public bool FailSave;
+        public string LastPeople = "";
+        public static readonly BoardView.Item Entry = new("TASK-1", "Confirm launch", "To Do", ["Host"], ["atlas"],
+            "2026-01-03", null, null, null, [], [], "Notes");
         static string Json<T>(T value) => JsonSerializer.Serialize(value, JsonSerializerOptions.Web);
         public void Send(string action, string folder, string text)
         {
             switch (action)
             {
                 case "list": Changed?.Invoke("", "provider", "Sample assistant"); break;
+                case "checkTasks":
+                    EmitState(folder, "boardChecked", Json(new[] { new BoardView.Suggestion(Entry, "Accepted", "In the approved plan") }));
+                    break;
+                case "quickTask":
+                    EmitState(folder, "taskPrepared", Json(new BoardView.Proposal(Entry, ["Check the date"])));
+                    break;
+                case "peopleList":
+                case "peopleForget":
+                case "peopleRename":
+                case "peopleName":
+                    LastPeople = action;
+                    EmitState(folder, "people", Json(new LibraryView.Snapshot(
+                        [new("Host", 2, 3.2, []), new("Guest", 1, 1, [])],
+                        [new("demo-1", "Voice 1 · Mic", "We have a plan.", null, 2, 1.5, true, true, true)], "")));
+                    break;
+                case "tasks":
+                    EmitState(folder, "taskChoices", Json(new ReviewView.Actions(
+                        [new("Book room", "You", null, "We need a room")], [new(Entry, "Confirmed")], "atlas")));
+                    break;
                 case "transcribe": EmitState(folder, "ready"); break;
                 case "draft": EmitState(folder, "writing"); break;
                 case "routes":
@@ -87,6 +111,16 @@ internal static class ShellTests
         void Log(string message) => File.AppendAllText(path, message + Environment.NewLine);
         void Check(bool state, string text) { if (!state) throw new Exception(text); Log("OK " + text); }
         void Click(Button b) => b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        async Task Snapshot(string name)
+        {
+            await Task.Delay(350);
+            var view = host.Panel;
+            if (view.Bounds.Width < 300 || view.Bounds.Height < 100) throw new Exception("Panel missing");
+            var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+            using var image = new RenderTargetBitmap(new PixelSize((int)view.Bounds.Width, (int)view.Bounds.Height));
+            image.Render(view);
+            image.Save(Path.Combine(directory, name + ".png"), PngBitmapEncoderOptions.Default);
+        }
         async Task Frame(bool bottom)
         {
             await Task.Delay(300);
@@ -255,6 +289,34 @@ internal static class ShellTests
             await Task.Delay(250);
             Check(review.NotePath.Text == "Work/Atlas/Notes" && review.NotePath.IsReadOnly &&
                 review.Destination.Text!.Contains("Launch plan.md") && review.Approve.IsEnabled, "resolved project destination");
+            Click(review.ToggleTasks);
+            Click(review.FindTasks);
+            Check(review.TaskCount.Text == "No tasks selected" && service.Saved == null, "no implicit board edits");
+            var boxes = review.TaskRows.GetVisualDescendants().OfType<CheckBox>().ToList();
+            Check(boxes.Count == 2 && boxes.All(box => box.IsChecked == false), "new tasks and closures require approval");
+            boxes[1].IsChecked = true;
+            await Snapshot("actions");
+            Click(view.PeopleTab);
+            await Snapshot("library");
+            var library = view.Library;
+            Check(library.IsVisible && !view.People.IsVisible && library.Rows.Children.Count == 3, "real library view with anonymous group");
+            Button VoiceButton(string text) => library.Rows.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == text);
+            Click(VoiceButton("Name"));
+            Check(library.Editor.IsVisible && library.AllCalls.IsVisible && library.AllCalls.IsChecked == false, "name current recording by default");
+            Click(library.Cancel);
+            Click(VoiceButton("Forget"));
+            Check(service.LastPeople == "peopleList" && library.Editor.IsVisible, "forget requires confirmation");
+            Click(library.Cancel);
+            Click(VoiceButton("Rename"));
+            library.PersonName.Text = "Guest";
+            await Task.Delay(100);
+            Check((string?)library.Confirm.Content == "Merge", "renaming to existing person warns about merge");
+            Click(library.Cancel);
+            Click(view.DraftTab);
+            review.Editor.Text = "# Voice 1 and Voice 10";
+            service.EmitState("second", "speakerNamed", JsonSerializer.Serialize(new { old = "Voice 1", name = "Host" }));
+            Check(review.Editor.Text == "# Host and Voice 10", "speaker correction keeps other voices intact");
+            review.Editor.Text = "# Edited";
             service.FailSave = true;
             Click(review.Approve);
             Check(review.Editor.Text == "# Edited" && review.NoteTitle.Text == "Launch plan" &&
@@ -264,6 +326,36 @@ internal static class ShellTests
             Check(service.Saved is { Markdown: "# Edited", Title: "Launch plan", Project.Keywords: "Aurora" } &&
                 review.Editor.IsReadOnly && !review.Approve.IsVisible && review.Destination.Text == "Saved.md",
                 "save reviewed note once");
+            Check(service.Saved?.Actions is { Tasks.Length: 1, Closes.Length: 0 }, "only selected task reaches approval");
+            var board = view.Board;
+            view.LiveBoard = true;
+            BoardView.Request? request = null;
+            board.Send = input =>
+            {
+                request = input;
+                return Task.FromResult(new BoardView.Data([SampleReview.Entry], "Host", ["Host"], new() { ["atlas"] = "Atlas" }, null));
+            };
+            Click(view.TodayTab);
+            Check(board.IsVisible && board.Sections.Children.Count == 1 && request?.Action == "list", "board uses local service");
+            await Snapshot("board");
+            Click(board.CheckBoard);
+            Check(board.CheckPanel.IsVisible && request?.Action == "list", "board review needs a separate request");
+            Click(board.CheckNow);
+            Check(board.Proposals.Children.Count == 1 && request?.Action == "list", "board check makes suggestions only");
+            Click(board.Proposals.GetVisualDescendants().OfType<Button>().First(button => button.Content as string == "Keep open"));
+            Check(board.Proposals.Children.Count == 0 && request?.Action == "list", "declined suggestion leaves task untouched");
+            Click(board.New);
+            await Snapshot("editor");
+            board.TaskTitle.Text = "Confirm launch tomorrow";
+            Click(board.Ask);
+            Check(board.TaskTitle.Text == SampleReview.Entry.Title && request?.Action == "list", "task assistant proposes without saving");
+            Click(board.Save);
+            Check(request?.Action == "add" && request.Edit?.Labels.First() == "atlas", "create task on save");
+            board.EditTask(SampleReview.Entry);
+            board.TaskTitle.Text = "Updated";
+            Click(board.Save);
+            Check(request?.Action == "save" && request.Original?.Title == "Confirm launch" && request.Edit?.Title == "Updated",
+                  "edit carries original for conflict detection");
             Log("PASS");
             host.Quit();
         }

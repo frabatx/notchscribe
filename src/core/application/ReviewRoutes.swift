@@ -12,6 +12,7 @@ package struct ReviewChoice: Codable, Sendable {
     package var project: ProjectFields?
     package var markdown = ""
     package var wish = ""
+    package var actions: ReviewTasks?
 
     package init() {}
 
@@ -234,6 +235,7 @@ extension ReviewRoutes {
               !FileManager.default.fileExists(atPath: package.folder.appendingPathComponent("note.md").path)
         else { throw ProjectIssue("Reopen the recording to check its saved note.") }
         let file = try choice.fileName(day: prefix(package))
+        let actions = try choice.actions?.validated(tag: choice.taskTag(), settings: settings)
         var draft = NoteDraft(markdown: choice.reviewed, target: file, images: [],
                               draftURL: package.folder.appendingPathComponent("nota-bozza.md"))
         let url: URL
@@ -301,6 +303,7 @@ extension ReviewRoutes {
             }
         }
         NoteDraft.decide(in: package, savedAs: url)
+        if let actions { problems += actions.apply(draft: draft, url: url, choice: choice, settings: settings) }
         do { try history.save(historyURL) }
         catch { problems.append("Could not remember the destination for next time.") }
         var receipt = ReviewReceipt(markdown: draft.markdown, location: url.isFileURL ? url.path : url.absoluteString,

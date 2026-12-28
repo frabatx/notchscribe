@@ -29,6 +29,8 @@
      <local:TranscriptView x:Name="Reader" IsVisible="False"/>
      <local:ReviewView x:Name="Review" IsVisible="False"/>
      <local:DraftView x:Name="Draft" IsVisible="False"/>
+     <local:BoardView x:Name="Board" IsVisible="False"/>
+     <local:LibraryView x:Name="Library" IsVisible="False"/>
      <local:TodayView x:Name="Today" IsVisible="False"/>
      <local:PeopleView x:Name="People" IsVisible="False"/>
      <Border x:Name="Preferences" Classes="card" IsVisible="False">

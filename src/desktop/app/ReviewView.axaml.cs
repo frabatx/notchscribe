@@ -17,6 +17,7 @@ public partial class ReviewView : UserControl
     IReviewService? service;
     string current = "";
     string provider = "";
+    internal string CurrentFolder => current;
     internal bool EnabledForDevice => service != null;
     internal bool Busy => pending.Count > 0;
     internal event Action? Idle;
@@ -33,6 +34,7 @@ public partial class ReviewView : UserControl
         Retry.Click += (_, _) => Request("transcribe");
         Generate.Click += (_, _) => Request("draft");
         SetUpRouting();
+        SetUpTasks();
     }
 
     internal void Attach(IReviewService device)
@@ -83,6 +85,13 @@ public partial class ReviewView : UserControl
 
     void Receive(string folder, string state, string message)
     {
+        if (state is "taskPrepared" or "boardChecked" or "taskFailed" or "people" or "peopleFailed" or "clipPlaying" or "clipEnded") return;
+        if (state == "speakerNamed")
+        {
+            var change = Decode<Dictionary<string, string>>(message);
+            ReplaceSpeaker(folder, change["old"], change["name"]);
+            return;
+        }
         if (state == "provider") { provider = message; return; }
         if (state == "meeting")
         {
@@ -92,7 +101,7 @@ public partial class ReviewView : UserControl
             return;
         }
         bool finished = state is not ("transcribing" or "writing") && pending.Remove(folder);
-        if (state is "routes" or "planned" or "suggested" or "routeFailed")
+        if (state is "routes" or "taskChoices" or "planned" or "suggested" or "routeFailed")
         {
             ReceiveRoute(folder, state, message);
             if (finished && !Busy) Idle?.Invoke();
@@ -108,6 +117,37 @@ public partial class ReviewView : UserControl
         if (state == "approved") { edits.Remove(folder); routes.Remove(folder); }
         if (folder == current) Render(state, message);
         if (finished && !Busy) Idle?.Invoke();
+    }
+
+    void ReplaceSpeaker(string folder, string previous, string name)
+    {
+        if (!results.TryGetValue(folder, out var saved) || saved.State is not ("draft" or "saveFailed")) return;
+        var pattern = new System.Text.RegularExpressions.Regex(
+            @"(?<![\p{L}\d])" + System.Text.RegularExpressions.Regex.Escape(previous) + @"(?![\p{L}\d])");
+        string Replace(string value) => pattern.Replace(value, _ => name);
+        if (folder == current)
+        {
+            Editor.Text = Replace(Editor.Text ?? "");
+            NoteTitle.Text = Replace(NoteTitle.Text ?? "");
+            CaptureForm();
+            edits[folder] = Editor.Text ?? "";
+        }
+        else
+        {
+            if (edits.TryGetValue(folder, out var edit)) edits[folder] = Replace(edit);
+            if (routes.TryGetValue(folder, out var route)) route.Title = Replace(route.Title);
+        }
+        if (routes.TryGetValue(folder, out var item))
+        {
+            foreach (var row in item.Tasks.Adds)
+            {
+                var value = row.Value;
+                row.Value = value with { Title = Replace(value.Title), Person = Replace(value.Person ?? ""),
+                    Quote = Replace(value.Quote ?? "") };
+            }
+            if (folder == current) RenderTasks(item);
+        }
+        if (saved.State == "draft") results[folder] = ("draft", Replace(saved.Message));
     }
 
     void Render(string state, string message)
@@ -144,6 +184,7 @@ public partial class ReviewView : UserControl
         Approve.IsVisible = !approved;
         ShowSaved.IsVisible = approved;
         Routing.IsVisible = !approved;
+        TaskSection.IsVisible = !approved;
         if (approved)
         {
             Destination.Text = saved?.Location ?? "note.md";

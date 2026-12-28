@@ -32,7 +32,9 @@
 > to send the spoken text, markers and typed points to the displayed assistant, then edit and save
 > the title and note. Choose a project in Obsidian, a Markdown folder, a configured Notion database
 > or the recording folder. [Review and register a project](src/desktop/app/README.md#review-on-mac).
-> Windows capture still uses a demo. The Mac download below is the stable app.
+> **Today** edits the local Markdown task board on both platforms. On Mac, [People & voices](src/desktop/app/README.md#people--voices-on-mac)
+> manages the local voice library. Recognition is optional for each call. Windows capture still uses a demo.
+> The Mac download below is the stable app.
 
 **[Follow a meeting from call to task board](docs/demo.md)**. The team mentions two release dates,
 but only one is firm. See how the transcript, draft note and tasks capture that distinction.
