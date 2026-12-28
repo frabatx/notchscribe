@@ -87,10 +87,15 @@ public struct CallNote: Sendable {
 
         if let transcript {
             try fileManager.createDirectory(at: transcript.url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try transcript.text.write(to: transcript.url, atomically: true, encoding: .utf8)
+            try Data(transcript.text.utf8).write(to: transcript.url, options: .withoutOverwriting)
         }
-        try fileManager.createDirectory(at: note.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try text.write(to: note, atomically: true, encoding: .utf8)
+        do {
+            try fileManager.createDirectory(at: note.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: note, options: .withoutOverwriting)
+        } catch {
+            if let transcript { try? fileManager.removeItem(at: transcript.url) }
+            throw error
+        }
 
         for image in images {
             let source = recording.folder.appendingPathComponent(image.from)

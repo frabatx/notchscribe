@@ -297,23 +297,32 @@ public struct NotionCall: Sendable {
 /// recording, the project chosen for it when the map has none. `recorder`: who records, left out of the people.
 public func saveCallNoteToNotion(
     _ note: CallNote, recording: MeetingPackage, client: NotionClient, dataSource: String, map: ProjectMap,
-    recorder: String = "", language: NoteLanguage = .english, linkFoundPeople: Bool = true
+    recorder: String = "", language: NoteLanguage = .english, linkFoundPeople: Bool = true,
+    registeringProject: Bool = false, reviewed: (title: String, project: String)? = nil
 ) async throws -> (url: URL, problems: [String], created: [String]) {
-    let title = (note.target as NSString).lastPathComponent.replacingOccurrences(of: #"\.md$"#, with: "", options: .regularExpression)
+    let title = reviewed?.title ?? (note.target as NSString).lastPathComponent.replacingOccurrences(of: #"\.md$"#, with: "", options: .regularExpression)
     let engine = try? String(contentsOf: recording.folder.appendingPathComponent("transcript.md"), encoding: .utf8)
     var facts = callFacts(
         transcript: engine ?? "", folderName: recording.folder.lastPathComponent, notePath: note.target,
         windowTitles: (try? recording.readInfo())?.meetingWindowTitles ?? [], map: map)
-    // Without the map, the project is the one chosen for the note ("Project/note.md")
-    let chosen = (note.target as NSString).deletingLastPathComponent
-    if facts.project == nil, !chosen.isEmpty { facts.project = chosen }
+    // A Notion project is a name, even if it happens to match a local folder.
+    let chosen = reviewed?.project ?? (note.target as NSString).deletingLastPathComponent
+    if reviewed != nil && chosen.isEmpty {
+        facts.project = nil
+        facts.client = nil
+    } else if !chosen.isEmpty {
+        facts.project = chosen
+        let client = map.projects.first { $0.name == chosen }?.client
+        facts.client = client?.isEmpty == false ? client : nil
+    }
     let call = NotionCall(
         title: title, markdown: note.markdown, facts: facts,
         images: note.images.map { TransferImage(name: ($0.to as NSString).lastPathComponent, file: recording.folder.appendingPathComponent($0.from)) },
         transcript: engine, recording: UserFolders.current.displayPath(recording.folder),
         decisions: note.decisions)
     return try await writeCallToNotion(
-        call, client: client, dataSource: dataSource, map: map, recorder: recorder, language: language, linkFoundPeople: linkFoundPeople)
+        call, client: client, dataSource: dataSource, map: map, recorder: recorder, language: language,
+        linkFoundPeople: linkFoundPeople, registeringProject: registeringProject)
 }
 
 /// A call's note written in a Notion database: the page with the properties and the text, the pictures in their
@@ -325,9 +334,12 @@ public func saveCallNoteToNotion(
 /// example). Returns the note's address and the pages of projects and people made for it (not found).
 public func writeCallToNotion(
     _ call: NotionCall, client: NotionClient, dataSource: String, map: ProjectMap, recorder: String = "",
-    language: NoteLanguage = .english, linkFoundPeople: Bool = true
+    language: NoteLanguage = .english, linkFoundPeople: Bool = true, registeringProject: Bool = false
 ) async throws -> (url: URL, problems: [String], created: [String]) {
     let schema = try await client.schema(of: dataSource)
+    if registeringProject && !schema.supportsProjectRegistration {
+        throw NotionError(status: 0, code: "", message: "The Project relation or select field is no longer available. Check Settings → Notes.")
+    }
     let title = call.title
     let facts = call.facts
     let people = facts.people.filter { recorder.isEmpty || !sameName($0, recorder) }

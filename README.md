@@ -30,7 +30,9 @@
 > and Windows. Both can read local transcripts. On Mac the preview also records two audio tracks,
 > screenshots and optional live captions. Stop creates a local transcript. Choose **Generate note**
 > to send the spoken text, markers and typed points to the displayed assistant, then edit and save
-> the note beside the recording. Windows capture still uses a demo. The Mac download below is the stable app.
+> the title and note. Choose a project in Obsidian, a Markdown folder, a configured Notion database
+> or the recording folder. [Review and register a project](src/desktop/app/README.md#review-on-mac).
+> Windows capture still uses a demo. The Mac download below is the stable app.
 
 **[Follow a meeting from call to task board](docs/demo.md)**. The team mentions two release dates,
 but only one is firm. See how the transcript, draft note and tasks capture that distinction.

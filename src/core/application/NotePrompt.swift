@@ -39,6 +39,7 @@ extension Processing {
         folderChoicesURL: URL, notionProjects: [String], board: TaskBoard
     ) -> NoteContext {
         let notes = settings.notesFolder
+        let map = settings.notionMap(map, available: notionProjects)
         let meetings = meetingTitles(fromWindowTitles: info.meetingWindowTitles)
         let lines = TranscriptLine.load(from: package)
         let people = Array(Set(lines.map(\.speaker)))
@@ -51,11 +52,12 @@ extension Processing {
         let notion = settings.destination == .notion
         let recent = FolderChoices.load(from: folderChoicesURL)
             .folders(for: meetings, in: notion ? nil : notes, day: Processing.callDay(of: package))
+            .filter { !notion || notionProjects.contains($0) }
         // Four levels: project, area, sprint, and the sprint's «Call» and «Documenti»
-        let tree = guess?.vaultFolders.first.map { folderTree(in: notes, under: $0, depth: 4, limit: 60) } ?? []
+        let tree = notion ? [] : guess?.vaultFolders.first.map { folderTree(in: notes, under: $0, depth: 4, limit: 60) } ?? []
         return Processing.NoteContext(
             notes: notes, inbox: info.obsidianFolder ?? settings.noteInbox, attachments: settings.noteAttachments,
-            projects: map.projects, guess: guess, recent: recent, tree: notion ? [] : tree,
+            projects: map.projects, guess: guess, recent: recent, tree: tree,
             sprints: notion ? [] : sprintsWithStart(tree, in: notes), destination: settings.destination,
             notionProjects: notionProjects,
             openTasks: guess.map { tasksACallMayClose(board.load(), project: $0.tag) } ?? [], board: board.folder.standardizedFileURL.path,
@@ -70,7 +72,7 @@ extension Processing {
         let language = context.language
         let section = language.sections
         let projects = context.projects.compactMap { project in
-            project.vaultFolders.first.map { "\(project.name)\(project.tag.isEmpty ? "" : " (tag \(project.tag))") → `\($0)`" }
+            project.noteFolder.map { "\(project.name)\(project.tag.isEmpty ? "" : " (tag \(project.tag))") → `\($0)`" }
         }.joined(separator: "; ")
         let guess = context.guess.map { "\($0.name): only a hint (meeting title, people, keywords)" } ?? "none"
         let recent = context.recent.isEmpty ? "none" : context.recent.map { "`\($0)`" }.joined(separator: ", ")
@@ -115,7 +117,12 @@ extension Processing {
                            "quote": "<the transcript's sentence that proves it, short>"}],
 
             """
-        let tasks = closes + """
+        let suggestion = info.example == true ? "" : """
+               "projectSuggestion": {"name": "<new project>", "client": "<client or empty string>",
+                  "keywords": "<comma-separated keywords>", "folder": "<project root relative to notes, empty for Notion>"},
+
+            """
+        let tasks = suggestion + closes + """
                "tasks": [{"title": "<what has to be done, a short sentence starting with the verb>",
                           "person": "<First Last of who does it; several people on the same work: one task, \
             with the names separated by commas>",
@@ -142,7 +149,7 @@ extension Processing {
                 Use an empty project tag. The example's tasks stay off the board.
                 """
         } else if context.destination == .notion {
-            let choices = Array(NSOrderedSet(array: context.notionProjects + context.projects.map(\.name))) as? [String] ?? []
+            let choices = context.notionProjects
             let context_ = FileManager.default.fileExists(atPath: root) ? """
                 - Folder with the notes written before: \(root). Read it for context (previous notes of the same \
                 project, people), but do NOT write anything there.
@@ -155,8 +162,8 @@ extension Processing {
                 \(context_)- Projects of the database (the pages of the Projects database, or the choices of the «Project» column): \(choices.isEmpty ? "none" : choices.joined(separator: ", "))
                 - Project according to the app: \(guess)
                 - Project of the latest notes of the same meeting: \(recent)
-                You choose the project among those of the database; if it is not clear, no project. A new project only \
-                if the call is clearly about a project the list does not have. \
+                Choose an existing project. If none fits, leave target without a project. Only include projectSuggestion \
+                if the call clearly identifies a new project. It needs the user's approval. \
                 The note's name: «YYYY-MM-DD - <short title>» (it becomes the page's title).
                 Style of the draft, always: Markdown as in Obsidian, with the YAML properties at the top (tags: [meeting]), \
                 the title «# …», links to other notes as [[Note name]] and pictures as ![[<name>.jpg]] (the file's name \
@@ -190,7 +197,9 @@ extension Processing {
                 that sprint has no «Call», propose it anyway: the app makes it when the user saves. «Documenti» is for the \
                 texts written by us (speeches, comparisons, drafts), not for calls. If none fits you may propose a new \
                 folder inside the project, named in the style of the ones around it. \
-                If the project is not clear: `\(context.inbox)`. Do not put notes in the `\(transcriptionsFolderName)` \
+                Use `\(context.inbox)` if no listed project fits. Only include projectSuggestion if the call clearly \
+                identifies a new project. Suggest the root without Notes or transcripts. Do not create it or edit the map. \
+                Do not put notes in the `\(transcriptionsFolderName)` \
                 folders: the app saves the calls' transcripts there by itself. The file's name: «YYYY-MM-DD - <short title>.md».
                 Style of the \(plain ? "draft" : "note"), always: Markdown as in Obsidian, with the YAML properties at the top \
                 (tags: [meeting], date, project), the title «# …», links to other notes as [[Note name]] and pictures as \

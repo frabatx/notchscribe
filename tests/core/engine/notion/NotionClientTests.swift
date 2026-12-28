@@ -1,3 +1,4 @@
+import ApplicationCore
 import EngineCore
 import Foundation
 import Testing
@@ -51,6 +52,93 @@ final class FakeNotion: URLProtocol {
 }
 
 @Suite(.serialized) struct NotionClientTests {
+    @Test func desktopReviewsNotionTitleAndProjectWithoutWritingToVault() async throws {
+        URLProtocol.registerClass(FakeNotion.self)
+        defer { URLProtocol.unregisterClass(FakeNotion.self) }
+        let space = TestWorkspace()
+        defer { space.remove() }
+        let recording = try space.meeting()
+        try Data(#"{"target":"note.md"}"#.utf8).write(to: recording.folder.appendingPathComponent("nota-bozza.json"))
+        try Data("# Old".utf8).write(to: recording.folder.appendingPathComponent("nota-bozza.md"))
+        var settings = Settings.defaults(in: space.folders())
+        settings.notionDataSource = "calls"
+        settings.notionDataSourceName = "Meetings"
+        let routes = ReviewRoutes(settings: settings, historyURL: space.root.appendingPathComponent("history.json"),
+                                  client: NotionClient(token: "sample"))
+        FakeNotion.queued = [:]
+        FakeNotion.calls = []
+        FakeNotion.answers = [
+            "GET data_sources/calls": (200, ["properties": [
+                "Title": ["type": "title"], "Project": ["type": "select", "select": ["options": [["name": "Existing"]]]],
+            ]]),
+            "POST pages": (200, ["id": "test", "url": "https://www.notion.so/test"]),
+        ]
+        var choice = ReviewChoice()
+        choice.markdown = "# Old"
+        _ = try await routes.catalog(for: recording, choice: choice)
+        #expect(FakeNotion.calls.isEmpty)
+        choice.mode = .notion
+        let catalog = try await routes.catalog(for: recording, choice: choice)
+        #expect(catalog.canRegister && catalog.projects.first?.name == "Existing")
+        choice.root = catalog.root
+        choice.title = "Atlas / launch"
+        choice.path = "Unknown"
+        await #expect(throws: ProjectIssue.self) { try await routes.approve(in: recording, choice: choice) }
+        choice.project = ProjectFields(name: "Atlas", keywords: "Aurora")
+        choice.path = try await routes.plan(choice)
+        #expect(FakeNotion.calls.allSatisfy { $0.method == "GET" })
+        let receipt = try await routes.approve(in: recording, choice: choice)
+        #expect(receipt.location == "https://www.notion.so/test")
+        let properties = try #require(FakeNotion.calls.last?.json["properties"] as? [String: Any])
+        #expect((properties["Project"] as? [String: [String: String]])?["select"]?["name"] == "Atlas")
+        let title = try #require(properties["Title"] as? [String: Any])
+        #expect(String(describing: title).contains("Atlas / launch"))
+        #expect(!FileManager.default.fileExists(atPath: settings.notesFolder.path))
+    }
+
+    @Test func newProjectUsesTheDatabaseSelectionAndRechecksTheSchema() async throws {
+        URLProtocol.registerClass(FakeNotion.self)
+        defer { URLProtocol.unregisterClass(FakeNotion.self) }
+        let space = TestWorkspace()
+        defer { space.remove() }
+        let recording = try space.meeting()
+        let note = CallNote(markdown: "# Demo", target: "Atlas/Demo.md", images: [])
+        var local = ProjectMap.Project(name: "Other")
+        local.vaultFolders = ["Atlas"]
+        var remote = ProjectMap.Project(name: "Atlas")
+        remote.client = "Acme"
+        let map = ProjectMap(projects: [local, remote])
+        let client = NotionClient(token: "sample")
+        FakeNotion.queued = [:]
+        for type in ["select", "multi_select", "rich_text"] {
+            FakeNotion.calls = []
+            FakeNotion.answers = [
+                "GET data_sources/calls": (200, ["properties": [
+                    "Title": ["type": "title"], "Project": ["type": type], "Client": ["type": "select"],
+                ]]),
+                "POST pages": (200, ["id": "test", "url": "https://www.notion.so/test"]),
+            ]
+            if type == "rich_text" {
+                await #expect(throws: NotionError.self) {
+                    try await saveCallNoteToNotion(note, recording: recording, client: client, dataSource: "calls",
+                                                  map: map, registeringProject: true)
+                }
+                #expect(FakeNotion.calls.count == 1)
+                continue
+            }
+            _ = try await saveCallNoteToNotion(note, recording: recording, client: client, dataSource: "calls",
+                                               map: map, registeringProject: true)
+            #expect(FakeNotion.calls.map(\.path) == ["data_sources/calls", "pages"])
+            let properties = try #require(FakeNotion.calls.last?.json["properties"] as? [String: Any])
+            #expect((properties["Client"] as? [String: [String: String]])?["select"]?["name"] == "Acme")
+            if type == "select" {
+                #expect((properties["Project"] as? [String: [String: String]])?[type]?["name"] == "Atlas")
+            } else {
+                #expect((properties["Project"] as? [String: [[String: String]]])?[type]?.first?["name"] == "Atlas")
+            }
+        }
+    }
+
     @Test func aNoteBecomesAPageWithItsPictureInPlaceAndItsTranscriptInside() async throws {
         URLProtocol.registerClass(FakeNotion.self)
         defer { URLProtocol.unregisterClass(FakeNotion.self) }
@@ -172,7 +260,7 @@ final class FakeNotion: URLProtocol {
 
         let saved = try await saveCallNoteToNotion(
             note, recording: MeetingPackage(folder: recording), client: NotionClient(token: "ntn_prova"), dataSource: "call",
-            map: ProjectMap(projects: []), recorder: "Ferruccio Bellanti")
+            map: ProjectMap(projects: []), recorder: "Ferruccio Bellanti", registeringProject: true)
         #expect(saved.problems.isEmpty)
         #expect(saved.url.absoluteString == "https://www.notion.so/Call-call1")
         // Made now: the project; Giulia was there already

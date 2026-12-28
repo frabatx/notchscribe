@@ -6,8 +6,10 @@ every day and where your files are. Questions and problems are in the [FAQ](faq.
 This guide covers the stable Mac app. The separate [desktop preview](../src/desktop/app/README.md)
 saves Mac recordings in `~/Movies/Notchscribe Desktop/` and transcribes them locally after **Stop**.
 Open the note icon to read the transcript. **Generate note** shares spoken text, markers and typed
-points with the displayed assistant. Review the draft, then choose **Save note** for a local Markdown
-file. Use the stable app for project routing, Obsidian, Notion and tasks.
+points with the displayed assistant. Edit **Title**, then choose **Save to** and **Projects** to
+route the note to a vault, Markdown folder, configured Notion database or recording folder.
+Use **+ New** to register a project when you save. [See the review steps](../src/desktop/app/README.md#review-on-mac).
+The preview still shows sample tasks and people.
 
 - [Installation, step by step](#installation-step-by-step)
 - [Your first call](#your-first-call)

@@ -113,6 +113,48 @@ private final class ExampleHost: RecordingWorkspace, NotificationService {
 
 @MainActor
 @Suite struct WorkflowTests {
+    @Test func registeredProjectsReachTheNextDraftWithBothAssistants() async throws {
+        let space = TestWorkspace()
+        defer { space.remove() }
+        let package = try space.meeting()
+        let host = ExampleHost(space.folders())
+        let tools = try ExampleTools(root: space.root)
+        let processing = Processing(tools: tools, log: { _ in })
+        let fields = ProjectFields(name: "Atlas", keywords: "Aurora", folder: "Work/Atlas")
+        let vault = host.settings.notesFolder
+        let registration = try ProjectRegistration.local(fields, in: vault, map: host.map)
+        try registration.withRegisteredProject(in: vault) { _ in }
+        let map = try #require(ProjectMap.load(vault: vault))
+        let schema = NotionSchema(title: "Name", types: ["Project": "select"])
+        let remote = try ProjectRegistration.notion(ProjectFields(name: "Delta", keywords: "Aurora"),
+                                                    database: "calls", existing: [], schema: schema)
+        host.settings.notionDataSource = "calls"
+        host.settings.rememberNotionProject(remote)
+        var info = try package.readInfo()
+        info.windowTitles = ["Aurora weekly | Microsoft Teams"]
+        for destination in [NoteDestination.obsidian, .notion] {
+            host.settings.noteDestination = destination.rawValue
+            let context = Processing.noteContext(for: package, info: info, settings: host.settings,
+                map: map, folderChoicesURL: space.root.appendingPathComponent("choices.json"),
+                notionProjects: ["Delta"], board: TaskBoard(folder: space.folders().tasks))
+            for assistant in ["claude", "codex"] {
+                let draft = try await processing.draftNote(package, info: info, context: context, assistant: assistant,
+                                                           secret: ExampleSecret(), notifications: host)
+                let calls = await tools.calls
+                let prompt = try #require(calls.last).arguments.joined(separator: " ")
+                #expect(prompt.contains("projectSuggestion"))
+                if destination == .notion {
+                    #expect(prompt.contains("Delta") && !prompt.contains("Atlas"))
+                    #expect(draft.folder.isEmpty && draft.projectSuggestion?.name == "Meetings")
+                    #expect(draft.registration == nil)
+                } else {
+                    #expect(prompt.contains("Work/Atlas/Notes") && !prompt.contains("Delta"))
+                    #expect(draft.folder == "Meetings")
+                }
+            }
+        }
+    }
+
     @Test func newInstallsOptInToBackgroundChecksAndVoiceRecognition() throws {
         let space = TestWorkspace()
         defer { space.remove() }

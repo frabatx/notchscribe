@@ -18,7 +18,8 @@ public func folderTree(in root: URL, under base: String, depth: Int = 4, limit: 
         let children = (try? FileManager.default.contentsOfDirectory(
             at: url, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])) ?? []
         for child in children.sorted(by: { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }) {
-            guard (try? child.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true,
+            guard let info = try? child.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+                  info.isDirectory == true, info.isSymbolicLink != true,
                   !skipped.contains(child.lastPathComponent.lowercased())
             else { continue }
             walk(relative.isEmpty ? child.lastPathComponent : relative + "/" + child.lastPathComponent, level: level + 1)
@@ -30,10 +31,7 @@ public func folderTree(in root: URL, under base: String, depth: Int = 4, limit: 
 
 /// The project folder a note belongs to: the map's folder that holds it, otherwise the note's own folder.
 public func projectFolder(ofNote target: String, map: ProjectMap) -> String {
-    for project in map.projects {
-        if let base = project.vaultFolders.first(where: { target.hasPrefix($0 + "/") }) { return base }
-    }
-    return (target as NSString).deletingLastPathComponent
+    map.location(ofNote: target)?.root ?? (target as NSString).deletingLastPathComponent
 }
 
 /// Where a note's transcript goes: `<project folder>/00_Transcriptions`.

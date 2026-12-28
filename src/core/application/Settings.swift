@@ -98,6 +98,8 @@ package struct Settings: Codable {
     /// secret is in the keychain
     package var notionDataSource: String?
     package var notionDataSourceName: String?
+    /// Keywords for approved Notion projects stay local, scoped to their Calls database.
+    package var notionProjectHints: [String: [ProjectFields]]?
     /// The guide was gone through (or closed) once: it does not open by itself any more
     package var guideSeen: Bool?
     /// The guide's step to come back to after the app restarts by itself (for the screen recording permission)

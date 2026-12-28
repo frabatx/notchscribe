@@ -18,6 +18,12 @@ public struct ProjectMap: Sendable {
         public var people: [String] = []
         /// Folders of the vault, relative to it
         public var vaultFolders: [String] = []
+        /// A preferred subfolder for meeting notes. Transcripts always belong to the project root.
+        public var notesSubfolder: String?
+        public var noteFolder: String? {
+            guard let root = vaultFolders.first else { return nil }
+            return notesSubfolder.map { root + "/" + $0 } ?? root
+        }
         public var codeFolders: [String] = []
 
         public init(name: String) {
@@ -54,7 +60,8 @@ public struct ProjectMap: Sendable {
     public static func parse(_ markdown: String) -> ProjectMap {
         var projects: [Project] = []
         // "\n" first: a map that starts right with its first project keeps it
-        for section in ("\n" + markdown).components(separatedBy: "\n## ").dropFirst() {
+        let normalized = markdown.replacingOccurrences(of: "\r\n", with: "\n")
+        for section in ("\n" + normalized).components(separatedBy: "\n## ").dropFirst() {
             let lines = section.components(separatedBy: "\n")
             var project = Project(name: lines[0].trimmingCharacters(in: .whitespaces))
             for line in lines.dropFirst() where line.hasPrefix("- ") {
@@ -71,6 +78,12 @@ public struct ProjectMap: Sendable {
                 case "Teams meetings": project.meetings = values
                 case "people": project.people = values
                 case "vault": project.vaultFolders = values
+                case "notes folder", "cartella note":
+                    if let folder = values.first, cleanVaultPath(folder) == folder,
+                       !folder.hasPrefix("."), !folder.contains("/"), !folder.contains("\\"),
+                       folder.lowercased() != transcriptionsFolderName.lowercased() {
+                        project.notesSubfolder = folder
+                    }
                 case "code": project.codeFolders = values
                 default: break
                 }
@@ -111,7 +124,18 @@ public struct ProjectMap: Sendable {
 
     /// The project whose vault folder holds a note (path relative to the vault).
     public func project(ofNote path: String) -> Project? {
-        projects.first { $0.vaultFolders.contains { path.hasPrefix($0 + "/") } }
+        location(ofNote: path)?.project
+    }
+
+    /// A registered subproject takes precedence over its parent regardless of map order.
+    func location(ofNote path: String) -> (project: Project, root: String)? {
+        var best: (project: Project, root: String)?
+        for project in projects {
+            for root in project.vaultFolders where path.hasPrefix(root + "/") && root.count > (best?.root.count ?? 0) {
+                best = (project, root)
+            }
+        }
+        return best
     }
 
     /// A whole word or phrase, whatever the case ("KT" not inside "markt").

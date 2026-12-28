@@ -68,11 +68,29 @@ transcription manually.
    The preview reads the Mac note language and assistant preferences at launch. A named Claude
    launcher takes priority and an unavailable launcher stops the request. There is no automatic
    switch to a different assistant. Claude Code needs support for safe mode.
-4. Review the Markdown and choose **Save note** to create `note.md` alongside `transcript.md`.
-   Edit the first Markdown heading to change the title. This does not rename the file or
-   change its destination. Unsaved edits are kept in the running app. A saved note is never
-   overwritten. Use the stable app for project suggestions, destination changes, voice matching,
-   task extraction and publishing to a vault or Notion.
+4. Review the Markdown and edit **Title**. The title sets the first Markdown heading on save.
+   **Save to** offers the configured vault, another Obsidian vault, a plain Markdown folder,
+   the configured Notion database or the recording folder. The preview remembers the last local
+   destination separately. Choosing **Notion** reads the existing integration from Keychain and
+   loads its projects. Configure the integration in the stable Mac app and reopen the preview first.
+5. Check **Folder** or **Project**. The preview suggests a route locally from previous choices for
+   this meeting and project keywords. Choose **Projects** to override it, browse an existing folder
+   or type a relative path such as `Work/Atlas/Reviews`. A blank local path means the selected root.
+   **Suggest…** offers a separate request to the displayed assistant. Confirming shares the title,
+   the first 4,000 characters of the draft, project names, relative paths, the selected project's
+   folder list and your preference. Review the proposed folder or project before saving.
+6. To register a project for future calls, choose **+ New** or **Projects → Use this folder as a
+   project…**. Enter a name, optional client and keywords, then choose **Use project**. Check
+   the proposed location. **Undo** restores the previous choice. **Save + register** approves
+   the note and registers the project. Local folders reuse an existing layout or create `Notes`
+   and `00_Transcriptions`. The project is added to the destination's project map. In Notion,
+   a Project relation or select field supports registration. Keywords stay on this device.
+7. For an existing destination choose **Save note** or **Save to Notion**. A local note uses
+   `YYYY-MM-DD - Title.md` and links to the transcript. Existing files are preserved. The
+   recording-folder option keeps the simpler `note.md` next to `transcript.md`. Notion receives
+   the note, meeting properties and transcript, with the transcript nested under the call.
+   **Show note** reveals the actual saved file or opens the Notion page. Unsaved edits last
+   until you quit. Use the stable app for voice matching and task extraction.
 
 ## Build from the repository root
 
@@ -112,6 +130,9 @@ and the [same recorder](../../macos/engine/capture/Recorder.swift).
 queues the [shared workflow](../../core/application/RecordingWorkflow.swift) in review mode.
 The bundled engine creates the transcript. The [note request](../../core/application/ReviewNote.swift)
 runs in a temporary directory with the meeting text on standard input.
+[ReviewRouting](ReviewRouting.cs) keeps each recording's form separate. The shared
+[review routes](../../core/application/ReviewRoutes.swift) validate destinations and handle
+project suggestions, project registration, saving and receipts.
 
 ## Verify the preview
 

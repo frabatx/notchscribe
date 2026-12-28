@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -13,7 +14,9 @@ internal static class ShellTests
     sealed class SampleReview : IReviewService
     {
         public event Action<string, string, string>? Changed;
-        public string? Saved;
+        public ReviewView.Choice? Saved;
+        public bool FailSave;
+        static string Json<T>(T value) => JsonSerializer.Serialize(value, JsonSerializerOptions.Web);
         public void Send(string action, string folder, string text)
         {
             switch (action)
@@ -21,9 +24,20 @@ internal static class ShellTests
                 case "list": Changed?.Invoke("", "provider", "Sample assistant"); break;
                 case "transcribe": EmitState(folder, "ready"); break;
                 case "draft": EmitState(folder, "writing"); break;
+                case "routes":
+                    EmitState(folder, "routes", Json(new ReviewView.ReviewCatalog("obsidian", "/Notes", "New",
+                        "2026-01-03 - ", "Inbox", "Inbox", "", [], ["Work"], true)));
+                    break;
+                case "plan":
+                    EmitState(folder, "planned", "Work/Atlas/Notes");
+                    break;
+                case "suggest":
+                    EmitState(folder, "suggested", Json(new ReviewView.Proposal("Work", "Weekly demo", null)));
+                    break;
                 case "approve":
-                    Saved = text;
-                    EmitState(folder, "approved", text);
+                    if (FailSave) { EmitState(folder, "saveFailed", "Unavailable"); break; }
+                    Saved = JsonSerializer.Deserialize<ReviewView.Choice>(text, JsonSerializerOptions.Web)!;
+                    EmitState(folder, "published", Json(new ReviewView.Receipt(Saved.Markdown, "Saved.md", [])));
                     break;
             }
         }
@@ -218,8 +232,38 @@ internal static class ShellTests
             Click(view.RecordTab);
             Click(view.DraftTab);
             Check(review.Editor.Text == "# Edited", "edits survive navigation");
+            Check(review.NoteTitle.Text == "New" && review.NotePath.Text == "Inbox", "draft title and inbox");
+            review.NoteTitle.Text = "Launch plan";
+            Click(review.Ask);
+            Check(review.Disclosure.Text!.Contains("Sample assistant"), "routing disclosure");
+            Click(review.Suggest);
+            Check(review.NotePath.Text == "Work" && service.Saved == null, "suggestion does not save");
+            Click(review.NewProject);
+            review.ProjectName.Text = "Atlas";
+            review.ProjectFolder.Text = "Work/Atlas";
+            review.Keywords.Text = "Aurora";
+            await Task.Delay(250);
+            Check(review.Registration.IsVisible && !review.Approve.IsEnabled, "review project before approval");
+            Click(review.PlanProject);
+            Click(review.UndoProject);
+            Check(review.NotePath.Text == "Work" && !review.NotePath.IsReadOnly, "undo restores chosen folder");
+            Click(review.NewProject);
+            review.ProjectName.Text = "Atlas";
+            review.ProjectFolder.Text = "Work/Atlas";
+            review.Keywords.Text = "Aurora";
+            Click(review.PlanProject);
+            await Task.Delay(250);
+            Check(review.NotePath.Text == "Work/Atlas/Notes" && review.NotePath.IsReadOnly &&
+                review.Destination.Text!.Contains("Launch plan.md") && review.Approve.IsEnabled, "resolved project destination");
+            service.FailSave = true;
             Click(review.Approve);
-            Check(service.Saved == "# Edited" && review.Editor.IsReadOnly && !review.Approve.IsVisible, "save reviewed note once");
+            Check(review.Editor.Text == "# Edited" && review.NoteTitle.Text == "Launch plan" &&
+                review.NotePath.Text == "Work/Atlas/Notes", "failed save retains form");
+            service.FailSave = false;
+            Click(review.Approve);
+            Check(service.Saved is { Markdown: "# Edited", Title: "Launch plan", Project.Keywords: "Aurora" } &&
+                review.Editor.IsReadOnly && !review.Approve.IsVisible && review.Destination.Text == "Saved.md",
+                "save reviewed note once");
             Log("PASS");
             host.Quit();
         }

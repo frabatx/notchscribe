@@ -22,7 +22,11 @@ Yes, on Mac. **Record** starts local capture in Notchscribe Desktop. Clicking ou
 the panel while the recording continues. Click the red menu bar icon to reopen it, then choose
 **Stop**. The [desktop preview](../src/desktop/app/README.md) transcribes the audio locally and
 opens the review panel. **Generate note** is optional. It shares the spoken transcript, markers and
-typed points with the named assistant. The folder button reveals the recording and any saved note.
+typed points with the named assistant. The folder button reveals the recording. In a draft, **Save to**
+chooses the destination. **Projects** lists existing routes. **+ New** prepares a project for approval.
+**Suggest…** explains which details a separate assistant request would share. Saving to Notion sends
+the approved note and transcript to the configured database. **Show note** reveals the saved file or
+opens its Notion page.
 The **Demo call** button on Windows still uses fictional data.
 
 ## Can I try it without recording anyone?

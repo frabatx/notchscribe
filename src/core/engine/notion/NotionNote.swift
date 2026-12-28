@@ -276,6 +276,11 @@ public struct NotionSchema: Equatable, Sendable {
         property("progetto").flatMap { options[$0.name] } ?? []
     }
 
+    public var supportsProjectRegistration: Bool {
+        guard let field = property("progetto") else { return false }
+        return related("progetto") != nil || ["select", "multi_select"].contains(field.type)
+    }
+
     /// The request's body that adds the missing properties.
     public var missingProperties: [String: Any] {
         var properties: [String: Any] = [:]

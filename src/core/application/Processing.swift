@@ -180,6 +180,8 @@ package final class Processing {
             // Trial output cannot redirect the save to another notes root or propose closing a real task.
             draft.root = nil
             draft.closes = []
+        } else if context.destination == .notion {
+            draft = draft.forNotion(available: context.notionProjects, map: ProjectMap(projects: context.projects))
         }
         // The tasks it may close are numbered by this board: another board's TASK-1 is another task
         draft.board = context.board

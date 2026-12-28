@@ -50,7 +50,7 @@ public partial class PanelView : UserControl
 
     int navigation;
     bool pickingFile;
-    internal bool KeepOpen => pickingFile || Recording.KeepOpen;
+    internal bool KeepOpen => pickingFile || Review.PickingFolder || Recording.KeepOpen;
 
     async void OpenTranscript(object? sender, RoutedEventArgs e)
     {

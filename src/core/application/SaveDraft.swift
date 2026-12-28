@@ -5,6 +5,18 @@ extension NoteDraft {
     package func saveLocally(
         in package: MeetingPackage, settings: Settings, projectMap: ProjectMap
     ) throws -> (note: URL, transcript: URL?, created: [URL], createdFolders: [URL]) {
+        if let registration {
+            try registration.checkDestination(settings)
+            return try registration.withRegisteredProject(in: settings.notesFolder) { map in
+                try routed.saveFiles(in: package, settings: settings, projectMap: map)
+            }
+        }
+        return try saveFiles(in: package, settings: settings, projectMap: projectMap)
+    }
+
+    private func saveFiles(
+        in package: MeetingPackage, settings: Settings, projectMap: ProjectMap
+    ) throws -> (note: URL, transcript: URL?, created: [URL], createdFolders: [URL]) {
         // The pictures not there yet: the ones this save makes (for the guide's example, to take them away)
         let root = self.root ?? settings.notesFolder
         let newImages = images.map { root.appendingPathComponent($0.to) }

@@ -3,8 +3,8 @@ import ApplicationCore
 import EngineCore
 import EngineMac
 
-/// Desktop owns only its own meeting packages. It never uses the main app's
-/// recording index, pending approvals, task board or note destination.
+/// Only desktop recordings can be reviewed here. The configured notes destination
+/// is shared, but draft decisions and recent destinations belong to this preview.
 @MainActor private final class DesktopReview: RecordingWorkspace, NotificationService {
     static let shared = DesktopReview()
     var callback: Callback?
@@ -17,11 +17,11 @@ import EngineMac
     let settings: Settings
     private let command: ClaudeCommand
     private let provider: String
-    private lazy var worker = RecordingWorkflow(
-        processing: Processing(tools: MacTools(pinnedCommand: command), log: { _ in }),
-        secret: KeychainSecret(service: "it.frabatx.notchscribe.anthropic", account: "api-key",
-                               label: "notchscribe — Anthropic API key"),
-        notifications: self, mode: .review)
+    private var routing = Set<URL>()
+    private lazy var processing = Processing(tools: MacTools(pinnedCommand: command), log: { _ in })
+    private let secret = KeychainSecret(service: "it.frabatx.notchscribe.anthropic", account: "api-key",
+                                        label: "notchscribe — Anthropic API key")
+    private lazy var worker = RecordingWorkflow(processing: processing, secret: secret, notifications: self, mode: .review)
 
     private init() {
         let launcher = MacTools().claudeCommand
@@ -29,8 +29,7 @@ import EngineMac
         var preferences = Settings.defaults
         if let data = try? Data(contentsOf: UserFolders.current.settings),
            let values = try? JSONDecoder().decode(Settings.self, from: data) {
-            preferences.assistant = values.assistant
-            preferences.noteModel = values.noteModel
+            preferences = values
         }
         preferences.noteLanguage = NoteLanguage.load().rawValue
         let chosen = launcher.usesProfile ? Assistant.claude :
@@ -51,7 +50,7 @@ import EngineMac
               (try? folder.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == false,
               active?.folder != folder.path, MeetingPackage.isPackage(folder) else { return false }
         let files = ["meeting.json", "engine.json", "mic.m4a", "call.m4a", "frames", "frames.jsonl", "transcript.md",
-                     "punti.md", "markers.jsonl", "nota-bozza.md", "nota-bozza.json", "note.md"]
+                     "punti.md", "markers.jsonl", "nota-bozza.md", "nota-bozza.json", "note.md", "desktop-note.json", "nota-esito.json"]
         return !files.contains { file in
             (try? FileManager.default.destinationOfSymbolicLink(atPath: folder.appendingPathComponent(file).path)) != nil
         }
@@ -73,9 +72,23 @@ import EngineMac
         let package = MeetingPackage(folder: folder)
         let transcript = folder.appendingPathComponent("transcript.md")
         let approved = folder.appendingPathComponent("note.md")
+        if action == "revealNote" {
+            let location = ReviewReceipt.load(package)?.location ?? approved.path
+            if location.hasPrefix("/"), (location as NSString).pathExtension.lowercased() == "md" {
+                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: location)])
+            } else if let url = URL(string: location), url.scheme == "https",
+                      let host = url.host, host == "notion.so" || host == "www.notion.so" {
+                NSWorkspace.shared.open(url)
+            }
+            return
+        }
         let files = FileManager.default
         if let job = jobs.job(for: folder), job.failure == nil {
             return send(job.kind == .draft ? "writing" : "transcribing", folder)
+        }
+        if let receipt = ReviewReceipt.load(package) {
+            sendValue("published", folder, receipt)
+            return
         }
         if files.fileExists(atPath: approved.path) {
             if action == "approve" {
@@ -86,11 +99,15 @@ import EngineMac
             }
             return send("approved", folder, note)
         }
-        if action == "approve" {
-            do {
-                try NoteDraft.approveReview(in: package, markdown: text)
-                send("approved", folder, text)
-            } catch { send("saveFailed", folder, "Could not create note.md. Your edits are still here.") }
+        if NoteDraft.hasDecision(in: package) || files.fileExists(atPath: folder.appendingPathComponent("desktop-note.json").path) {
+            return send("missing", folder, "This draft was already reviewed. Check its recording folder.")
+        }
+        if ["routes", "suggest", "plan", "approve"].contains(action) {
+            guard routing.insert(folder).inserted else { return }
+            Task {
+                defer { routing.remove(folder) }
+                await route(action, package: package, text: text)
+            }
         } else if let draft = NoteDraft.load(from: package) {
             send("draft", folder, draft.markdown)
         } else if ["nota-bozza.md", "nota-bozza.json"].contains(where: {
@@ -115,6 +132,53 @@ import EngineMac
             worker.enqueue(folder, .draft, in: self)
         } else {
             transcriptReady(in: folder, lines: TranscriptLine.reviewLines(from: package))
+        }
+    }
+
+    private func sendValue(_ state: String, _ folder: URL, _ value: some Encodable) {
+        guard let data = try? JSONEncoder().encode(value) else {
+            return send("routeFailed", folder, "Could not read the destination.")
+        }
+        send(state, folder, String(decoding: data, as: UTF8.self))
+    }
+
+    private func route(_ action: String, package: MeetingPackage, text: String) async {
+        let folder = package.folder
+        do {
+            guard valid(folder), NoteDraft.load(from: package) != nil,
+                  !CommandLine.arguments.contains("--test-record") else {
+                throw ProjectIssue("Note routing requires a saved draft outside capture tests.")
+            }
+            let input = try JSONDecoder().decode(ReviewChoice.self, from: Data(text.utf8))
+            let history = UserFolders.current.support.deletingLastPathComponent()
+                .appendingPathComponent("Notchscribe Desktop/review.json")
+            var notion: NotionClient?
+            if input.usesNotion, settings.notionDataSource != nil {
+                let key = KeychainSecret(service: "it.frabatx.notchscribe.notion", account: "integration",
+                                         label: "notchscribe — Notion integration")
+                if let token = key.read() { notion = NotionClient(token: token) }
+            }
+            let routes = ReviewRoutes(settings: settings, historyURL: history, client: notion)
+            switch action {
+            case "approve":
+                sendValue("published", folder, try await routes.approve(in: package, choice: input))
+            case "plan":
+                send("planned", folder, try await routes.plan(input))
+            case "suggest":
+                guard !command.usesProfile || command.executable != nil else {
+                    throw ProjectIssue("Check the configured assistant profile and restart the preview.")
+                }
+                let catalog = try await routes.catalog(for: package, choice: input)
+                let value = try await processing.suggestRoute(input, catalog: catalog, settings: settings, secret: secret)
+                sendValue("suggested", folder, value)
+            default:
+                sendValue("routes", folder, try await routes.catalog(for: package, choice: input))
+            }
+        } catch {
+            let message = (error as? ProjectIssue)?.errorDescription ?? (error as? NotionError)?.errorDescription
+            let fallback = action == "suggest" ? "Could not get a suggestion. You can still choose manually." :
+                "Check the destination and permissions. Your edits are still here."
+            send(action == "approve" ? "saveFailed" : "routeFailed", folder, message ?? fallback)
         }
     }
 

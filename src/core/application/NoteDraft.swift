@@ -57,6 +57,7 @@ package struct NoteDraft: Equatable {
 
     private struct Plan: Codable {
         var target: String
+        var projectSuggestion: ProjectFields?
         /// Why the assistant chose `target`'s folder
         var why: String?
         var alternatives: [Alternative]?
@@ -73,6 +74,9 @@ package struct NoteDraft: Equatable {
     package var markdown: String
     /// Path of the note relative to `root` (the notes folder when nil)
     package var target: String
+    package var projectSuggestion: ProjectFields?
+    // Never decode approval from the assistant's JSON.
+    package var registration: ProjectRegistration?
     package var why: String?
     package var alternatives: [Alternative] = []
     package var images: [ImageCopy]
@@ -98,7 +102,8 @@ package struct NoteDraft: Equatable {
               let plan = try? JSONDecoder().decode(Plan.self, from: data)
         else { return nil }
         return NoteDraft(
-            markdown: markdown, target: plan.target, why: plan.why, alternatives: plan.alternatives ?? [],
+            markdown: markdown, target: plan.target, projectSuggestion: plan.projectSuggestion,
+            why: plan.why, alternatives: plan.alternatives ?? [],
             images: plan.images ?? [], draftURL: draftURL,
             tasks: mergingSameTask((plan.tasks ?? []).filter { !$0.title.trimmingCharacters(in: .whitespaces).isEmpty }),
             closes: (plan.closes ?? []).reduce(into: [ProposedClose]()) { kept, close in
@@ -158,13 +163,39 @@ package struct NoteDraft: Equatable {
     }
 
     /// The note in another folder, same file name; its tasks take the label of the project that folder is in.
-    package func moved(toFolder folder: String, map: ProjectMap) -> NoteDraft {
+    package func moved(toFolder folder: String, map: ProjectMap, notion: Bool = false) -> NoteDraft {
         var draft = self
+        draft.registration = nil
         let folder = cleanVaultPath(folder)
         draft.target = folder.isEmpty ? fileName : folder + "/" + fileName
-        if let tag = map.project(ofNote: draft.target)?.tag, !tag.isEmpty {
+        let project = notion ? map.projects.first { $0.name == folder } : map.project(ofNote: draft.target)
+        if let tag = project?.tag, !tag.isEmpty {
             for index in draft.tasks.indices { draft.tasks[index].project = tag }
+        } else if notion {
+            for index in draft.tasks.indices { draft.tasks[index].project = nil }
         }
+        return draft
+    }
+
+    /// An assistant may return a new name as the target instead of a suggestion. The user
+    /// must still choose it before it can create a project page or a property option.
+    func forNotion(available: [String], map: ProjectMap) -> NoteDraft {
+        let known = available.contains(folder)
+        var draft = moved(toFolder: known ? folder : "", map: map, notion: true)
+        draft.alternatives.removeAll { !available.contains($0.folder) }
+        if !known, !folder.isEmpty, draft.projectSuggestion?.name.isEmpty != false {
+            draft.projectSuggestion = ProjectFields(name: folder)
+        }
+        return draft
+    }
+
+    /// Preview and save use the same path. Removing the registration restores the original draft.
+    package var routed: NoteDraft {
+        guard let registration else { return self }
+        var draft = self
+        draft.target = registration.destination + "/" + fileName
+        draft.root = nil
+        for index in draft.tasks.indices { draft.tasks[index].project = registration.project.tag }
         return draft
     }
 
@@ -207,7 +238,7 @@ package struct NoteDraft: Equatable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         let plan = Plan(
-            target: target, why: why, alternatives: alternatives, images: images, tasks: tasks,
+            target: target, projectSuggestion: projectSuggestion, why: why, alternatives: alternatives, images: images, tasks: tasks,
             closes: closes.isEmpty ? nil : closes, decisions: decisions.isEmpty ? nil : decisions, root: root?.path,
             board: board)
         let metadata = try encoder.encode(plan)

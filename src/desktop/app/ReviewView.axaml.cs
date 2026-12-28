@@ -28,11 +28,11 @@ public partial class ReviewView : UserControl
         Choose.Click += (_, _) => Choices.Show(Choose, meetings.Select(path =>
             (Label(path), (Action)(() => SelectMeeting(path)))));
         Folder.Click += (_, _) => service?.Send("reveal", current);
+        ShowSaved.Click += (_, _) => service?.Send("revealNote", current);
         Read.Click += (_, _) => OpenTranscript?.Invoke(Path.Combine(current, "transcript.md"));
         Retry.Click += (_, _) => Request("transcribe");
         Generate.Click += (_, _) => Request("draft");
-        Approve.Click += (_, _) => Request("approve", Editor.Text ?? "");
-        Editor.TextChanged += (_, _) => Approve.IsEnabled = !string.IsNullOrWhiteSpace(Editor.Text);
+        SetUpRouting();
     }
 
     internal void Attach(IReviewService device)
@@ -56,6 +56,7 @@ public partial class ReviewView : UserControl
 
     void SelectMeeting(string folder, bool start = false)
     {
+        CaptureForm();
         if (Note.IsVisible && !Editor.IsReadOnly) edits[current] = Editor.Text ?? "";
         current = folder;
         DateLabel.Text = Label(folder);
@@ -74,7 +75,7 @@ public partial class ReviewView : UserControl
     {
         if (!pending.Add(current)) return;
         var state = action switch { "draft" => "writing", "approve" => "saving", _ => "transcribing" };
-        if (state == "saving") edits[current] = text;
+        if (state == "saving") edits[current] = Editor.Text ?? "";
         results[current] = (state, "");
         Render(state, "");
         service!.Send(action, current, text);
@@ -91,8 +92,20 @@ public partial class ReviewView : UserControl
             return;
         }
         bool finished = state is not ("transcribing" or "writing") && pending.Remove(folder);
+        if (state is "routes" or "planned" or "suggested" or "routeFailed")
+        {
+            ReceiveRoute(folder, state, message);
+            if (finished && !Busy) Idle?.Invoke();
+            return;
+        }
+        if (state == "published")
+        {
+            receipts[folder] = Decode<Receipt>(message);
+            message = receipts[folder].Markdown;
+            state = "approved";
+        }
         results[folder] = (state, message);
-        if (state == "approved") edits.Remove(folder);
+        if (state == "approved") { edits.Remove(folder); routes.Remove(folder); }
         if (folder == current) Render(state, message);
         if (finished && !Busy) Idle?.Invoke();
     }
@@ -100,6 +113,7 @@ public partial class ReviewView : UserControl
     void Render(string state, string message)
     {
         bool approved = state == "approved";
+        var saved = receipts.GetValueOrDefault(current);
         Note.IsVisible = state is "draft" or "saveFailed" or "approved";
         Heading.Text = approved ? "Saved note" : Note.IsVisible ? "Review draft" : "Final transcript";
         Read.IsVisible = Note.IsVisible || state is "ready" or "draftFailed" or "writing" or "empty";
@@ -117,15 +131,24 @@ public partial class ReviewView : UserControl
             "empty" => "No speech found. Check the audio in the recording folder.",
             "ready" => "Ready to read. You can also generate a note for review.",
             "writing" => $"Preparing a draft with {provider}…",
-            "draft" => "Check names, decisions and action items before saving.",
+            "draft" => "Title replaces the first # heading when you save.",
             "saving" => "Saving your note…",
+            "approved" when saved != null => saved.Problems.Length == 0 ? "Saved." : "Saved. " + string.Join(" ", saved.Problems),
             "approved" => "Saved in the recording folder.",
             _ => message
         };
         if (!Note.IsVisible) return;
+        Editor.IsEnabled = true;
         Editor.IsReadOnly = approved;
         Editor.Text = edits.GetValueOrDefault(current, message);
         Approve.IsVisible = !approved;
-        Destination.Text = approved ? "note.md" : "Save edits to note.md before quitting.";
+        ShowSaved.IsVisible = approved;
+        Routing.IsVisible = !approved;
+        if (approved)
+        {
+            Destination.Text = saved?.Location ?? "note.md";
+            ToolTip.SetTip(Destination, Destination.Text);
+        }
+        else RenderRouting();
     }
 }
