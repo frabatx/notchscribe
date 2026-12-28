@@ -1,5 +1,7 @@
 using System.Text.Json;
 using NAudio.Wave;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
 
 namespace Notchscribe.Desktop;
 
@@ -86,6 +88,115 @@ internal static class WindowsRecordingTests
             Console.WriteLine("PASS");
         }
         finally { root.Delete(true); }
+    }
+
+    sealed class Track : IWaveIn
+    {
+        public WaveFormat WaveFormat { get; set; } = new(16000, 16, 1);
+        public event EventHandler<WaveInEventArgs>? DataAvailable;
+        public event EventHandler<StoppedEventArgs>? RecordingStopped;
+        internal bool Running;
+        public void StartRecording()
+        {
+            Running = true;
+            DataAvailable?.Invoke(this, new WaveInEventArgs(new byte[320], 320));
+        }
+        public void StopRecording() { Running = false; RecordingStopped?.Invoke(this, new StoppedEventArgs()); }
+        public void Dispose() => StopRecording();
+    }
+
+    sealed class CaptureFixture : PreviewDevice, IWindowsCapture
+    {
+        internal Track? Input, Output;
+        internal int Pictures;
+        internal bool Active;
+        internal readonly ManualResetEventSlim AllowStart = new();
+        public IWaveIn OpenMicrophone(string id)
+        {
+            if (!AllowStart.Wait(TimeSpan.FromSeconds(5))) throw new TimeoutException();
+            return Input = new Track();
+        }
+        public IWaveIn OpenOutput() => Output = new Track();
+        public void Recording(bool active) => Active = active;
+        public void Recycle(string folder) => Directory.Move(folder, folder + ".recycled");
+        public byte[] Capture(string id)
+        {
+            if (id != "screen:1") throw new InvalidOperationException();
+            Pictures++;
+            return [1, 2];
+        }
+        internal override void Send(Request command, int token = 0, string value = "")
+        {
+            if (command == Request.Refresh)
+                Received?.Invoke(Update.Devices, 0, JsonSerializer.SerializeToUtf8Bytes(
+                    new Device[] { new("screen:1", "Test screen"), new("mic:", "Test microphone") }));
+        }
+    }
+
+    internal static async Task Panel(Window host, Action<bool, string> check)
+    {
+        static void Click(Button b) => b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        static async Task Until(Func<bool> ready)
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            while (!ready()) await Task.Delay(20, timeout.Token);
+        }
+        var root = Directory.CreateTempSubdirectory("panel-");
+        var paths = new WindowsPaths(Path.Combine(root.FullName, "Videos"), Path.Combine(root.FullName, "Local"));
+        var service = new WindowsReviewService(paths);
+        using var fake = new CaptureFixture();
+        var recorder = new WindowsRecordingDevice(fake, service);
+        var panel = new PanelView();
+        var record = panel.Recording;
+        record.Media.Attach(host, fake);
+        record.AttachRecorder(recorder);
+        panel.AttachReview(service);
+        try
+        {
+            record.SelectPreset("Audio only");
+            Click(record.StartButton);
+            Click(record.CancelStart);
+            fake.AllowStart.Set();
+            await Until(() => !record.IsCapturing);
+            check(!fake.Active && !Directory.Exists(paths.Recordings), "cancel before capture");
+            record.Recognize.IsChecked = true;
+            Click(record.StartButton);
+            check(record.VoiceConsent.IsVisible && !record.IsCapturing, "explicit permission needed for each call");
+            Click(record.AllowVoices);
+            Click(record.StartButton);
+            await Until(() => record.InCall.IsVisible);
+            check(fake.Active && fake.Pictures == 0 && fake.Input!.Running && fake.Output!.Running, "start audio without display access");
+            record.Media.SelectSource(new("screen:2", "Missing"));
+            check(record.Media.AudioOnly && !record.Media.Busy, "failed change retains audio only");
+            record.Media.SelectSource(new("screen:1", "Test screen"));
+            check(!record.Media.AudioOnly && fake.Pictures > 0, "change to selected display");
+            var old = fake.Input!;
+            recorder.Change("screen:1", "other");
+            check(!old.Running && fake.Input!.Running, "live switch releases previous microphone");
+            Click(record.MuteButton);
+            record.Point.Text = "Demo";
+            Click(record.MarkButton);
+            record.FinishRecording(false);
+            await Until(() => !record.IsCapturing);
+            check(!fake.Active && !fake.Input!.Running && !fake.Output!.Running && record.Recognize.IsChecked == false,
+                "stop releases devices and resets consent");
+            check(panel.Review.Retry.IsVisible && !panel.Review.Offer.IsVisible, "recording survives missing models and offers retry");
+            panel.Select(0);
+            record.ChooseLanguage("Off");
+            Click(record.StartButton);
+            await Until(() => record.InCall.IsVisible);
+            string discarded = record.RecordingFolder!;
+            Click(record.ConfirmDiscard);
+            await Until(() => !record.IsCapturing);
+            check(Directory.Exists(discarded + ".recycled") && !Directory.Exists(discarded), "discard moves only the selected session");
+            Click(record.StartButton);
+            await Until(() => record.InCall.IsVisible);
+            fake.Output!.StopRecording();
+            await Until(() => !record.IsCapturing);
+            check(!fake.Active && record.Reveal.IsVisible && File.Exists(Path.Combine(record.RecordingFolder!, "mic.wav")),
+                "device loss leaves a recoverable partial session");
+        }
+        finally { record.Media.Release(); fake.AllowStart.Dispose(); root.Delete(true); }
     }
 
     static async Task TestModels(WindowsPaths paths, string fixture)

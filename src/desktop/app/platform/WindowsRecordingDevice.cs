@@ -1,17 +1,15 @@
 using Avalonia.Threading;
-using Microsoft.VisualBasic.FileIO;
-using NAudio.CoreAudioApi;
 using NAudio.Wave;
 
 namespace Notchscribe.Desktop;
 
 internal sealed class WindowsRecordingDevice : IRecordingDevice
 {
-    readonly WindowsDevice display;
+    readonly IWindowsCapture capture;
     readonly WindowsReviewService review;
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(125) };
     WindowsMeeting? current;
-    WasapiCapture? mic, call;
+    IWaveIn? mic, call;
     string source = "", input = "", folder = "";
     bool cancelled, closing, interrupted;
     double nextPicture;
@@ -22,9 +20,9 @@ internal sealed class WindowsRecordingDevice : IRecordingDevice
     public event Action<int, int>? Levels;
     public event Action<TranscriptLine[]>? Captions;
 
-    internal WindowsRecordingDevice(WindowsDevice display, WindowsReviewService review)
+    internal WindowsRecordingDevice(IWindowsCapture capture, WindowsReviewService review)
     {
-        this.display = display;
+        this.capture = capture;
         this.review = review;
         timer.Tick += (_, _) => Tick();
     }
@@ -41,16 +39,16 @@ internal sealed class WindowsRecordingDevice : IRecordingDevice
         {
             await Task.Run(() =>
             {
-                mic = WindowsDevice.Microphone(microphone);
-                call = new WasapiLoopbackCapture { WaveFormat = new WaveFormat(WindowsTrack.Rate, 16, 1) };
+                mic = capture.OpenMicrophone(microphone);
+                call = capture.OpenOutput();
             });
             if (cancelled) throw new OperationCanceledException();
             problem = "Cannot create a recording in Videos. Check free space and folder access.";
             folder = WindowsMeeting.CreateFolder(review.Paths.Recordings);
             current = new WindowsMeeting(folder, source, locale, recognize);
             problem = "Cannot capture that display. Refresh the display list or choose Audio only.";
-            display.Recording(true);
-            if (source != "audio") display.Capture(source);
+            capture.Recording(true);
+            if (source != "audio") capture.Capture(source);
             problem = "Cannot start audio. Check the microphone and the default playback device.";
             current.Clock.Start();
             Begin(mic!, current, true);
@@ -59,11 +57,11 @@ internal sealed class WindowsRecordingDevice : IRecordingDevice
         catch
         {
             closing = true;
-            display.Recording(false);
+            capture.Recording(false);
             try
             {
-                await Task.Run(StopAudio);
-                current?.Dispose();
+                try { await Task.Run(StopAudio); }
+                finally { current?.Dispose(); }
                 // Only an unstarted session owned by this attempt can be removed here.
                 if (folder != "") Directory.Delete(folder, true);
             }
@@ -94,7 +92,7 @@ internal sealed class WindowsRecordingDevice : IRecordingDevice
         }
     }
 
-    void Begin(WasapiCapture device, WindowsMeeting session, bool microphone)
+    void Begin(IWaveIn device, WindowsMeeting session, bool microphone)
     {
         var track = microphone ? session.Mic : session.Call;
         device.DataAvailable += (_, e) =>
@@ -128,7 +126,7 @@ internal sealed class WindowsRecordingDevice : IRecordingDevice
             if (now > 12 * 3600 || new DriveInfo(Path.GetPathRoot(folder)!).AvailableFreeSpace < 64L * 1024 * 1024)
             { Interrupt(); return; }
             if (source == "audio") return;
-            var jpeg = display.Capture(source);
+            var jpeg = capture.Capture(source);
             Frame?.Invoke(jpeg);
             current.Picture(jpeg);
         }
@@ -138,13 +136,13 @@ internal sealed class WindowsRecordingDevice : IRecordingDevice
     public void Change(string source, string microphone)
     {
         if (current == null || closing) return;
-        WasapiCapture? next = null;
+        IWaveIn? next = null;
         try
         {
-            if (source != "audio") display.Capture(source);
+            if (source != "audio") capture.Capture(source);
             if (microphone != input)
             {
-                next = WindowsDevice.Microphone(microphone);
+                next = capture.OpenMicrophone(microphone);
                 Begin(next, current, true);
             }
         }
@@ -192,7 +190,7 @@ internal sealed class WindowsRecordingDevice : IRecordingDevice
         if (closing || current == null) return;
         closing = true;
         timer.Stop();
-        display.Recording(false);
+        capture.Recording(false);
         var session = current;
         if (discard || interrupted) speech?.Cancel();
         try
@@ -209,7 +207,7 @@ internal sealed class WindowsRecordingDevice : IRecordingDevice
             if (discard)
             {
                 if (live != null) { try { await live; } catch { /* No transcript to keep. */ } }
-                FileSystem.DeleteDirectory(folder, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin, UICancelOption.ThrowException);
+                capture.Recycle(folder);
             }
             else if (!interrupted && live != null) review.Accept(folder, live);
         }

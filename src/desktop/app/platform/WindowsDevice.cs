@@ -3,6 +3,7 @@ using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using Microsoft.VisualBasic.FileIO;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
 using SkiaSharp;
@@ -10,7 +11,16 @@ using SkiaSharp;
 namespace Notchscribe.Desktop;
 
 // Keep the Windows-specific APIs out of the panel and its interaction logic.
-internal sealed class WindowsDevice : PreviewDevice
+internal interface IWindowsCapture
+{
+    IWaveIn OpenMicrophone(string id);
+    IWaveIn OpenOutput();
+    void Recording(bool active);
+    byte[] Capture(string id);
+    void Recycle(string folder);
+}
+
+internal sealed class WindowsDevice : PreviewDevice, IWindowsCapture
 {
     readonly Window host;
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(350) };
@@ -85,6 +95,10 @@ internal sealed class WindowsDevice : PreviewDevice
                         peak = Math.Max(peak, Math.Abs((int)BitConverter.ToInt16(e.Buffer, i)));
                     Deliver(Update.Level, token, [(byte)Math.Min(100, Math.Sqrt(peak / 32768.0) * 140)]);
                 };
+                input.RecordingStopped += (_, _) =>
+                {
+                    if (mic == input) Deliver(Update.MicrophoneFailed, token);
+                };
                 input.StartRecording();
                 Deliver(Update.PermissionFinished, token);
             }
@@ -92,7 +106,12 @@ internal sealed class WindowsDevice : PreviewDevice
         }
     }
 
-    internal static WasapiCapture Microphone(string id)
+    public IWaveIn OpenMicrophone(string id) => Microphone(id);
+    public IWaveIn OpenOutput() => new WasapiLoopbackCapture { WaveFormat = new WaveFormat(WindowsTrack.Rate, 16, 1) };
+    public void Recycle(string folder) =>
+        FileSystem.DeleteDirectory(folder, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin, UICancelOption.ThrowException);
+
+    static WasapiCapture Microphone(string id)
     {
         using var endpoints = new MMDeviceEnumerator();
         using var endpoint = id.Length == 0 ? endpoints.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Multimedia)
@@ -102,7 +121,7 @@ internal sealed class WindowsDevice : PreviewDevice
         return new WasapiCapture(endpoint) { WaveFormat = new WaveFormat(WindowsTrack.Rate, 16, 1) };
     }
 
-    internal void Recording(bool active)
+    public void Recording(bool active)
     {
         recording = active;
         if (host.TryGetPlatformHandle() is { Handle: not 0 } h)
@@ -135,7 +154,7 @@ internal sealed class WindowsDevice : PreviewDevice
         catch (Exception) { timer.Stop(); Deliver(Update.Failed, current); }
     }
 
-    internal byte[] Capture(string id)
+    public byte[] Capture(string id)
     {
         if (!displays.TryGetValue(id, out var selected) || !host.Screens.All.Any(
             s => s.Bounds == selected.Bounds && (s.TryGetPlatformHandle()?.Handle ?? 0) == selected.Monitor))

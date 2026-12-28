@@ -42,7 +42,7 @@ Use headphones to keep the microphone from picking up the call a second time.
    groups call-side speech and looks for known voices locally. Short or overlapping speech can
    remain unassigned or be grouped incorrectly. Check names before using the transcript.
 5. Press **Record**. You can hide the panel, switch display or microphone, mute the recorded
-   microphone, mark a moment or add points. Reopen from the notification area to stop.
+   microphone, mark a moment or add points. Click the red recording icon in the notification area to reopen the panel and stop.
    **Discard** asks for confirmation before moving the session to the Recycle Bin.
 6. **Stop** opens the local transcript panel. Use **Read transcript** or open the recording folder.
    With no models installed, return to **Record** to download them, then retry transcription.

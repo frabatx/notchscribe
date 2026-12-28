@@ -1,6 +1,8 @@
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 
 namespace Notchscribe.Desktop;
 
@@ -12,6 +14,7 @@ internal sealed class WindowsTray : IDisposable
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(nint hwnd);
 
     readonly TrayIcon tray;
+    readonly WindowIcon idle, recording;
     readonly Window panel;
     long dismissedAt = -1000;
     Point lastPoint;
@@ -25,9 +28,18 @@ internal sealed class WindowsTray : IDisposable
         showItem.Click += (_, _) => open();
         quitItem.Click += (_, _) => quit();
         using var stream = typeof(WindowsTray).Assembly.GetManifestResourceStream("Studio.ico")!;
+        idle = new WindowIcon(stream);
+        using var indicator = new RenderTargetBitmap(new PixelSize(32, 32));
+        using (var dc = indicator.CreateDrawingContext())
+        {
+            dc.DrawEllipse(new SolidColorBrush(Color.Parse("#EE253F")), new Pen(Brushes.White, 2),
+                new Avalonia.Point(16, 16), 14, 14);
+            dc.DrawRectangle(Brushes.White, null, new Rect(10, 10, 12, 12), 2, 2);
+        }
+        recording = new WindowIcon(indicator);
         tray = new TrayIcon
         {
-            Icon = new WindowIcon(stream),
+            Icon = idle,
             ToolTipText = "Notchscribe Desktop · Preview",
             Menu = new NativeMenu { Items = { showItem, quitItem } },
             IsVisible = true
@@ -46,8 +58,11 @@ internal sealed class WindowsTray : IDisposable
         TrayIcon.SetIcons(Application.Current!, new TrayIcons { tray });
     }
 
-    internal void Recording(bool active) =>
+    internal void Recording(bool active)
+    {
+        tray.Icon = active ? recording : idle;
         tray.ToolTipText = active ? "Notchscribe Desktop · Recording" : "Notchscribe Desktop · Preview";
+    }
 
     internal void RememberDeactivation()
     {

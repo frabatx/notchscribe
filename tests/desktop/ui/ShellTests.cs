@@ -356,6 +356,7 @@ internal static class ShellTests
             Click(board.Save);
             Check(request?.Action == "save" && request.Original?.Title == "Confirm launch" && request.Edit?.Title == "Updated",
                   "edit carries original for conflict detection");
+            await WindowsRecordingTests.Panel(host.Window, Check);
             Log("PASS");
             host.Quit();
         }
