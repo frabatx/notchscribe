@@ -51,7 +51,7 @@ jobs:
         run: dotnet .build/desktop/bin/Release/net10.0/Notchscribe.Desktop.dll --test-windows-recording
       - name: Transcribe synthetic speech with the local Windows runtime
         shell: powershell
-        timeout-minutes: 6
+        timeout-minutes: 12
         run: |
           Add-Type -AssemblyName System.Speech
           $synth = New-Object System.Speech.Synthesis.SpeechSynthesizer

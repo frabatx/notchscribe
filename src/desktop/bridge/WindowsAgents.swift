@@ -31,7 +31,13 @@ struct WindowsAgent: ToolRunner, SecretStore {
         let process = Process()
         process.executableURL = executable
         process.currentDirectoryURL = folder
-        process.arguments = arguments
+        // Foundation on Windows drops a standalone empty argument. Keep the
+        // empty tool allowlist attached to its flag even after argv quoting.
+        var args = arguments
+        if let index = args.firstIndex(of: "--tools"), args.indices.contains(index + 1), args[index + 1].isEmpty {
+            args.replaceSubrange(index...(index + 1), with: ["--tools="])
+        }
+        process.arguments = args
         process.environment = ProcessInfo.processInfo.environment.filter {
             let key = $0.key.uppercased()
             return !key.hasPrefix("NOTCHSCRIBE_") && !["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY"].contains(key)
@@ -42,14 +48,19 @@ struct WindowsAgent: ToolRunner, SecretStore {
         let stdout = Pipe()
         process.standardOutput = stdout
         process.standardError = FileHandle.nullDevice
-        try process.run()
+        do { try process.run() }
+        catch { throw ProjectIssue("Could not start the selected executable. Check its location and permissions.") }
         let deadline = DispatchWorkItem { if process.isRunning { process.terminate() } }
         DispatchQueue.global().asyncAfter(deadline: .now() + (timeout ?? 600), execute: deadline)
         defer { deadline.cancel() }
         let data = stdout.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         guard data.count <= 8 * 1024 * 1024 else { throw CocoaError(.fileReadTooLarge) }
-        return (process.terminationStatus, String(decoding: data, as: UTF8.self).components(separatedBy: .newlines))
+        let lines = String(decoding: data, as: UTF8.self).components(separatedBy: .newlines)
+        if process.terminationStatus != 0 && data.isEmpty {
+            throw ProjectIssue("The selected assistant exited with code \(process.terminationStatus). Check its sign-in and configuration.")
+        }
+        return (process.terminationStatus, lines)
     }
 }
 

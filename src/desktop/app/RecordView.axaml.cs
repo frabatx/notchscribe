@@ -106,42 +106,46 @@ public partial class RecordView : UserControl
     }
 
     WindowsModels? models;
-    bool downloading, repair;
+    bool downloading, repair, repairFinal;
     internal void ConfigureSpeech(WindowsModels local)
     {
         models = local;
-        DownloadModels.Click += async (_, _) =>
+        DownloadModels.Click += (_, _) => Install(local, DownloadModels);
+        FinalModel.Click += (_, _) => Install(local.Final, FinalModel);
+        async void Install(WindowsModels selected, Button button)
         {
             if (IsCapturing || downloading) return;
             downloading = true;
-            StartButton.IsEnabled = DownloadModels.IsEnabled = false;
+            StartButton.IsEnabled = DownloadModels.IsEnabled = FinalModel.IsEnabled = false;
             var progress = new Progress<int>(mb =>
             {
-                if (downloading) DownloadModels.Content = $"Downloading speech models · {mb} / 130 MB";
+                if (downloading) button.Content = $"Downloading · {mb} / {(selected.IsFinal ? 672 : 130)} MB";
             });
             try
             {
-                await Task.Run(() => local.Install(progress));
-                repair = false;
-                Feedback("Speech models ready. You can also transcribe earlier recordings.");
+                await Task.Run(() => selected.Install(progress));
+                if (selected.IsFinal) repairFinal = false; else repair = false;
+                Feedback(selected.IsFinal ? "Parakeet ready for new final transcripts." :
+                    "Speech models ready. You can also transcribe earlier recordings.");
             }
             catch { Feedback("Download failed. Check your connection and free space, then try again."); }
             finally
             {
                 downloading = false;
-                StartButton.IsEnabled = DownloadModels.IsEnabled = true;
+                StartButton.IsEnabled = DownloadModels.IsEnabled = FinalModel.IsEnabled = true;
                 UpdateSpeech();
             }
-        };
+        }
         UpdateSpeech();
         if (local.Installed) CheckModels(local);
+        if (local.Final.Installed) CheckModels(local.Final);
     }
 
     async void CheckModels(WindowsModels local)
     {
         try { if (await Task.Run(local.Verified)) return; }
         catch { /* Offer a repair instead of loading invalid model files. */ }
-        repair = true;
+        if (local.IsFinal) repairFinal = true; else repair = true;
         UpdateSpeech();
     }
 
@@ -150,6 +154,10 @@ public partial class RecordView : UserControl
         if (models == null) return;
         DownloadModels.IsVisible = repair || !models.Installed;
         DownloadModels.Content = repair ? "Repair speech models" : "Download local speech models · 130 MB";
+        FinalModel.IsVisible = !repair && models.Installed;
+        FinalModel.IsEnabled = repairFinal || !models.Final.Installed;
+        FinalModel.Content = repairFinal ? "Repair Parakeet v3" : models.Final.Installed
+            ? "Final transcript · Parakeet v3" : "Improve final transcripts · Parakeet v3 · 672 MB";
         Recognize.IsEnabled = !repair && models.Installed && Language.Text != "Off";
         if (!Recognize.IsEnabled) Recognize.IsChecked = false;
     }

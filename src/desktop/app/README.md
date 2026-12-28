@@ -37,6 +37,10 @@ Use headphones to keep the microphone from picking up the call a second time.
    GitHub, verified with SHA-256). Choose English or Italian. **Off** saves the tracks without
    automatic transcription. You can transcribe later from the document icon. Speech processing
    runs on the CPU. Captions arrive after a pause and can lag on a busy machine.
+   Optionally choose **Improve final transcripts** to install [Parakeet v3 INT8](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/tree/1b9656b62082e659d631466eedad15e7fa75b2e0)
+   (another 672 MB, verified with SHA-256). Live captions still use Whisper Tiny. With Parakeet
+   installed, new final transcripts use an extra pass over both tracks after you stop. This takes
+   longer and can change the wording. Existing transcripts stay intact.
 4. **Recognize voices** is off by default. Enable it only with everyone's explicit consent for
    this call. During capture the two channels appear as **You** and **Call**. The final transcript
    groups call-side speech and looks for known voices locally. Short or overlapping speech can
@@ -223,7 +227,9 @@ from the GDI and WASAPI implementation on Windows.
 [WindowsRecordingDevice](platform/WindowsRecordingDevice.cs) feeds two local tracks and the
 preview. [WindowsSpeech](platform/WindowsSpeech.cs) reads the growing WAV files with
 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), Silero VAD, Whisper Tiny and optional
-WeSpeaker embeddings. The [Swift bridge](../bridge/WindowsReview.swift) reuses the voice library,
+WeSpeaker embeddings. [WindowsFinal](platform/WindowsFinal.cs) optionally decodes overlapping
+windows of audio with Parakeet and sends timed words to the shared grouping logic.
+The [Swift bridge](../bridge/WindowsReview.swift) reuses the voice library,
 speaker matching, review and Markdown writer. Only explicit assistant actions use the [Windows launcher](../bridge/WindowsAgents.swift).
 
 [DesktopCore](DesktopCore.cs) launches the sibling Swift executable with the `transcript` command.

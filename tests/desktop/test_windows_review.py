@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory(prefix="desktop review ") as scratch:
             started="2026-03-01T12:00:00Z", source="audio", preset="Audio", headphones=True)))
         (folder / "transcript.md").write_text(
             "# Sample\n## Frames\nPRIVATE_FRAME\n## Transcript\n**You** [00:01]\n: Example sentence\n", encoding="utf-8")
-        (folder / "markers.jsonl").write_text('{"time":2,"note":"Example marker"}\n')
+        (folder / "markers.jsonl").write_bytes(b'{"time":2,"note":"Example marker"}\r\n{"time":3,"note":"Second marker"}\r\n')
         (folder / "punti.md").write_text("Example point")
 
         def send(action, state, payload=None, **extra):

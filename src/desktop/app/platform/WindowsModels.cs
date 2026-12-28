@@ -3,14 +3,23 @@ using System.Security.Cryptography;
 namespace Notchscribe.Desktop;
 
 // Model files are optional and stay outside both the executable and the recordings.
-internal sealed class WindowsModels(string directory)
+internal sealed class WindowsModels(string directory, bool final = false)
 {
     const string Whisper = "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/resolve/65176e2deb88badc814a94058666cadccc29b61c/";
     const string Release = "https://github.com/k2-fsa/sherpa-onnx/releases/download/";
     internal const string Encoder = "tiny-encoder.int8.onnx", Decoder = "tiny-decoder.int8.onnx",
         Tokens = "tiny-tokens.txt", Vad = "silero_vad.onnx", Speaker = "speaker.onnx";
 
-    static readonly (string Name, string Url, string Hash, long Bytes)[] Files = [
+    const string Parakeet = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/1b9656b62082e659d631466eedad15e7fa75b2e0/";
+    internal WindowsModels Final => new(directory, true);
+    internal bool IsFinal => final;
+
+    readonly (string Name, string Url, string Hash, long Bytes)[] Files = final ? [
+        ("encoder.int8.onnx", Parakeet + "encoder.int8.onnx", "75746d7d8c3c386eb12e4a853f97bc821c577f2635aba078777ed3466c5dfd2f", 653312901),
+        ("decoder.int8.onnx", Parakeet + "decoder.int8.onnx", "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5", 11845274),
+        ("joiner.int8.onnx", Parakeet + "joiner.int8.onnx", "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98", 6355277),
+        ("tokens.txt", Parakeet + "tokens.txt", "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d", 93939)
+    ] : [
         (Encoder, Whisper + Encoder, "d24fb083ae3b1041fc24e97971d60e280c9342201fbb67b0ab428a8b4a51a434", 12937772),
         (Decoder, Whisper + Decoder, "d2fece8dd42771f1df975c6c0445770d0c292bf7547c2cae04a6c0cc57540925", 89855401),
         (Tokens, Whisper + Tokens, "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126", 816730),

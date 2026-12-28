@@ -34,6 +34,8 @@
   <StackPanel x:Name="Setup" Spacing="7">
    <Button x:Name="DownloadModels" Classes="mini" HorizontalAlignment="Left" IsVisible="False"
            ToolTip.Tip="Download Whisper Tiny, Silero VAD and WeSpeaker from Hugging Face and GitHub. No recordings are sent."/>
+   <Button x:Name="FinalModel" Classes="mini" HorizontalAlignment="Left" IsVisible="False"
+           ToolTip.Tip="Optional Parakeet v3 model from Hugging Face. Refine the transcript locally after Stop. Live captions still use Whisper Tiny."/>
    <CheckBox x:Name="Recognize" Classes="box" IsChecked="True" IsCheckedChanged="Recognition">
     <TextBlock x:Name="RecognizeText" Text="Recognize voices with the library (only on this Mac)" TextWrapping="Wrap"/>
    </CheckBox>

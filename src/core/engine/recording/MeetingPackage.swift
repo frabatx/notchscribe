@@ -185,7 +185,7 @@ public struct MeetingPackage: Sendable {
     /// Reads a JSON-lines file, skipping lines that do not parse (e.g. one cut short by a crash).
     public static func readLines<T: Decodable>(_ type: T.Type, from url: URL) -> [T] {
         guard let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
-        return text.split(separator: "\n").compactMap { try? JSONDecoder().decode(T.self, from: Data($0.utf8)) }
+        return text.split(whereSeparator: \.isNewline).compactMap { try? JSONDecoder().decode(T.self, from: Data($0.utf8)) }
     }
 
     static let encoder: JSONEncoder = {

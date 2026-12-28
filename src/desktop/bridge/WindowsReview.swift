@@ -10,6 +10,13 @@ struct WindowsReview: Decodable {
     let id, name: String?
     let all: Bool?
     let turns: [Turn]?
+    let words: [TimedWord]?
+
+    struct TimedWord: Decodable {
+        let start, end: Double
+        let text: String
+        let mic: Bool
+    }
     let duration: Double?
     let text, provider, executable, language: String?
 
@@ -102,16 +109,35 @@ struct WindowsReview: Decodable {
             unknown.replace(recording: folder.path, with: found)
             try unknown.save()
         }
-        let speech = zip(turns, labels).map { turn, label in
-            Utterance(speaker: label, start: turn.start, end: turn.start + turn.duration, text: turn.text)
+        let spans = zip(turns, labels).map { turn, label in
+            SpeakerTurn(speaker: label, start: turn.start, end: turn.start + turn.duration)
         }
-        let result = EngineResult(title: info.title, date: date, duration: duration, offset: 0, words: [],
-            turns: speech.map { SpeakerTurn(speaker: $0.speaker, start: $0.start, end: $0.end) },
+        let speech: [Utterance]
+        var timed: [Word] = []
+        if let words {
+            guard words.allSatisfy({ $0.start >= 0 && $0.end >= $0.start && $0.end < 86401 }) else { throw Failure.invalid }
+            let remote = spans.filter { $0.speaker != "M1" }
+            let call = words.filter { !$0.mic }.map { Word(text: $0.text, start: $0.start, end: $0.end) }
+            let own = words.filter(\.mic).map { (word: Word(text: $0.text, start: $0.start, end: $0.end), speaker: "M1") }
+            let others = remote.isEmpty ? call.map { (word: $0, speaker: "output") } : assignSpeakers(words: call, turns: remote)
+            let labeled = (others + own).sorted { $0.word.start < $1.word.start }
+            if !own.isEmpty { names["M1"] = VoiceName(name: "You", basis: .ownMicrophone, votes: 0, observed: 0) }
+            if remote.isEmpty && !call.isEmpty { names["output"] = VoiceName(name: "Call", basis: .systemAudio, votes: 0, observed: 0) }
+            timed = labeled.map(\.word)
+            speech = groupUtterances(labeled)
+        } else {
+            speech = zip(turns, labels).map { turn, label in
+                Utterance(speaker: label, start: turn.start, end: turn.start + turn.duration, text: turn.text)
+            }
+        }
+        let result = EngineResult(title: info.title, date: date, duration: duration, offset: 0, words: timed,
+            turns: spans,
             utterances: speech, voiceNames: names, speaking: [], participants: [], recorder: "You",
             frames: MeetingPackage.readLines(FrameEntry.self, from: package.framesURL).map { Frame(time: $0.time, file: $0.file, lines: []) },
             markers: MeetingPackage.readLines(MarkerEntry.self, from: package.markersURL), timings: [:])
         try JSONEncoder().encode(result).write(to: folder.appendingPathComponent("engine.json"), options: .atomic)
-        let markdown = MarkdownWriter.render(result, generatedBy: "notchscribe Desktop (Whisper Tiny, locally on Windows)")
+        let model = words == nil ? "Whisper Tiny" : "Parakeet v3 INT8"
+        let markdown = MarkdownWriter.render(result, generatedBy: "notchscribe Desktop (\(model), locally on Windows)")
         try Data(markdown.utf8).write(to: transcript, options: .withoutOverwriting)
         return try JSONEncoder().encode(["state": speech.isEmpty ? "empty" : "ready"])
     }

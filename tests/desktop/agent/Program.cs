@@ -8,7 +8,7 @@ if (prompt.Length == 0 || prompt.Contains("PRIVATE_FRAME") || args.Any(a => a.Co
 bool codex = args.FirstOrDefault() == "exec";
 if (codex ? !args.Contains("read-only") || !args.Contains("--ephemeral") :
     !args.Contains("--strict-mcp-config") || !args.Contains("--no-session-persistence") ||
-    !args.Contains("--tools") || !args.Contains("")) return 2;
+    !args.Contains("--tools=") || args.Contains("--tools")) return 2;
 var answer = prompt.StartsWith("Suggest a filing") ? """{"path":"Atlas/Notes","why":"Project keyword."}""" :
     prompt.Contains("Open tasks in this project") ? """{"tasks":[{"title":"Send details","person":"You"}],"closes":[]}""" :
     prompt.Contains("Example sentence") && prompt.Contains("Example marker") && prompt.Contains("Example point")

@@ -42,10 +42,12 @@ internal sealed class WindowsReviewService(WindowsPaths paths) : IReviewService
 
     internal async Task<string> Save(string folder, WindowsSpeech.Turn[] turns)
     {
+        var final = paths.Models.Final;
+        var words = final.Installed ? await Task.Run(() => WindowsFinal.Read(folder, final)) : null;
         using var reader = new WaveFileReader(Path.Combine(folder, "mic.wav"));
         var result = await Run(new
         {
-            action = "transcribe", session = Path.GetFileName(folder), duration = reader.TotalTime.TotalSeconds,
+            action = "transcribe", words, session = Path.GetFileName(folder), duration = reader.TotalTime.TotalSeconds,
             turns = turns.Select(t => new
             {
                 t.Start, t.Duration, t.Mic, t.Text,

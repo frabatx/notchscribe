@@ -84,6 +84,11 @@ internal static class WindowsRecordingTests
             await People("peopleRename", "Test Speaker", "New Speaker");
             Check((await People("peopleForget", "New Speaker")).GetProperty("people").GetArrayLength() == 0, "rename and forget");
             Check(!paths.Models.Installed, "no automatic model download");
+            Check(!WindowsFinal.Merge([], null, 0, true, false).Any(), "silent segment without timestamps");
+            var left = WindowsFinal.Merge(["▁lead", "ing", "▁duplicate"], [1f, 1.08f, 14.4f], 0, false, false);
+            var right = WindowsFinal.Merge(["▁early", "▁later"], [0.4f, 1.2f], 207360, true, true);
+            Check(left.Single().Text == "leading" && right.Single() is { Text: "later", Mic: true },
+                "whole words on either side of the final transcript overlap");
             if (fixture != null) await TestModels(paths, fixture);
             Console.WriteLine("PASS");
         }
@@ -153,6 +158,15 @@ internal static class WindowsRecordingTests
         panel.AttachReview(service);
         try
         {
+            check(!service.CanGenerate, "assistant starts off");
+            var profile = new WindowsAssistant("claude", Path.Combine(root.FullName, "profile.exe"), "it");
+            service.Configure(profile);
+            panel.ConfigureAssistant(service);
+            check(WindowsAssistant.Load(paths) == profile && panel.AgentSettings.IsVisible &&
+                panel.AgentLanguage.Content as string == "Italian" && panel.AgentStatus.Text!.Contains("missing"),
+                "remember only the selected launcher and note language, report missing profile");
+            service.Configure(new());
+            check(!WindowsAssistant.Load(paths).Title.Any(), "turn assistant off");
             record.SelectPreset("Audio only");
             Click(record.StartButton);
             Click(record.CancelStart);
@@ -204,6 +218,7 @@ internal static class WindowsRecordingTests
         // Opt-in model integration check. Only synthetic speech supplied by the test runner.
         var models = new WindowsModels(fixture);
         await models.Install();
+        await models.Final.Install();
         foreach (var (file, locale) in new[] { ("speech.wav", "en_US"), ("italian.wav", "it_IT") })
         {
             string source = Path.Combine(fixture, file);
@@ -233,6 +248,18 @@ internal static class WindowsRecordingTests
             Console.WriteLine(string.Join(" ", turns.Select(t => t.Text)));
             var anonymous = WindowsSpeech.Read(folder, models, locale, false);
             Check(anonymous.Length > 0 && anonymous.All(t => t.Vector == null), "consent off skips speaker extraction");
+            var words = WindowsFinal.Read(folder, models.Final);
+            Check(words.Length >= 3 && words.All(w => !w.Mic && w.End >= w.Start),
+                locale + " Parakeet word timing and silent microphone");
+            var bridge = new WindowsReviewService(paths);
+            var saved = await bridge.Run(new
+            {
+                action = "transcribe", session = Path.GetFileName(folder), words,
+                duration = input.TotalTime.TotalSeconds + 1.5, turns = anonymous
+            });
+            var text = File.ReadAllText(Path.Combine(folder, "transcript.md"));
+            Check(saved.GetProperty("state").GetString() == "ready" && text.Contains("Parakeet v3") &&
+                text.Contains(words[1].Text) && text.Contains("**Call**"), "final local transcript through Swift");
         }
     }
 }
