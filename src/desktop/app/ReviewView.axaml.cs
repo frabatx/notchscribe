@@ -5,6 +5,7 @@ namespace Notchscribe.Desktop;
 internal interface IReviewService
 {
     bool CanGenerate => true;
+    bool SupportsOfflineRetry => false;
     event Action<string, string, string> Changed;
     void Send(string action, string folder, string text = "");
 }
@@ -32,7 +33,7 @@ public partial class ReviewView : UserControl
         Folder.Click += (_, _) => service?.Send("reveal", current);
         ShowSaved.Click += (_, _) => service?.Send("revealNote", current);
         Read.Click += (_, _) => OpenTranscript?.Invoke(Path.Combine(current, "transcript.md"));
-        Retry.Click += (_, _) => Request("transcribe", service?.CanGenerate == false ? "manual" : "");
+        Retry.Click += (_, _) => Request("transcribe", service?.SupportsOfflineRetry == true ? "manual" : "");
         Generate.Click += (_, _) => Request("draft");
         SetUpRouting();
         SetUpTasks();
@@ -93,7 +94,22 @@ public partial class ReviewView : UserControl
             ReplaceSpeaker(folder, change["old"], change["name"]);
             return;
         }
-        if (state == "provider") { provider = message; return; }
+        if (state == "provider")
+        {
+            provider = message;
+            Provider.Text = message;
+            if (results.TryGetValue(current, out var item))
+            {
+                if (item.State is "ready" or "draftFailed") Render(item.State, item.Message);
+                else if (Routing.IsVisible && routes.TryGetValue(current, out var route))
+                {
+                    CaptureForm();
+                    route.Asking = false;
+                    RenderRouting();
+                }
+            }
+            return;
+        }
         if (state == "meeting")
         {
             if (!meetings.Contains(folder)) meetings.Add(folder);
@@ -168,10 +184,10 @@ public partial class ReviewView : UserControl
         {
             "loading" => "Opening recording…",
             "waiting" => "Audio saved. Start the final transcript on this device.",
-            "transcribing" when service?.CanGenerate == false => "Transcribing locally… You can close the panel.",
+            "transcribing" when service?.SupportsOfflineRetry == true => "Transcribing locally… You can close the panel.",
             "transcribing" => "Transcribing locally… You can close the panel. The first run may download speech models.",
             "empty" => "No speech found. Check the audio in the recording folder.",
-            "ready" when service?.CanGenerate == false => "Your local transcript is ready.",
+            "ready" when service?.CanGenerate == false => "Transcript ready. Choose an assistant in Settings to generate a note.",
             "ready" => "Ready to read. You can also generate a note for review.",
             "writing" => $"Preparing a draft with {provider}…",
             "draft" => "Title replaces the first # heading when you save.",

@@ -79,8 +79,9 @@ internal sealed class PanelHost : IDisposable
                 Panel.Recording.Media.Attach(Window, display, SourceHistory.Local());
                 Panel.Recording.AttachRecorder(new WindowsRecordingDevice(display, review));
                 Panel.Recording.ConfigureSpeech(review.Paths.Models);
+                Panel.ConfigureAssistant(review);
                 Panel.AttachReview(review);
-                Panel.PrivacyText.Text = "Record saves the microphone, default playback audio and optional display snapshots in Videos. Transcription runs locally. Voiceprints stay in local app data when enabled for a call. Today uses your local Markdown board.";
+                Panel.PrivacyText.Text = "Record saves the microphone, default playback audio and optional display snapshots in Videos. Transcription runs locally. Generate note sends spoken text, markers and typed points to the selected assistant. Save to Notion shares the approved note and transcript. Voiceprints stay in local app data when enabled for a call. Today uses your local Markdown board.";
             }
             Panel.Recording.CaptureChanged += active => {
                 Panel.DraftTab.IsEnabled = Panel.TodayTab.IsEnabled = Panel.PeopleTab.IsEnabled = !active;

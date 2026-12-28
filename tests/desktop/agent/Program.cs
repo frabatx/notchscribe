@@ -1,0 +1,19 @@
+using System.Text.Json;
+
+// Standalone fake CLI. Never calls a provider or writes the supplied prompt.
+string prompt = Console.In.ReadToEnd();
+if (prompt.Length == 0 || prompt.Contains("PRIVATE_FRAME") || args.Any(a => a.Contains("Example sentence")) ||
+    Environment.GetEnvironmentVariable("NOTCHSCRIBE_NOTION_TOKEN") != null ||
+    File.Exists("meeting.json")) return 1;
+bool codex = args.FirstOrDefault() == "exec";
+if (codex ? !args.Contains("read-only") || !args.Contains("--ephemeral") :
+    !args.Contains("--strict-mcp-config") || !args.Contains("--no-session-persistence") ||
+    !args.Contains("--tools") || !args.Contains("")) return 2;
+var answer = prompt.StartsWith("Suggest a filing") ? """{"path":"Atlas/Notes","why":"Project keyword."}""" :
+    prompt.Contains("Open tasks in this project") ? """{"tasks":[{"title":"Send details","person":"You"}],"closes":[]}""" :
+    prompt.Contains("Example sentence") && prompt.Contains("Example marker") && prompt.Contains("Example point")
+        ? "# Atlas review\n\n## Decisions\n\nCheck the draft." : "";
+if (answer == "") return 3;
+Console.WriteLine(codex ? JsonSerializer.Serialize(new { type = "item.completed", item = new { type = "agent_message", text = answer } }) :
+    JsonSerializer.Serialize(new { result = answer, is_error = false }));
+return 0;

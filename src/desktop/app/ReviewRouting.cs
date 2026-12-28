@@ -274,7 +274,7 @@ public partial class ReviewView
         Keywords.Text = item.Project?.Keywords;
         ProjectFolder.Text = item.Project?.Folder;
         Wish.Text = item.Wish;
-        Ask.IsVisible = hasProjects && !item.Editing && item.Project == null;
+        Ask.IsVisible = service?.CanGenerate == true && hasProjects && !item.Editing && item.Project == null;
         Ask.Content = item.Asking ? "Cancel" : "Suggest…";
         Suggestion.IsVisible = item.Asking;
         Disclosure.Text = $"Send the title, first 4,000 characters, project names, relative folders and your preference to {provider}.";

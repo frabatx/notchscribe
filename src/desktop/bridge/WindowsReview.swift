@@ -11,6 +11,7 @@ struct WindowsReview: Decodable {
     let all: Bool?
     let turns: [Turn]?
     let duration: Double?
+    let text, provider, executable, language: String?
 
     struct Turn: Decodable {
         let start, duration: Double
@@ -22,7 +23,7 @@ struct WindowsReview: Decodable {
     private enum Failure: Error { case invalid }
     private static let files = FileManager.default
 
-    static func response(_ input: Data) throws -> Data {
+    static func response(_ input: Data) async throws -> Data {
         let env = ProcessInfo.processInfo.environment
         guard let root = env["NOTCHSCRIBE_DESKTOP_RECORDINGS"], !root.isEmpty,
               let store = env["NOTCHSCRIBE_VOICES"], !store.isEmpty else { throw Failure.invalid }
@@ -30,17 +31,31 @@ struct WindowsReview: Decodable {
         let base = URL(fileURLWithPath: root, isDirectory: true)
         let folders = files.fileExists(atPath: root)
             ? try files.contentsOfDirectory(at: base, includingPropertiesForKeys: [.isSymbolicLinkKey], options: .skipsHiddenFiles) : []
-        let allowed = folders.filter {
-            $0.lastPathComponent.range(of: #"^\d{4}-\d\d-\d\d \d\d-\d\d-\d\d(-[a-f0-9]{32})?$"#, options: .regularExpression) != nil
-                && (try? $0.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) != true
-                && MeetingPackage.isPackage($0)
+        let protected = ["meeting.json", "engine.json", "mic.wav", "call.wav", "frames", "frames.jsonl", "transcript.md",
+                         "punti.md", "markers.jsonl", "nota-bozza.md", "nota-bozza.json", "note.md", "desktop-note.json", "nota-esito.json"]
+        let allowed = folders.filter { folder in
+            folder.lastPathComponent.range(of: #"^\d{4}-\d\d-\d\d \d\d-\d\d-\d\d(-[a-f0-9]{32})?$"#, options: .regularExpression) != nil
+                && (try? folder.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) != true
+                && MeetingPackage.isPackage(folder)
+                && !protected.contains { file in
+                    (try? files.destinationOfSymbolicLink(atPath: folder.appendingPathComponent(file).path)) != nil
+                }
         }
         let here = allowed.first { $0.lastPathComponent == request.session }
         if request.action == "transcribe" {
             guard let here else { throw Failure.invalid }
             return try request.transcribe(MeetingPackage(folder: here))
         }
-        return try request.people(here, allowed: Set(allowed.map(\.path)))
+        if request.action.hasPrefix("people") {
+            return try request.people(here, allowed: Set(allowed.map(\.path)))
+        }
+        guard let data = env["NOTCHSCRIBE_DESKTOP_DATA"], !data.isEmpty,
+              ["draft", "load", "routes", "plan", "approve", "tasks", "suggest", "quickTask", "checkTasks"].contains(request.action)
+        else { throw Failure.invalid }
+        let notes = WindowsNotes(data: URL(fileURLWithPath: data, isDirectory: true), provider: request.provider,
+                                 executable: request.executable, language: request.language)
+        let event = await notes.handle(request.action, folder: here, folders: allowed, text: request.text ?? "")
+        return try JSONEncoder().encode(event)
     }
 
     private func transcribe(_ package: MeetingPackage) throws -> Data {

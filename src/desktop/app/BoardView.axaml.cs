@@ -165,7 +165,12 @@ public partial class BoardView : UserControl
         };
         service.Changed += (_, state, text) =>
         {
-            if (state == "provider") provider = text;
+            if (state == "provider")
+            {
+                provider = text;
+                CheckPanel.IsVisible = false;
+                if (IsVisible) Reload();
+            }
             if (state is not ("taskFailed" or "taskPrepared" or "boardChecked")) return;
             IsEnabled = true;
             Busy = false;

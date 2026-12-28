@@ -6,7 +6,7 @@ guard CommandLine.arguments.count == 2, ["transcript", "board", "windows"].conta
 let input = FileHandle.standardInput.readDataToEndOfFile()
 guard input.count <= 8 * 1024 * 1024 else { exit(3) }
 if CommandLine.arguments[1] == "windows" {
-    guard let output = try? WindowsReview.response(input) else { exit(3) }
+    guard let output = try? await WindowsReview.response(input) else { exit(3) }
     FileHandle.standardOutput.write(output)
     exit(0)
 }

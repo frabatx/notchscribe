@@ -46,7 +46,29 @@ Use headphones to keep the microphone from picking up the call a second time.
    **Discard** asks for confirmation before moving the session to the Recycle Bin.
 6. **Stop** opens the local transcript panel. Use **Read transcript** or open the recording folder.
    With no models installed, return to **Record** to download them, then retry transcription.
-   Generating notes and routing them to projects are still Mac-only.
+   Set up the assistant below to generate a draft or review a saved one.
+
+## Review on Windows
+
+1. Open **Settings → Meeting notes**. Choose English or Italian and select a trusted, signed-in
+   Claude Code or Codex CLI executable (`.exe`). For a separate Claude profile, select its own
+   executable launcher. The preview remembers that exact file and never switches accounts or
+   providers if the launcher fails. Batch and PowerShell scripts are unsupported. Choose **Off**
+   to disconnect the assistant. The choice is stored in local app data outside the vault.
+2. Open the document icon, select a completed recording and check the displayed assistant.
+   **Generate note** sends spoken text, marked moments and typed points to the chosen CLI over
+   standard input. Its provider may process the text remotely. Recording and transcription
+   alone never invoke it. Audio, images and voiceprints stay on the device.
+3. Edit the draft and title. Choose the recording folder, a Markdown root, an Obsidian vault
+   or a configured Notion database. Pick an existing project or register one. Check the
+   destination before approving. New local projects use `Notes` and `00_Transcriptions` or
+   reuse an existing layout. The project map is updated on save for future calls.
+   **Suggest…** shares the draft excerpt and project choices only on request. **Review tasks**
+   lets you approve individual actions. Only checked changes are applied with the note.
+4. For Notion, supply `NOTCHSCRIBE_NOTION_DATA_SOURCE` and `NOTCHSCRIBE_NOTION_TOKEN` to the
+   Windows app process before launch. Set `NOTCHSCRIBE_NOTION_NAME` to label the destination.
+   Keep the token out of configuration files and the vault. The assistant process does not
+   inherit these variables. Loading Notion projects contacts Notion. Saving sends the note and transcript.
 
 Recordings are saved in `Videos/Notchscribe Desktop`, with mono 16 kHz `mic.wav` and `call.wav`,
 meeting metadata and optional frames, markers, points and transcript. Allow about 230 MB per
@@ -202,7 +224,7 @@ from the GDI and WASAPI implementation on Windows.
 preview. [WindowsSpeech](platform/WindowsSpeech.cs) reads the growing WAV files with
 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), Silero VAD, Whisper Tiny and optional
 WeSpeaker embeddings. The [Swift bridge](../bridge/WindowsReview.swift) reuses the voice library,
-speaker matching, review and Markdown writer. The Windows adapter sends no content to an assistant.
+speaker matching, review and Markdown writer. Only explicit assistant actions use the [Windows launcher](../bridge/WindowsAgents.swift).
 
 [DesktopCore](DesktopCore.cs) launches the sibling Swift executable with the `transcript` command.
 It sends the selected Markdown through standard input. The [Swift reader](../bridge/main.swift)

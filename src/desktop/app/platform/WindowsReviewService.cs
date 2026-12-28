@@ -9,7 +9,16 @@ namespace Notchscribe.Desktop;
 internal sealed class WindowsReviewService(WindowsPaths paths) : IReviewService
 {
     internal WindowsPaths Paths => paths;
-    public bool CanGenerate => false;
+    internal WindowsAssistant Assistant { get; private set; } = WindowsAssistant.Load(paths);
+    public bool SupportsOfflineRetry => true;
+    public bool CanGenerate => Assistant.Title != "";
+
+    internal void Configure(WindowsAssistant value)
+    {
+        value.Save(paths);
+        Assistant = value;
+        Changed?.Invoke("", "provider", value.Title);
+    }
     public event Action<string, string, string>? Changed;
     readonly Dictionary<string, Task<WindowsSpeech.Turn[]>> live = [];
     readonly SemaphoreSlim bridge = new(1, 1);
@@ -19,13 +28,13 @@ internal sealed class WindowsReviewService(WindowsPaths paths) : IReviewService
 
     internal void Accept(string folder, Task<WindowsSpeech.Turn[]> result) => live.Add(folder, result);
 
-    internal async Task<JsonElement> Run(object request)
+    internal async Task<JsonElement> Run(object request, int timeout = 15)
     {
         using var data = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(request, JsonSerializerOptions.Web));
         await bridge.WaitAsync();
         try
         {
-            using var result = await DesktopCore.RunAsync<JsonDocument>("windows", data, paths);
+            using var result = await DesktopCore.RunAsync<JsonDocument>("windows", data, paths, timeout);
             return result.RootElement.Clone();
         }
         finally { bridge.Release(); }
@@ -46,6 +55,25 @@ internal sealed class WindowsReviewService(WindowsPaths paths) : IReviewService
         return result.GetProperty("state").GetString()!;
     }
 
+    internal Task<JsonElement> Review(string action, string folder, string text = "") =>
+        Run(new { action, session = Path.GetFileName(folder), text, Assistant.Provider, Assistant.Executable, Assistant.Language }, 1260);
+
+    static void RevealNote(string folder)
+    {
+        var path = Path.Combine(folder, "note.md");
+        var receipt = Path.Combine(folder, "desktop-note.json");
+        if (File.Exists(receipt))
+        {
+            using var json = JsonDocument.Parse(File.ReadAllBytes(receipt));
+            path = json.RootElement.GetProperty("location").GetString()!;
+        }
+        if (Path.IsPathFullyQualified(path) && path.EndsWith(".md", StringComparison.OrdinalIgnoreCase) && File.Exists(path))
+            WindowsPaths.Reveal(Path.GetDirectoryName(path)!);
+        else if (Uri.TryCreate(path, UriKind.Absolute, out var url) && url.Scheme == "https" &&
+                 url.Host is "notion.so" or "www.notion.so")
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true });
+    }
+
     public async void Send(string action, string folder, string text = "")
     {
         void Emit(string state, string message = "") => Changed?.Invoke(folder, state, message);
@@ -54,6 +82,7 @@ internal sealed class WindowsReviewService(WindowsPaths paths) : IReviewService
         {
             if (action == "list")
             {
+                Emit("provider", Assistant.Title);
                 if (!Directory.Exists(paths.Recordings)) return;
                 foreach (var dir in Directory.EnumerateDirectories(paths.Recordings).OrderDescending().Take(100))
                     if (File.Exists(Path.Combine(dir, "meeting.json")) && File.Exists(Path.Combine(dir, "mic.wav")) &&
@@ -80,10 +109,13 @@ internal sealed class WindowsReviewService(WindowsPaths paths) : IReviewService
                 return;
             }
             if (action == "reveal") { WindowsPaths.Reveal(folder); return; }
+            if (action == "revealNote") { RevealNote(folder); return; }
             var transcript = Path.Combine(folder, "transcript.md");
-            if (File.Exists(transcript))
+            if (action is not ("transcribe" or "load") || File.Exists(transcript) ||
+                File.Exists(Path.Combine(folder, "desktop-note.json")) || File.Exists(Path.Combine(folder, "nota-bozza.json")))
             {
-                Emit(File.ReadLines(transcript).Any(l => l.StartsWith(": ")) ? "ready" : "empty");
+                var response = await Review(action == "transcribe" ? "load" : action, folder, text);
+                Emit(response.GetProperty("state").GetString()!, response.GetProperty("message").GetString()!);
                 return;
             }
             using var info = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(folder, "meeting.json")));
@@ -107,6 +139,11 @@ internal sealed class WindowsReviewService(WindowsPaths paths) : IReviewService
                 StopClip();
                 Emit("peopleFailed", "Cannot complete the voice action. Check the name, recording and local library.");
             }
+            else if (action is "quickTask" or "checkTasks") Emit("taskFailed", "Assistant unavailable. Edit the task manually.");
+            else if (action is "routes" or "plan" or "suggest" or "tasks") Emit("routeFailed", "Cannot complete the request. Your edits are still here.");
+            else if (action == "approve") Emit("saveFailed", "Check the destination before retrying. Your edits are still here.");
+            else if (action == "draft") Emit("draftFailed", "Check your assistant and local file permissions.");
+            else if (action is "revealNote" or "reveal") return;
             else Emit("transcriptFailed", "Cannot read or transcribe this recording. Check its files and speech models.");
         }
     }

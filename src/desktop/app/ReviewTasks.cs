@@ -75,6 +75,7 @@ public partial class ReviewView
         TaskSection.IsVisible = item.Options != null && !item.Editing;
         TaskDetails.IsVisible = form.Expanded;
         ToggleTasks.Content = form.Expanded ? "Hide tasks" : "Review tasks…";
+        TaskDisclosure.IsVisible = FindTasks.IsVisible = service?.CanGenerate == true;
         TaskDisclosure.Text = $"Suggest sends the draft and this project’s open tasks, including assignees, to {provider}. Only checked rows change Today when you save.";
         TaskRows.Children.Clear();
         UpdateCount(form);

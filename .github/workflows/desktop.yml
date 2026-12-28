@@ -37,6 +37,12 @@ jobs:
         run: dotnet restore src/desktop/app --locked-mode
       - name: Build Avalonia and copy the native Swift reader
         run: dotnet build src/desktop/app -c Release --no-restore
+      - name: Review drafts and register a project using isolated assistant fixtures
+        run: |
+          dotnet build tests/desktop/agent -c Release --artifacts-path .build/agent-bin
+          if ($LASTEXITCODE -ne 0) { throw 'Fixture build failed' }
+          $bin = swift build -c release --show-bin-path
+          python -B tests/desktop/test_windows_review.py "$bin/notchscribe-desktop-core.exe" .build/agent-bin/bin/Fixture/release/Fixture.exe
       - name: Check placement at four display scales
         run: dotnet .build/desktop/bin/Release/net10.0/Notchscribe.Desktop.dll --test-placement
       - name: Read a transcript from C# through the Windows Swift executable
