@@ -41,6 +41,25 @@ jobs:
         run: dotnet .build/desktop/bin/Release/net10.0/Notchscribe.Desktop.dll --test-placement
       - name: Read a transcript from C# through the Windows Swift executable
         run: dotnet .build/desktop/bin/Release/net10.0/Notchscribe.Desktop.dll --test-transcript
+      - name: Check recorded tracks, consent and speaker recognition
+        run: dotnet .build/desktop/bin/Release/net10.0/Notchscribe.Desktop.dll --test-windows-recording
+      - name: Transcribe synthetic speech with the local Windows runtime
+        shell: powershell
+        timeout-minutes: 6
+        run: |
+          Add-Type -AssemblyName System.Speech
+          $synth = New-Object System.Speech.Synthesis.SpeechSynthesizer
+          if (-not ($synth.GetInstalledVoices() | Where-Object Enabled)) {
+            Write-Warning 'No offline system voice available for this fixture'
+            exit 0
+          }
+          $dir = New-Item -ItemType Directory -Path .build/desktop/speech
+          $format = [System.Speech.AudioFormat.SpeechAudioFormatInfo]::new(16000, 'Sixteen', 'Mono')
+          $synth.SetOutputToWaveFile((Join-Path $dir.FullName 'speech.wav'), $format)
+          $synth.Speak('The meeting will start tomorrow morning. We need to check the microphone before the meeting.')
+          $synth.Dispose()
+          dotnet .build/desktop/bin/Release/net10.0/Notchscribe.Desktop.dll --test-windows-recording $dir.FullName
+          if ($LASTEXITCODE -ne 0) { throw 'Local speech check failed' }
       - name: Exercise the panel with synthetic data
         run: dotnet .build/desktop/bin/Release/net10.0/Notchscribe.Desktop.dll --render .build/desktop/previews
       - name: Check the Windows tray and panel visibility

@@ -18,7 +18,7 @@ internal static class DesktopCore
         return lines.Length > 0 ? lines : throw new InvalidDataException();
     }
 
-    internal static async Task<T> RunAsync<T>(string command, Stream input) where T : class
+    internal static async Task<T> RunAsync<T>(string command, Stream input, WindowsPaths? paths = null) where T : class
     {
         if (input.CanSeek && input.Length > Limit) throw new InvalidDataException();
         var name = OperatingSystem.IsWindows() ? "notchscribe-desktop-core.exe" : "notchscribe-desktop-core";
@@ -31,6 +31,11 @@ internal static class DesktopCore
             RedirectStandardError = true,
             ArgumentList = { command }
         };
+        if (paths != null)
+        {
+            start.Environment["NOTCHSCRIBE_VOICES"] = Path.Combine(paths.Data, "wespeaker-resnet34", "known.json");
+            start.Environment["NOTCHSCRIBE_DESKTOP_RECORDINGS"] = paths.Recordings;
+        }
         using var worker = Process.Start(start) ?? throw new InvalidOperationException();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         var cancel = timeout.Token;

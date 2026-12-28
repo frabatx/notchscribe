@@ -64,7 +64,7 @@ public struct EngineResult: Codable, Sendable {
 /// Writes transcript.md: a header (date, duration, who spoke), how each voice got its name, the moments marked, the
 /// screenshots and what was said. The labels are `TranscriptFormat`'s.
 public enum MarkdownWriter {
-    public static func render(_ result: EngineResult) -> String {
+    public static func render(_ result: EngineResult, generatedBy: String = "notchscribe-engine (Parakeet v3 + FluidAudio + Apple OCR, all on this Mac)") -> String {
         let names = result.displayNames
         let ts = { (t: Double) in formatTimestamp(t + result.offset) }
         var lines: [String] = ["# \(result.title)", ""]
@@ -84,7 +84,7 @@ public enum MarkdownWriter {
             lines.append("\(TranscriptFormat.otherNames) (also from the chat list, not necessarily in the meeting): \(others.joined(separator: ", "))  ")
         }
         let people = speakers.union(result.participants).sorted()
-        lines.append("\(TranscriptFormat.generatedBy) notchscribe-engine (Parakeet v3 + FluidAudio + Apple OCR, all on this Mac)  ")
+        lines.append("\(TranscriptFormat.generatedBy) \(generatedBy)  ")
         lines.append("")
         for warning in result.warnings ?? [] {
             lines.append("> ⚠️ \(warning)")
@@ -105,6 +105,7 @@ public enum MarkdownWriter {
                 case .teamsBorder: how = "marked on screen as \"speaking\" (Teams or Meet) \(named.votes) times out of \(named.observed)"
                 case .recorder: how = "no named tile lit \(named.votes) times out of \(named.observed): the recorder"
                 case .onlyParticipant: how = "the only other person left on screen in the call"
+                case .systemAudio: how = "system audio, may include multiple speakers"
                 case .ownMicrophone: how = "the recorder's microphone track: certain"
                 case .voiceprint: how = "recognised by voice (similarity \(decimal(named.similarity ?? 0)) with the library)"
                 case .checkedByHand: how = "name checked by hand"

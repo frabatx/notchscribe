@@ -3,6 +3,7 @@ using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using NAudio.CoreAudioApi;
 using NAudio.Wave;
 using SkiaSharp;
 
@@ -13,10 +14,11 @@ internal sealed class WindowsDevice : PreviewDevice
 {
     readonly Window host;
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(350) };
-    readonly Dictionary<string, PixelRect> displays = new();
+    readonly Dictionary<string, (PixelRect Bounds, nint Monitor)> displays = new();
+    bool recording;
     int current;
-    PixelRect target;
-    WaveInEvent? mic;
+    string source = "";
+    WasapiCapture? mic;
 
     internal WindowsDevice(Window host)
     {
@@ -34,14 +36,18 @@ internal sealed class WindowsDevice : PreviewDevice
             {
                 var bounds = screen.Bounds;
                 string key = $"screen:{bounds.X},{bounds.Y}";
-                displays[key] = bounds;
+                displays[key] = (bounds, screen.TryGetPlatformHandle()?.Handle ?? 0);
                 string name = screen.IsPrimary ? "Main screen" : $"Display {displays.Count + 1}";
                 items.Add(new(key, $"{name} ({bounds.Width}×{bounds.Height})"));
             }
             items.Add(new("mic:", "Windows default"));
             try
             {
-                for (int i = 0; i < WaveInEvent.DeviceCount; i++) items.Add(new($"mic:{i}", WaveInEvent.GetCapabilities(i).ProductName));
+                using var endpoints = new MMDeviceEnumerator();
+                foreach (var endpoint in endpoints.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active))
+                {
+                    using (endpoint) items.Add(new("mic:" + endpoint.ID, endpoint.FriendlyName));
+                }
             }
             catch (Exception) { /* Default input is still offered. */ }
             Deliver(Update.Devices, 0, JsonSerializer.SerializeToUtf8Bytes(items));
@@ -49,7 +55,7 @@ internal sealed class WindowsDevice : PreviewDevice
         if (command is Request.Start or Request.Stop or Request.Dispose)
         {
             timer.Stop();
-            if (command != Request.Start && host.TryGetPlatformHandle() is { Handle: not 0 } win)
+            if (!recording && command != Request.Start && host.TryGetPlatformHandle() is { Handle: not 0 } win)
                 SetWindowDisplayAffinity(win.Handle, 0);
         }
         if (command is Request.Test or Request.StopTest or Request.Dispose)
@@ -59,7 +65,7 @@ internal sealed class WindowsDevice : PreviewDevice
         }
         if (command == Request.Start)
         {
-            if (!displays.TryGetValue(value, out target)) { Deliver(Update.Failed, token); return; }
+            source = value;
             current = token;
             if (host.TryGetPlatformHandle() is { Handle: not 0 } h)
                 SetWindowDisplayAffinity(h.Handle, 0x11);
@@ -70,12 +76,7 @@ internal sealed class WindowsDevice : PreviewDevice
         {
             try
             {
-                var input = new WaveInEvent
-                {
-                    DeviceNumber = int.TryParse(value, out int n) ? n : -1,
-                    WaveFormat = new WaveFormat(16000, 16, 1),
-                    BufferMilliseconds = 100
-                };
+                var input = Microphone(value);
                 mic = input;
                 input.DataAvailable += (_, e) =>
                 {
@@ -89,6 +90,23 @@ internal sealed class WindowsDevice : PreviewDevice
             }
             catch (Exception) { Deliver(Update.MicrophoneFailed, token); }
         }
+    }
+
+    internal static WasapiCapture Microphone(string id)
+    {
+        using var endpoints = new MMDeviceEnumerator();
+        using var endpoint = id.Length == 0 ? endpoints.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Multimedia)
+            : endpoints.GetDevice(id);
+        if (endpoint.State != DeviceState.Active || endpoint.DataFlow != DataFlow.Capture)
+            throw new InvalidOperationException();
+        return new WasapiCapture(endpoint) { WaveFormat = new WaveFormat(WindowsTrack.Rate, 16, 1) };
+    }
+
+    internal void Recording(bool active)
+    {
+        recording = active;
+        if (host.TryGetPlatformHandle() is { Handle: not 0 } h)
+            SetWindowDisplayAffinity(h.Handle, active ? 0x11u : 0u);
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -113,10 +131,19 @@ internal sealed class WindowsDevice : PreviewDevice
     void Snapshot()
     {
         if (!timer.IsEnabled) return;
+        try { Deliver(Update.Frame, current, Capture(source)); }
+        catch (Exception) { timer.Stop(); Deliver(Update.Failed, current); }
+    }
+
+    internal byte[] Capture(string id)
+    {
+        if (!displays.TryGetValue(id, out var selected) || !host.Screens.All.Any(
+            s => s.Bounds == selected.Bounds && (s.TryGetPlatformHandle()?.Handle ?? 0) == selected.Monitor))
+            throw new InvalidOperationException();
+        var target = selected.Bounds;
         nint screen = 0, dc = 0, dib = 0, old = 0;
         try
         {
-            if (!host.Screens.All.Any(s => s.Bounds == target)) throw new InvalidOperationException();
             double scale = Math.Min(960d / target.Width, 720d / target.Height);
             int w = (int)(target.Width * scale), h = (int)(target.Height * scale);
             screen = GetDC(0);
@@ -133,9 +160,8 @@ internal sealed class WindowsDevice : PreviewDevice
             if (!frame.InstallPixels(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Opaque), ptr, w * 4))
                 throw new InvalidOperationException();
             using var jpeg = frame.Encode(SKEncodedImageFormat.Jpeg, 85);
-            Deliver(Update.Frame, current, jpeg.ToArray());
+            return jpeg.ToArray();
         }
-        catch (Exception) { timer.Stop(); Deliver(Update.Failed, current); }
         finally
         {
             if (old != 0) SelectObject(dc, old);

@@ -46,6 +46,9 @@ internal sealed class WindowsTray : IDisposable
         TrayIcon.SetIcons(Application.Current!, new TrayIcons { tray });
     }
 
+    internal void Recording(bool active) =>
+        tray.ToolTipText = active ? "Notchscribe Desktop · Recording" : "Notchscribe Desktop · Preview";
+
     internal void RememberDeactivation()
     {
         if (GetCursorPos(out lastPoint)) dismissedAt = Environment.TickCount64;

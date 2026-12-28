@@ -21,7 +21,12 @@ dotnet publish "$project" -c Release -r osx-arm64 --self-contained true \
     -p:DebugSymbols=false -p:NuGetLockFilePath="$work/macos.lock.json" \
     -p:BaseIntermediateOutputPath="$work/obj/" -p:BaseOutputPath="$work/bin/" \
     -o "$work/publish"
-cp "$work/publish/Notchscribe.Desktop" "$work/publish/notchscribe-desktop-core" "$work/publish/notchscribe-engine" "$work/publish/"*.dylib "$bin/"
+cp "$work/publish/Notchscribe.Desktop" "$work/publish/notchscribe-desktop-core" "$work/publish/notchscribe-engine" "$bin/"
+for file in "$work/publish/"*.dylib; do
+    # The Windows speech adapter is exercised in development builds only on Mac.
+    case "${file##*/}" in libonnxruntime*.dylib|libsherpa-onnx*.dylib) continue ;; esac
+    cp "$file" "$bin/"
+done
 cp "$project/platform/Info.plist" "$app/Contents/"
 # Render only synthetic content and generate the icon from the shared drawing.
 "$work/publish/Notchscribe.Desktop" --render "$work/previews"

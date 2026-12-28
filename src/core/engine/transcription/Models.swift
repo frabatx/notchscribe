@@ -82,6 +82,8 @@ public struct VoiceName: Codable, Equatable, Sendable {
         case onlyParticipant
         /// Recorded on the recorder's own microphone track: certain
         case ownMicrophone
+        /// A channel label for system output when a voice could not be separated.
+        case systemAudio
         /// Sounds like a person in the voice library (`similarity` says how much)
         case voiceprint
         /// From a transcript whose names were checked by hand (importing past recordings into the voice library)

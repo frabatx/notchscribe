@@ -21,8 +21,56 @@ pick a screen or respond to a permission request. Right-click the icon and choos
   display and press **Show this display**. Keep confidential content off the selected screen.
 - **Test** uses the selected microphone for up to 20 seconds to show its level. Hiding the panel,
   leaving Record or opening a transcript stops the preview and the microphone test.
-- On Windows, **Demo call**, captions, drafts and people still use samples. **Today** uses real
-  local tasks on both platforms. Demo drafts never add sample tasks to your real board.
+- **Today** uses the local Markdown board on both platforms.
+
+## Record on Windows
+
+[Build the x64 preview](#build-from-the-repository-root). Ask everyone before recording.
+Use headphones to keep the microphone from picking up the call a second time.
+
+1. Choose **Audio only** or a display. Recording a display saves periodic JPEG snapshots when
+   the picture changes. The selected display can include other apps and notifications.
+   Check **Show this display** before recording. Single-window and app capture are Mac-only for now.
+2. Select your microphone and use **Test**. The second track records **all sound on the default
+   Windows playback device** at the start of the session. Route your call to that device first.
+3. For captions, click **Download local speech models** once (about 130 MB from Hugging Face and
+   GitHub, verified with SHA-256). Choose English or Italian. **Off** saves the tracks without
+   automatic transcription. You can transcribe later from the document icon. Speech processing
+   runs on the CPU. Captions arrive after a pause and can lag on a busy machine.
+4. **Recognize voices** is off by default. Enable it only with everyone's explicit consent for
+   this call. During capture the two channels appear as **You** and **Call**. The final transcript
+   groups call-side speech and looks for known voices locally. Short or overlapping speech can
+   remain unassigned or be grouped incorrectly. Check names before using the transcript.
+5. Press **Record**. You can hide the panel, switch display or microphone, mute the recorded
+   microphone, mark a moment or add points. Reopen from the notification area to stop.
+   **Discard** asks for confirmation before moving the session to the Recycle Bin.
+6. **Stop** opens the local transcript panel. Use **Read transcript** or open the recording folder.
+   With no models installed, return to **Record** to download them, then retry transcription.
+   Generating notes and routing them to projects are still Mac-only.
+
+Recordings are saved in `Videos/Notchscribe Desktop`, with mono 16 kHz `mic.wav` and `call.wav`,
+meeting metadata and optional frames, markers, points and transcript. Allow about 230 MB per
+hour for audio plus space for screenshots. A device failure or low disk space can stop recording
+early. Check both tracks in the folder after an interruption.
+
+**People & voices** lets you listen, name, merge, ignore or forget voices. A match needs at least
+15 seconds of speech. Teaching a name for later calls needs at least one minute in a call.
+Windows uses its own WeSpeaker library under `%LOCALAPPDATA%/Notchscribe Desktop/wespeaker-resnet34`.
+Voiceprints stay separate from the meeting files. Forgetting a voice leaves existing transcripts
+unchanged. Speech models live in the adjacent `models` directory.
+
+### Verify the Windows preview
+
+Run `dotnet .build/desktop/bin/Release/net10.0/Notchscribe.Desktop.dll --test-windows-recording`
+after building. The test uses a temporary folder, generated PCM and invented speaker data.
+Passing a second argument with a test directory containing a synthetic 16 kHz mono PCM16
+`speech.wav` also downloads and checks the models there and tests the native speech runtime.
+The optional `italian.wav` fixture exercises Italian. These tests do not access a live device.
+
+On a Windows PC, play synthetic speech through the default output while speaking into a headset.
+Check the two meters, mute only the microphone, hide and reopen the panel, then stop. Listen to
+the separate tracks and compare their timestamps with a marker. Repeat with a clean test display
+and verify the saved frames. Hardware capture still needs this check.
 
 ## Record on Mac
 
@@ -149,7 +197,12 @@ identity instead. The script prints a new path under `tmp` and leaves the stable
 [WindowsTray](platform/WindowsTray.cs) implement the native icon and position. Both Mac interfaces
 use the same [outside click monitor](../../macos/engine/system/OutsideClickMonitor.swift).
 [PreviewDevice](platform/PreviewDevice.cs) isolates ScreenCaptureKit and AVFoundation on the Mac
-from the GDI and WinMM implementation on Windows.
+from the GDI and WASAPI implementation on Windows.
+[WindowsRecordingDevice](platform/WindowsRecordingDevice.cs) feeds two local tracks and the
+preview. [WindowsSpeech](platform/WindowsSpeech.cs) reads the growing WAV files with
+[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), Silero VAD, Whisper Tiny and optional
+WeSpeaker embeddings. The [Swift bridge](../bridge/WindowsReview.swift) reuses the voice library,
+speaker matching, review and Markdown writer. The Windows adapter sends no content to an assistant.
 
 [DesktopCore](DesktopCore.cs) launches the sibling Swift executable with the `transcript` command.
 It sends the selected Markdown through standard input. The [Swift reader](../bridge/main.swift)

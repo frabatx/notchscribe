@@ -4,6 +4,7 @@ namespace Notchscribe.Desktop;
 
 internal interface IReviewService
 {
+    bool CanGenerate => true;
     event Action<string, string, string> Changed;
     void Send(string action, string folder, string text = "");
 }
@@ -31,7 +32,7 @@ public partial class ReviewView : UserControl
         Folder.Click += (_, _) => service?.Send("reveal", current);
         ShowSaved.Click += (_, _) => service?.Send("revealNote", current);
         Read.Click += (_, _) => OpenTranscript?.Invoke(Path.Combine(current, "transcript.md"));
-        Retry.Click += (_, _) => Request("transcribe");
+        Retry.Click += (_, _) => Request("transcribe", service?.CanGenerate == false ? "manual" : "");
         Generate.Click += (_, _) => Request("draft");
         SetUpRouting();
         SetUpTasks();
@@ -159,7 +160,7 @@ public partial class ReviewView : UserControl
         Read.IsVisible = Note.IsVisible || state is "ready" or "draftFailed" or "writing" or "empty";
         Retry.IsVisible = state is "waiting" or "transcriptFailed";
         Retry.Content = state == "waiting" ? "Transcribe" : "Retry transcription";
-        Offer.IsVisible = state is "ready" or "draftFailed";
+        Offer.IsVisible = service?.CanGenerate == true && state is ("ready" or "draftFailed");
         Generate.Content = state == "ready" ? "Generate note" : "Retry note";
         Provider.Text = provider;
         Progress.IsVisible = pending.Contains(current);
@@ -167,8 +168,10 @@ public partial class ReviewView : UserControl
         {
             "loading" => "Opening recording…",
             "waiting" => "Audio saved. Start the final transcript on this device.",
+            "transcribing" when service?.CanGenerate == false => "Transcribing locally… You can close the panel.",
             "transcribing" => "Transcribing locally… You can close the panel. The first run may download speech models.",
             "empty" => "No speech found. Check the audio in the recording folder.",
+            "ready" when service?.CanGenerate == false => "Your local transcript is ready.",
             "ready" => "Ready to read. You can also generate a note for review.",
             "writing" => $"Preparing a draft with {provider}…",
             "draft" => "Title replaces the first # heading when you save.",

@@ -1,0 +1,185 @@
+import Foundation
+import EngineCore
+import ApplicationCore
+
+// The caller passes only a session name. Keep the model-specific library in
+// local app data, separate from recordings and from the Mac embeddings.
+struct WindowsReview: Decodable {
+    let action: String
+    let session: String
+    let id, name: String?
+    let all: Bool?
+    let turns: [Turn]?
+    let duration: Double?
+
+    struct Turn: Decodable {
+        let start, duration: Double
+        let mic: Bool
+        let text: String
+        let vector: Data?
+    }
+
+    private enum Failure: Error { case invalid }
+    private static let files = FileManager.default
+
+    static func response(_ input: Data) throws -> Data {
+        let env = ProcessInfo.processInfo.environment
+        guard let root = env["NOTCHSCRIBE_DESKTOP_RECORDINGS"], !root.isEmpty,
+              let store = env["NOTCHSCRIBE_VOICES"], !store.isEmpty else { throw Failure.invalid }
+        let request = try JSONDecoder().decode(Self.self, from: input)
+        let base = URL(fileURLWithPath: root, isDirectory: true)
+        let folders = files.fileExists(atPath: root)
+            ? try files.contentsOfDirectory(at: base, includingPropertiesForKeys: [.isSymbolicLinkKey], options: .skipsHiddenFiles) : []
+        let allowed = folders.filter {
+            $0.lastPathComponent.range(of: #"^\d{4}-\d\d-\d\d \d\d-\d\d-\d\d(-[a-f0-9]{32})?$"#, options: .regularExpression) != nil
+                && (try? $0.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) != true
+                && MeetingPackage.isPackage($0)
+        }
+        let here = allowed.first { $0.lastPathComponent == request.session }
+        if request.action == "transcribe" {
+            guard let here else { throw Failure.invalid }
+            return try request.transcribe(MeetingPackage(folder: here))
+        }
+        return try request.people(here, allowed: Set(allowed.map(\.path)))
+    }
+
+    private func transcribe(_ package: MeetingPackage) throws -> Data {
+        let info = try package.readInfo()
+        let folder = package.folder
+        let transcript = folder.appendingPathComponent("transcript.md")
+        guard let turns, let duration, duration >= 0, duration < 86400,
+              !Self.files.fileExists(atPath: transcript.path) else { throw Failure.invalid }
+        let date = String(session.prefix(10))
+        var labels = turns.map { $0.mic ? "M1" : "output" }
+        var segments: [UnknownVoice] = []
+        for (index, turn) in turns.enumerated() {
+            guard turn.start >= 0, turn.start < 86400, turn.duration > 0, turn.duration <= 30 else { throw Failure.invalid }
+            guard info.voiceLibrary == true, !turn.mic, let data = turn.vector else { continue }
+            guard data.count == 256 * MemoryLayout<Float>.size else { throw Failure.invalid }
+            var vector = Array(repeating: Float(0), count: 256)
+            _ = vector.withUnsafeMutableBytes { data.copyBytes(to: $0) }
+            guard vector.allSatisfy(\.isFinite) else { throw Failure.invalid }
+            segments.append(UnknownVoice(recording: folder.path, label: String(index), kind: .call,
+                seconds: turn.duration, date: date, vector: vector))
+        }
+        var prints: [String: [Float]] = [:], seconds: [String: Double] = [:]
+        for (index, group) in groupVoices(segments).enumerated() {
+            let label = "S\(index + 1)"
+            var sum = Array(repeating: Float(0), count: 256)
+            for segment in group {
+                labels[Int(segment.label)!] = label
+                sum = zip(sum, segment.vector).map(+)
+                seconds[label, default: 0] += segment.seconds
+            }
+            prints[label] = sum
+        }
+        var names: [String: VoiceName] = [:]
+        if labels.contains("M1") { names["M1"] = VoiceName(name: "You", basis: .ownMicrophone, votes: 0, observed: 0) }
+        if labels.contains("output") { names["output"] = VoiceName(name: "Call", basis: .systemAudio, votes: 0, observed: 0) }
+        if info.voiceLibrary == true {
+            let library = try Self.load(VoiceLibrary.defaultURL, or: VoiceLibrary())
+            names = recognizeVoices(names: names, prints: prints, seconds: seconds, kind: .call, library: library).names
+            var unknown = try Self.load(UnknownVoices.defaultURL, or: UnknownVoices())
+            let found = prints.compactMap { label, vector -> UnknownVoice? in
+                guard names[label] == nil, let time = seconds[label], time >= VoiceLibrary.secondsToMatch else { return nil }
+                return UnknownVoice(recording: folder.path, label: label, kind: .call, seconds: time, date: date, vector: vector)
+            }
+            unknown.replace(recording: folder.path, with: found)
+            try unknown.save()
+        }
+        let speech = zip(turns, labels).map { turn, label in
+            Utterance(speaker: label, start: turn.start, end: turn.start + turn.duration, text: turn.text)
+        }
+        let result = EngineResult(title: info.title, date: date, duration: duration, offset: 0, words: [],
+            turns: speech.map { SpeakerTurn(speaker: $0.speaker, start: $0.start, end: $0.end) },
+            utterances: speech, voiceNames: names, speaking: [], participants: [], recorder: "You",
+            frames: MeetingPackage.readLines(FrameEntry.self, from: package.framesURL).map { Frame(time: $0.time, file: $0.file, lines: []) },
+            markers: MeetingPackage.readLines(MarkerEntry.self, from: package.markersURL), timings: [:])
+        try JSONEncoder().encode(result).write(to: folder.appendingPathComponent("engine.json"), options: .atomic)
+        let markdown = MarkdownWriter.render(result, generatedBy: "notchscribe Desktop (Whisper Tiny, locally on Windows)")
+        try Data(markdown.utf8).write(to: transcript, options: .withoutOverwriting)
+        return try JSONEncoder().encode(["state": speech.isEmpty ? "empty" : "ready"])
+    }
+
+    private static func load<T: Decodable>(_ url: URL, or empty: T) throws -> T {
+        guard files.fileExists(atPath: url.path) else { return empty }
+        return try JSONDecoder().decode(T.self, from: Data(contentsOf: url))
+    }
+
+    private func people(_ here: URL?, allowed: Set<String>) throws -> Data {
+        var known = try Self.load(VoiceLibrary.defaultURL, or: VoiceLibrary())
+        var unknown = try Self.load(UnknownVoices.defaultURL, or: UnknownVoices())
+        func groups() -> [VoiceGroup] {
+            VoiceGroup.load(including: here, tidy: false, allowedFolders: allowed).groups
+        }
+        if action != "peopleList" {
+            guard let id else { throw Failure.invalid }
+            switch action {
+            case "peopleForget":
+                guard known.forget(id) else { throw Failure.invalid }
+                try known.save()
+            case "peopleRename":
+                guard known.rename(id, to: try checkedName()) else { throw Failure.invalid }
+                try known.save()
+            case "peopleName", "peopleIgnore", "peoplePlay":
+                guard let group = groups().first(where: { $0.id == id }) else { throw Failure.invalid }
+                if action == "peoplePlay" {
+                    guard let voice = group.voices.first(where: { !$0.clips.isEmpty }), let clip = voice.clips.first else {
+                        throw Failure.invalid
+                    }
+                    return try JSONEncoder().encode(Clip(session: voice.folder.lastPathComponent, start: clip.start, length: clip.duration))
+                }
+                if action == "peopleIgnore" {
+                    unknown.ignore(Set(group.voices.map(\.key)))
+                } else {
+                    let person = try checkedName()
+                    let selected = group.voices.filter { all == true || $0.folder.path == here?.path }
+                    guard !selected.isEmpty else { throw Failure.invalid }
+                    for voice in selected {
+                        if try VoiceReview.name(voice, as: person),
+                           let print = unknown.voices.first(where: { $0.key == voice.key }),
+                           print.seconds >= VoiceLibrary.secondsToLearn {
+                            known.learn(person, Voiceprint(vector: print.vector, kind: .call, seconds: print.seconds,
+                                date: print.date, source: voice.folder.lastPathComponent))
+                        }
+                        unknown.remove([voice.key])
+                    }
+                    try known.save()
+                }
+                try unknown.save()
+            default: throw Failure.invalid
+            }
+        }
+        let people = known.voices.map { person in
+            Person(name: person.name, calls: Set(person.prints.map(\.source)).count,
+                minutes: person.prints.reduce(0) { $0 + $1.seconds } / 60,
+                aliases: known.corrections.filter { $0.value == person.name }.keys.sorted())
+        }
+        let rows = groups().compactMap { group -> Row? in
+            let local = group.voices.first { $0.folder.path == here?.path }
+            guard let example = local ?? group.voices.first else { return nil }
+            let keys = Set(group.voices.map(\.key))
+            return Row(id: group.id, label: example.shownAs + " · Call · " + VoiceGroup.when(example.folder),
+                sample: example.sample, resembles: group.resembles, calls: group.recordings.count, minutes: group.minutes,
+                here: local != nil, canPlay: group.voices.contains { !$0.clips.isEmpty },
+                learns: unknown.voices.contains { keys.contains($0.key) && $0.seconds >= VoiceLibrary.secondsToLearn })
+        }
+        return try JSONEncoder().encode(Snapshot(people: people, groups: rows, message: ""))
+    }
+
+    private func checkedName() throws -> String {
+        let value = try VoiceReview.checkedName(name ?? "")
+        guard !["you", "call", "tu"].contains(value.lowercased()) else { throw Failure.invalid }
+        return value
+    }
+    private struct Clip: Encodable { let session: String; let start, length: Double }
+    private struct Person: Encodable { let name: String; let calls: Int; let minutes: Double; let aliases: [String] }
+    private struct Row: Encodable {
+        let id, label, sample: String
+        let resembles: String?
+        let calls: Int
+        let minutes: Double
+        let here, canPlay, learns: Bool
+    }
+    private struct Snapshot: Encodable { let people: [Person]; let groups: [Row]; let message: String }
+}

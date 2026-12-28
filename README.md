@@ -27,13 +27,14 @@
 
 > [!NOTE]
 > **Desktop port in progress.** The [Avalonia preview](src/desktop/app) shares its panel across Mac
-> and Windows. Both can read local transcripts. On Mac the preview also records two audio tracks,
-> screenshots and optional live captions. Stop creates a local transcript. Choose **Generate note**
+> and Windows. Both can record two audio tracks, take optional screenshots and transcribe locally.
+> [Windows setup](src/desktop/app/README.md#record-on-windows) includes an optional speech model download.
+> On Mac, choose **Generate note**
 > to send the spoken text, markers and typed points to the displayed assistant, then edit and save
 > the title and note. Choose a project in Obsidian, a Markdown folder, a configured Notion database
 > or the recording folder. [Review and register a project](src/desktop/app/README.md#review-on-mac).
-> **Today** edits the local Markdown task board on both platforms. On Mac, [People & voices](src/desktop/app/README.md#people--voices-on-mac)
-> manages the local voice library. Recognition is optional for each call. Windows capture still uses a demo.
+> **Today** edits the local Markdown task board on both platforms. **People & voices** manages
+> each device’s local voice library. Recognition is optional for each call.
 > The Mac download below is the stable app.
 
 **[Follow a meeting from call to task board](docs/demo.md)**. The team mentions two release dates,

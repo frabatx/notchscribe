@@ -147,12 +147,12 @@ public partial class LibraryView : UserControl
         Play.Content = "Play clip";
         var (label, hint) = command switch
         {
-            "peopleForget" => ("Forget", "Delete this person’s voiceprints from the shared Mac library? Existing transcripts stay unchanged."),
+            "peopleForget" => ("Forget", "Delete this person’s voiceprints from the local library? Existing transcripts stay unchanged."),
             "peopleRename" => ("Rename", "Future transcripts use this name. Choosing an existing name merges the two voices."),
             "peopleIgnore" => ("Ignore", $"Delete the unnamed voiceprints for this group in {Calls(group!.Calls)} and stop suggesting them?"),
             _ => ("Name voice", (group!.Here ? "Update this transcript and any pending draft." :
                 $"Update transcripts and pending drafts in {Calls(group.Calls)}.") +
-                (group.Learns ? " The Mac can learn from calls with recognition enabled." : " No voiceprint will be saved."))
+                (group.Learns ? " This device can learn from calls with recognition enabled." : " No voiceprint will be saved."))
         };
         Confirm.Content = label;
         Hint.Text = hint;
@@ -193,7 +193,7 @@ public partial class LibraryView : UserControl
     void Draw()
     {
         Rows.Children.Clear();
-        Count.Text = $"{data.People.Length} known · {data.Groups.Length} unnamed · On this Mac";
+        Count.Text = $"{data.People.Length} known · {data.Groups.Length} unnamed · On this device";
         int n = 0;
         bool Match(string value) => value.Contains(Search.Text?.Trim() ?? "", StringComparison.OrdinalIgnoreCase);
         foreach (var group in data.Groups)

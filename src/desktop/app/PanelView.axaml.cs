@@ -51,7 +51,7 @@ public partial class PanelView : UserControl
             }
             catch (Exception) { ShowTranscript("Could not open this recording’s transcript."); }
         };
-        ToolTip.SetTip(DraftTab, "Transcripts and meeting notes");
+        ToolTip.SetTip(DraftTab, device.CanGenerate ? "Transcripts and meeting notes" : "Local transcripts");
     }
 
     int navigation;

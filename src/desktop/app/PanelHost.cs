@@ -62,27 +62,32 @@ internal sealed class PanelHost : IDisposable
         if (desktop.Args is not ["--test-shell", _])
         {
             Panel.LiveBoard = desktop.Args is not ["--test-record", _];
-            if (Panel.LiveBoard)
-                Panel.Recording.Media.Attach(Window, OperatingSystem.IsMacOS() ? new MacDevice() : new WindowsDevice(Window),
-                    SourceHistory.Local());
             if (OperatingSystem.IsMacOS())
             {
+                if (Panel.LiveBoard) Panel.Recording.Media.Attach(Window, new MacDevice(), SourceHistory.Local());
                 Panel.Recording.AttachRecorder(new MacRecordingDevice());
                 if (desktop.Args is not ["--test-record", var testDir] || File.Exists(Path.Combine(testDir, "speech.wav")))
                 {
                     Panel.AttachReview(new MacReviewService());
                 }
                 Panel.PrivacyText.Text = "Audio, screenshots and transcription stay on this Mac. Generate note shares spoken text, markers and typed points with the named assistant. Tasks use your local Markdown board. Voiceprints stay on this Mac when recognition is enabled.";
-                Panel.Recording.CaptureChanged += active => {
-                    Panel.DraftTab.IsEnabled = Panel.TodayTab.IsEnabled = Panel.PeopleTab.IsEnabled = !active;
-                    if (!active && quitAfterSave) Quit();
-                };
-                Panel.Recording.Attention += () => { if (!closing && !Window.IsVisible) Open(); };
             }
             else
             {
-                Panel.PrivacyText.Text = "Today uses the local Markdown board. Calls, drafts and voices on Windows still use samples.";
+                var display = new WindowsDevice(Window);
+                var review = new WindowsReviewService(WindowsPaths.Local());
+                Panel.Recording.Media.Attach(Window, display, SourceHistory.Local());
+                Panel.Recording.AttachRecorder(new WindowsRecordingDevice(display, review));
+                Panel.Recording.ConfigureSpeech(review.Paths.Models);
+                Panel.AttachReview(review);
+                Panel.PrivacyText.Text = "Record saves the microphone, default playback audio and optional display snapshots in Videos. Transcription runs locally. Voiceprints stay in local app data when enabled for a call. Today uses your local Markdown board.";
             }
+            Panel.Recording.CaptureChanged += active => {
+                Panel.DraftTab.IsEnabled = Panel.TodayTab.IsEnabled = Panel.PeopleTab.IsEnabled = !active;
+                tray?.Recording(active);
+                if (!active && quitAfterSave) Quit();
+            };
+            Panel.Recording.Attention += () => { if (!closing && !Window.IsVisible) Open(); };
             void OnIdle() { if (quitAfterSave && !Panel.Recording.IsCapturing && !Panel.Busy) Quit(); }
             Panel.Review.Idle += OnIdle;
             Panel.Library.Idle += OnIdle;

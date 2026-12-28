@@ -161,6 +161,7 @@ package final class TranscriptionPipeline {
             case .teamsBorder: report("  \(voice) → \(named.name) (speaking on screen, \(named.votes)/\(named.observed))")
             case .recorder: report("  \(voice) → \(named.name) (the recorder, \(named.votes)/\(named.observed))")
             case .onlyParticipant: report("  \(voice) → \(named.name) (the only other person on screen)")
+            case .systemAudio: report("  \(voice) → system audio")
             case .ownMicrophone: report("  \(voice) → \(named.name) (the recorder's microphone)")
             case .checkedByHand: report("  \(voice) → \(named.name) (checked by hand)")
             case .mostOnMicrophone: report("  \(voice) → \(named.name) (speaks most on the microphone, to be checked)")

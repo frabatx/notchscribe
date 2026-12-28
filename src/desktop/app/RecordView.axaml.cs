@@ -74,7 +74,7 @@ public partial class RecordView : UserControl
         if (device != null)
         {
             var content = Media.AudioOnly ? "Audio" : "Audio and screenshots";
-            PresetInfo.Text = content + " · Movies/Notchscribe Desktop · Get everyone’s permission before recording.";
+            PresetInfo.Text = content + (OperatingSystem.IsWindows() ? " · Videos" : " · Movies") + "/Notchscribe Desktop · Get everyone’s permission before recording.";
             return;
         }
         PresetInfo.Text = PresetName.Text == "Test (transcript only)" ? "Transcript only · Skip the meeting note" :
@@ -93,7 +93,7 @@ public partial class RecordView : UserControl
         Choices.Show(LanguageButton, new[] { "Italian", "English", "Off" }.Select(name => (name, (Action)(() => ChooseLanguage(name)))));
     internal void ChooseLanguage(string name)
     {
-        Language.Text = name; DrawLines();
+        Language.Text = name; UpdateSpeech(); DrawLines();
     }
     internal void ShowTimestamps(bool enabled) { times = enabled; DrawLines(); }
     void Increase(object? sender, RoutedEventArgs e) => Adjust(1);
@@ -105,9 +105,58 @@ public partial class RecordView : UserControl
         DrawLines();
     }
 
+    WindowsModels? models;
+    bool downloading, repair;
+    internal void ConfigureSpeech(WindowsModels local)
+    {
+        models = local;
+        DownloadModels.Click += async (_, _) =>
+        {
+            if (IsCapturing || downloading) return;
+            downloading = true;
+            StartButton.IsEnabled = DownloadModels.IsEnabled = false;
+            var progress = new Progress<int>(mb =>
+            {
+                if (downloading) DownloadModels.Content = $"Downloading speech models · {mb} / 130 MB";
+            });
+            try
+            {
+                await Task.Run(() => local.Install(progress));
+                repair = false;
+                Feedback("Speech models ready. You can also transcribe earlier recordings.");
+            }
+            catch { Feedback("Download failed. Check your connection and free space, then try again."); }
+            finally
+            {
+                downloading = false;
+                StartButton.IsEnabled = DownloadModels.IsEnabled = true;
+                UpdateSpeech();
+            }
+        };
+        UpdateSpeech();
+        if (local.Installed) CheckModels(local);
+    }
+
+    async void CheckModels(WindowsModels local)
+    {
+        try { if (await Task.Run(local.Verified)) return; }
+        catch { /* Offer a repair instead of loading invalid model files. */ }
+        repair = true;
+        UpdateSpeech();
+    }
+
+    void UpdateSpeech()
+    {
+        if (models == null) return;
+        DownloadModels.IsVisible = repair || !models.Installed;
+        DownloadModels.Content = repair ? "Repair speech models" : "Download local speech models · 130 MB";
+        Recognize.IsEnabled = !repair && models.Installed && Language.Text != "Off";
+        if (!Recognize.IsEnabled) Recognize.IsChecked = false;
+    }
+
     void DrawLines()
     {
-        bool on = InCall.IsVisible && Language.Text != "Off";
+        bool on = InCall.IsVisible && Language.Text != "Off" && (models == null || models.Installed);
         FontTools.IsVisible = Transcript.IsVisible = on;
         if (!on) return;
         Smaller.IsEnabled = CaptionSize > 11; Larger.IsEnabled = CaptionSize < 16;

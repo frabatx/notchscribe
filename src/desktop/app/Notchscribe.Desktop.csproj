@@ -12,6 +12,8 @@
     <Compile Include="../../../tests/desktop/ui/*.cs" Link="Tests/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Studio.ico" LogicalName="Studio.ico"/>
     <PackageReference Include="NAudio.WinMM" Version="2.2.1"/>
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1"/>
+    <PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.12.40"/>
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
   </ItemGroup>

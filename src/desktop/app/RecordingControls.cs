@@ -24,11 +24,11 @@ public partial class RecordView
         StartLabel.Text = "Record";
         ToolTip.SetTip(StartButton, "Record the selected source and microphone to a new local folder.");
         Recognize.IsChecked = false;
-        RecognizeText.Text = "Recognize voices on this Mac for this call";
+        RecognizeText.Text = "Recognize voices on this device for this call";
         AllowVoices.Click += (_, _) => VoiceConsent.IsVisible = false;
         DeclineVoices.Click += (_, _) => Recognize.IsChecked = false;
         SessionLabel.Text = "Recording";
-        DiscardText.Text = "Move this recording to Trash?";
+        DiscardText.Text = OperatingSystem.IsWindows() ? "Move this recording to the Recycle Bin?" : "Move this recording to Trash?";
         CancelStart.Click += (_, _) => FinishRecording(false);
         Reveal.Click += (_, _) => device.ShowFolder();
         device.State += OnState;
@@ -53,7 +53,7 @@ public partial class RecordView
 
     void StartRecording()
     {
-        if (phase != Phase.Idle || Media.Busy) return;
+        if (phase != Phase.Idle || Media.Busy || downloading) return;
         if (VoiceConsent.IsVisible) { Feedback("Confirm voice recognition or choose Leave off."); return; }
         if (!Media.CanRecord)
         {
@@ -68,7 +68,7 @@ public partial class RecordView
         markers.Clear();
         live = [];
         MarkText.Text = "Mark moment";
-        Feedback("Preparing recording… Allow access if macOS asks.");
+        Feedback("Preparing recording… Allow access if prompted.");
         Setup.IsEnabled = PresetRow.IsEnabled = LanguageButton.IsEnabled = false;
         Media.SetRecording(true);
         var locale = Language.Text switch { "English" => "en_US", "Italian" => "it_IT", _ => "off" };
@@ -86,7 +86,8 @@ public partial class RecordView
                 CancelStart.IsVisible = false;
                 // The native stream can open just before the cancellation reaches it.
                 if (cancelling) { FinishRecording(true); return; }
-                Feedback("");
+                Feedback(models != null && !models.Installed && Language.Text != "Off"
+                    ? "Audio is recording. Install speech models after Stop to transcribe." : "");
                 elapsed.Restart();
                 seconds = 0;
                 Elapsed.Text = Clock(0);
@@ -147,7 +148,7 @@ public partial class RecordView
         Media.RecordingEnding();
         timer.Stop();
         if (!discard && !string.IsNullOrWhiteSpace(Point.Text)) Mark(null, null);
-        Feedback(discard ? "Moving to Trash…" : "Finishing the audio tracks…");
+        Feedback(discard ? "Discarding…" : "Finishing the audio tracks…");
         InCall.IsEnabled = false;
         device!.Finish(MustInclude.Text?.Trim() ?? "", discard);
     }

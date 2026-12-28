@@ -33,7 +33,7 @@
    </Grid>
    <StackPanel x:Name="Rows" Spacing="7"/>
    <Button x:Name="More" Content="Show more" HorizontalAlignment="Center" IsVisible="False"/>
-   <TextBlock Text="Voiceprints stay on this Mac. Enable recognition before recording to match voices in the final transcript."
+   <TextBlock Text="Voiceprints stay on this device. Enable recognition before recording to match voices in the final transcript."
               TextWrapping="Wrap" Classes="small" LineHeight="16"/>
   </StackPanel>
  </StackPanel>

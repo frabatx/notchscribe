@@ -11,6 +11,11 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (args is ["--test-windows-recording"] or ["--test-windows-recording", _])
+        {
+            WindowsRecordingTests.Run(args.ElementAtOrDefault(1)).GetAwaiter().GetResult();
+            return 0;
+        }
         if (args is ["--test-transcript"]) { ShellTests.Transcript().GetAwaiter().GetResult(); return 0; }
         if (args is ["--test-placement"]) { ShellTests.Placement(); return 0; }
         var builder = AppBuilder.Configure<App>().UsePlatformDetect();

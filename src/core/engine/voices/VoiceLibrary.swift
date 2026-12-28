@@ -86,7 +86,9 @@ public struct VoiceLibrary: Codable, Equatable, Sendable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         try encoder.encode(self).write(to: url, options: .atomic)
+        #if !os(Windows)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        #endif
     }
 
     /// Adds a print, replacing the one from the same recording; past the limit keeps the longest, then the newest.
