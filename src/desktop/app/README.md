@@ -23,6 +23,26 @@ pick a screen or respond to a permission request. Right-click the icon and choos
   leaving Record or opening a transcript stops the preview and the microphone test.
 - **Today** uses the local Markdown board on both platforms.
 
+## Low space and interrupted recordings
+
+The preview checks available space before recording. Below 20 GB, free some space or choose
+**Record anyway**. This is a precautionary warning. The operating system can interrupt capture
+earlier or later. The preview checks again during the call and reserves 64 MiB for closing files.
+
+If capture breaks, the panel reopens and reports the interruption. The preview waits two seconds
+before a restart, with at most three attempts in two minutes. **Stop** and **Discard** cancel any
+pending restart. Check the gaps shown in the final transcript before using the text.
+
+- On Mac, a system interruption can resume with the last confirmed capture filter and microphone.
+  Stopping from the macOS sharing menu, losing permission or interrupting a source change ends
+  capture. Resumed parts stay in one meeting. The original audio pieces are kept in `pezzi/`.
+- On Windows, an interrupted audio device can restart on the same endpoint. An unavailable display
+  or a write error ends capture. The panel never switches to another display or microphone on its own.
+
+When recording ends early, the preview queues local transcription of recoverable audio. The note
+still requires **Generate note**. On Windows, **Off** keeps transcription manual. If models are
+missing, install them and retry. A failed discard never starts automatic transcription.
+
 ## Record on Windows
 
 [Build the x64 preview](#build-from-the-repository-root). Ask everyone before recording.
@@ -128,8 +148,8 @@ grants are excluded. Use refresh to update the list of running apps, windows and
 Each session gets its own folder under `~/Movies/Notchscribe Desktop/`. It includes `mic.m4a` and
 `call.m4a`, meeting metadata, and, when available, screenshots of changes, speaker readings,
 markers, note points and finalized live captions. Screenshots are sampled every two seconds.
-If a capture is incomplete, check the warning on Record and the saved files before starting
-transcription manually.
+If the audio is unreadable or parts could not be joined, check the warning and use **Open folder**
+to inspect the files. A silent call track is normal when only the microphone picks up speech.
 
 ## Review on Mac
 
@@ -274,10 +294,14 @@ captures its own test windows, injects two audio signals and checks the files. D
 meeting it switches between two windows, rejects a missing one and tests moving the meeting to
 the Trash after confirmation. It never uses the microphone or system
 audio. Uncomment the `say` line to check live captions, final transcription and returning from
-the reader. The capture test disables assistant calls.
+the reader. Add a `test-recovery` file to simulate a system interruption while the panel is hidden,
+a stop from the macOS sharing menu and discard during recovery. The capture test disables assistant calls.
+Run `dotnet .build/desktop/bin/Release/net10.0/Notchscribe.Desktop.dll --test-record-controls` for the
+simulated low-space, device loss and recovery checks without taking focus.
 
 ```sh
 trial=$(mktemp -d)
+# touch "$trial/test-recovery"
 # say -v Alice -o "$trial/speech.wav" --data-format=LEI16@48000 "Domani mattina presentiamo il nuovo progetto. Ci vediamo lunedì."
 .build/desktop/bin/Release/net10.0/Notchscribe.Desktop --test-record "$trial"
 cat "$trial/recording.log"

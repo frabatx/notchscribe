@@ -100,9 +100,12 @@ internal static class WindowsRecordingTests
         public WaveFormat WaveFormat { get; set; } = new(16000, 16, 1);
         public event EventHandler<WaveInEventArgs>? DataAvailable;
         public event EventHandler<StoppedEventArgs>? RecordingStopped;
-        internal bool Running;
+        internal bool Running, Fail;
+        internal int Starts;
         public void StartRecording()
         {
+            Starts++;
+            if (Fail) throw new IOException();
             Running = true;
             DataAvailable?.Invoke(this, new WaveInEventArgs(new byte[320], 320));
         }
@@ -138,6 +141,22 @@ internal static class WindowsRecordingTests
         }
     }
 
+    // Run without raising a tray window or depending on the active desktop.
+    internal static void Controls(Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
+        {
+            try
+            {
+                await Panel(new Window(), Check);
+                Console.WriteLine("PASS");
+                desktop.Shutdown();
+            }
+            catch (Exception ex) { Console.Error.WriteLine(ex); desktop.Shutdown(1); }
+        });
+    }
+
     internal static async Task Panel(Window host, Action<bool, string> check)
     {
         static void Click(Button b) => b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -150,7 +169,8 @@ internal static class WindowsRecordingTests
         var paths = new WindowsPaths(Path.Combine(root.FullName, "Videos"), Path.Combine(root.FullName, "Local"));
         var service = new WindowsReviewService(paths);
         using var fake = new CaptureFixture();
-        var recorder = new WindowsRecordingDevice(fake, service);
+        long free = 0;
+        var recorder = new WindowsRecordingDevice(fake, service, () => free);
         var panel = new PanelView();
         var record = panel.Recording;
         record.Media.Attach(host, fake);
@@ -168,8 +188,17 @@ internal static class WindowsRecordingTests
             service.Configure(new());
             check(!WindowsAssistant.Load(paths).Title.Any(), "turn assistant off");
             record.SelectPreset("Audio only");
+            int alerts = 0;
+            record.Attention += () => alerts++;
             Click(record.StartButton);
+            check(!record.IsCapturing && !record.StartAnyway.IsVisible && alerts == 1, "reserve protects file finalization");
+            free = 9_334_603_776;
+            Click(record.StartButton);
+            check(!record.IsCapturing && record.StartAnyway.IsVisible && alerts == 2, "warn before opening devices with low space");
+            Click(record.StartAnyway);
+            check(record.Starting, "explicit low space override");
             Click(record.CancelStart);
+            free = 40_000_000_000;
             fake.AllowStart.Set();
             await Until(() => !record.IsCapturing);
             check(!fake.Active && !Directory.Exists(paths.Recordings), "cancel before capture");
@@ -180,6 +209,11 @@ internal static class WindowsRecordingTests
             Click(record.StartButton);
             await Until(() => record.InCall.IsVisible);
             check(fake.Active && fake.Pictures == 0 && fake.Input!.Running && fake.Output!.Running, "start audio without display access");
+            free = 10_000_000_000;
+            record.CheckRecordingSpace();
+            record.CheckRecordingSpace();
+            check(alerts == 3 && record.IsCapturing, "warn once if disk space drops mid-call");
+            free = 40_000_000_000;
             record.Media.SelectSource(new("screen:2", "Missing"));
             check(record.Media.AudioOnly && !record.Media.Busy, "failed change retains audio only");
             record.Media.SelectSource(new("screen:1", "Test screen"));
@@ -188,6 +222,14 @@ internal static class WindowsRecordingTests
             recorder.Change("screen:1", "other");
             check(!old.Running && fake.Input!.Running, "live switch releases previous microphone");
             Click(record.MuteButton);
+            var lost = fake.Output!;
+            var folder = record.RecordingFolder!;
+            lost.StopRecording();
+            await Until(() => record.SessionLabel.Text == "Reconnecting…");
+            check(alerts == 4 && !record.Media.IsEnabled && record.StopButton.IsEnabled, "immediate alert while Stop remains available");
+            await Until(() => lost.Running && record.SessionLabel.Text == "Recording");
+            check(lost.Starts == 2 && fake.Output == lost && record.Muted && record.RecordingFolder == folder &&
+                File.Exists(Path.Combine(folder, "interruptions.jsonl")), "resume the same device, folder and mute state");
             record.Point.Text = "Demo";
             Click(record.MarkButton);
             record.FinishRecording(false);
@@ -200,15 +242,30 @@ internal static class WindowsRecordingTests
             Click(record.StartButton);
             await Until(() => record.InCall.IsVisible);
             string discarded = record.RecordingFolder!;
+            var discardedInput = fake.Input!;
+            discardedInput.StopRecording();
+            await Until(() => record.SessionLabel.Text == "Reconnecting…");
             Click(record.ConfirmDiscard);
             await Until(() => !record.IsCapturing);
             check(Directory.Exists(discarded + ".recycled") && !Directory.Exists(discarded), "discard moves only the selected session");
             Click(record.StartButton);
             await Until(() => record.InCall.IsVisible);
-            fake.Output!.StopRecording();
+            fake.Output!.Fail = true;
+            fake.Output.StopRecording();
             await Until(() => !record.IsCapturing);
-            check(!fake.Active && record.Reveal.IsVisible && File.Exists(Path.Combine(record.RecordingFolder!, "mic.wav")),
-                "device loss leaves a recoverable partial session");
+            check(discardedInput.Starts == 1, "discard cancels pending recovery");
+            check(!fake.Active && record.Reveal.IsVisible && File.Exists(Path.Combine(record.RecordingFolder!, "mic.wav")) &&
+                panel.Review.CaptureNotice.IsVisible && panel.Review.Retry.Content as string == "Transcribe",
+                "failed resume saves partial session and respects captions off");
+            panel.Select(0);
+            record.ChooseLanguage("English");
+            Click(record.StartButton);
+            await Until(() => record.InCall.IsVisible);
+            fake.Input!.Fail = true;
+            fake.Input.StopRecording();
+            await Until(() => !record.IsCapturing);
+            check(panel.Review.CaptureNotice.IsVisible && panel.Review.Retry.Content as string == "Retry transcription",
+                "recoverable audio triggers automatic transcription, even when models need installing");
         }
         finally { record.Media.Release(); fake.AllowStart.Dispose(); root.Delete(true); }
     }

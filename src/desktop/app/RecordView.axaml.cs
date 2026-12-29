@@ -52,7 +52,13 @@ public partial class RecordView : UserControl
         RefreshInfo();
         timer.Tick += (_, _) =>
         {
-            if (device != null) { Elapsed.Text = Clock((int)elapsed.Elapsed.TotalSeconds); return; }
+            if (device != null)
+            {
+                seconds = (int)elapsed.Elapsed.TotalSeconds;
+                Elapsed.Text = Clock(seconds);
+                if (seconds >= nextDiskCheck) CheckRecordingSpace();
+                return;
+            }
             Elapsed.Text = Clock(++seconds);
             if (seconds % 5 == 0 && last < Sample.Length - 1) { last++; if (Muted && Sample[last].Speaker == 2) mutedLines.Add(last); DrawLines(); }
         };

@@ -143,6 +143,31 @@ private final class SimulatedCapture: CaptureService {
         #expect(CurrentRecording.load(from: marker) == nil)
     }
 
+    @Test func cannotResumeWithoutSavingTheNewAudioOffset() async throws {
+        let space = TestWorkspace()
+        defer { space.remove() }
+        let folders = space.folders()
+        let service = SimulatedCapture()
+        let session = RecordingSession(service: service, trackingURL: folders.support.appendingPathComponent("current.json")) { _ in
+            Issue.record("Recovery must not discard the previous audio")
+        }
+        let preset = Settings.defaults(in: folders).presets[2]
+        let first = try await session.start(in: folders.recordings, at: Date(), preset: preset, recorderName: "Host", open: open)
+        try FileManager.default.createDirectory(at: first.package.partsURL, withIntermediateDirectories: false)
+        var failed = false
+        let retry = session.recover(byUser: false, reason: "interrupted", delay: .zero,
+                                    input: { (preset.captureInput, false) }, open: open) { result in
+            if case .failure = result { failed = true }
+        }
+        #expect(retry)
+        for _ in 0..<200 where session.resuming { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(failed)
+        #expect(session.part == 1)
+        #expect(session.recorder === first)
+        #expect(service.recorders.last?.events.last == "stop")
+        await session.close()
+    }
+
     @Test func stopWaitsForAnOpeningSegmentBeforeReleasingItsFolder() async throws {
         let space = TestWorkspace()
         defer { space.remove() }

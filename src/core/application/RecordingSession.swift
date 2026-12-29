@@ -135,7 +135,13 @@ package final class RecordingSession<Preview> {
             defer { resumingRecorder = nil }
             do {
                 _ = try await open(next)
-                try? MeetingPackage.append(piece, to: old.package.partsURL)
+                do {
+                    try MeetingPackage.append(piece, to: old.package.partsURL)
+                } catch {
+                    // Without the offset this piece cannot be aligned with the previous one.
+                    await next.stop()
+                    throw error
+                }
                 part = piece.part
                 guard !Task.isCancelled, recorder === old else {
                     await next.stop()

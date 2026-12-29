@@ -17,6 +17,7 @@
   </Grid>
   <Grid x:Name="Result" IsVisible="False" ColumnDefinitions="*,Auto" ColumnSpacing="7">
    <TextBlock x:Name="ResultText" Classes="small" TextWrapping="Wrap" LineHeight="15"/>
+   <Button Grid.Column="1" x:Name="StartAnyway" Content="Record anyway" IsVisible="False" Classes="mini"/>
    <Button Grid.Column="1" x:Name="CancelStart" Content="Cancel" IsVisible="False" Classes="mini"/>
    <Button Grid.Column="1" x:Name="Reveal" Content="Open folder" Classes="mini"/>
   </Grid>

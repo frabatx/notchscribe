@@ -137,6 +137,8 @@ internal sealed class WindowsMeeting : IDisposable
         Mic.Mute(off, time);
         Append("muted.jsonl", new { time, off });
     }
+    internal void Gap(double start, double end, bool microphone, bool call) =>
+        Append("interruptions.jsonl", new { start, end, microphone, call });
     internal void Mark(string note) => Append("markers.jsonl", new { time = Time, note });
     internal void Picture(byte[] jpeg)
     {

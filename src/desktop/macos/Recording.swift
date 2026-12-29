@@ -16,6 +16,18 @@ enum DesktopMeetings {
     }
 }
 
+// Match the desktop reserve for finalizing audio headers and metadata.
+private let minimumRecordingBytes: Int64 = 64 * 1024 * 1024
+
+@_cdecl("studio_record_space")
+public func recordingSpace() -> Int64 {
+    var url = DesktopMeetings.root
+    while !FileManager.default.fileExists(atPath: url.path), url.path != "/" {
+        url.deleteLastPathComponent()
+    }
+    return freeDiskSpace(at: url) ?? -1
+}
+
 private struct Selection: Decodable {
     let source: String
     let mic: String
@@ -39,7 +51,14 @@ private struct Selection: Decodable {
     private var opening: Task<Void, Never>?
     private var lockFD: Int32 = -1
     private var closing = false
-    private var interrupted = false
+    private var capture: MacCapture?
+    private var input = CaptureInput(source: .audio)
+    private var locale = "off"
+    private var muted = false
+    private var switching = false
+    private var interruption: String?
+    private weak var connected: Recorder?
+    private var earlyStop: Error?
     private var captions = LiveCaptions()
     private var lastFolder: URL?
 
@@ -47,7 +66,10 @@ private struct Selection: Decodable {
         guard self.callback == nil else { return }
         self.callback = callback
         self.token = id
-        interrupted = false
+        interruption = nil
+        earlyStop = nil
+        muted = false
+        switching = false
         captions = LiveCaptions()
         lastFolder = nil
         opening = Task {
@@ -117,8 +139,11 @@ private struct Selection: Decodable {
             finish("failed", "Unable to lock the recording folder. Check access and other open recordings.")
             return
         }
+        let adapter = MacCapture(filter: filter, audioInput: input)
+        self.capture = adapter
+        self.locale = choice.locale
         let capture = RecordingSession<CGImage>(
-            service: MacCapture(filter: filter, audioInput: input),
+            service: adapter,
             trackingURL: root.appendingPathComponent(".current.json"),
             trash: { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) })
         session = capture
@@ -126,25 +151,82 @@ private struct Selection: Decodable {
         preset.recognizeVoices = test == nil && choice.recognize == true
         // Match the recorder under the same name as the Mac library, never under a shared "You" alias.
         let owner = preset.recognizeVoices == true ? SharedSettings.load().name : "You"
-        let recorder = try await capture.start(in: root, at: Date(), preset: preset, recorderName: owner) { recorder in
-            self.connect(recorder)
-            return try await recorder.start(localeID: choice.locale) { [weak self, weak recorder] text, speaker, final in
-                guard let self, let recorder, self.session?.recorder === recorder else { return }
-                self.caption(text, speaker, final, recorder)
-            }
-        }
+        self.input = preset.captureInput
+        let recorder = try await capture.start(in: root, at: Date(), preset: preset, recorderName: owner, open: open)
         setRecordingIndicator(true)
         event("started", recorder.package.folder.path)
-        if interrupted { event("interrupted") }
+        handleEarlyStop()
+    }
+
+    private func open(_ recorder: Recorder) async throws -> WindowsSeen {
+        if let mic = input.microphoneID, AVCaptureDevice(uniqueID: mic)?.hasMediaType(.audio) != true {
+            throw Preview.SelectionError.unavailable
+        }
+        connected = recorder
+        connect(recorder)
+        return try await recorder.start(localeID: locale) { [weak self, weak recorder] text, speaker, final in
+            guard let self, let recorder, self.session?.recorder === recorder else { return }
+            self.caption(text, speaker, final, recorder)
+        }
+    }
+
+    // ScreenCaptureKit may stop even before startCapture() returns.
+    private func handleEarlyStop() {
+        guard let error = earlyStop else { return }
+        earlyStop = nil
+        interrupted(error)
+    }
+
+    private func interrupted(_ error: Error) {
+        guard !closing, let session, let capture, let old = session.recorder else { return }
+        let byUser = capture.stoppedByUser(error)
+        let systemStop = (error as? SCStreamError)?.code == .systemStoppedStream
+        let free = freeDiskSpace(at: old.package.folder)
+        let low = free.map { $0 < lowDiskSpace } == true
+        let reason = byUser ? "Stopped from the macOS sharing menu." :
+            systemStop ? "macOS stopped capture." : "Capture interrupted."
+        let detail = reason + (low ? " Disk space is low." : "")
+        interruption = detail
+        AppLog.write("capture interrupted, code \((error as NSError).code), low space \(low)")
+        // Do not reopen a revoked permission, a stopped picker grant or an ambiguous switch.
+        guard systemStop, !byUser, !switching, (free ?? .max) >= minimumRecordingBytes else {
+            event("interrupted", detail)
+            return
+        }
+        if let active = old.microphoneInUse {
+            input = CaptureInput(source: input.source, microphoneID: active)
+        }
+        let retry = session.recover(byUser: byUser, reason: detail, input: { (self.input, self.muted) },
+            open: { next in
+                guard !self.closing, (freeDiskSpace(at: next.package.folder) ?? .max) >= minimumRecordingBytes
+                else { throw CocoaError(.fileWriteOutOfSpace) }
+                return try await self.open(next)
+            }, completed: { [self] outcome in
+                guard !closing else { return }
+                switch outcome {
+                case .success(let piece):
+                    let gap = max(0, Int((piece.start - piece.stoppedAt).rounded()))
+                    interruption = nil
+                    event("resumed", "Recording resumed in the same meeting. Gap of about \(gap) s.")
+                    AppLog.write("capture resumed, part \(piece.part), gap \(gap) s")
+                    // RecordingSession releases the previous recovery task after this callback.
+                    if earlyStop != nil { Task { @MainActor in self.handleEarlyStop() } }
+                case .failure:
+                    AppLog.write("capture could not resume")
+                    event("interrupted", detail + " Could not resume.")
+                }
+            })
+        if retry { event("recovering", detail + " Trying to resume in 2 seconds…") }
+        else { event("interrupted", detail + " Automatic retry limit reached.") }
     }
 
     private func connect(_ recorder: Recorder) {
         let id = token
-        recorder.onStop = { [weak self] _ in
+        recorder.onStop = { [weak self, weak recorder] error in
             Task { @MainActor in
-                guard let self, self.token == id, !self.closing else { return }
-                self.interrupted = true
-                if self.session?.recorder != nil { self.event("interrupted") }
+                guard let self, let recorder, self.token == id, !self.closing, self.connected === recorder else { return }
+                if self.session?.recorder !== recorder { self.earlyStop = error }
+                else { self.interrupted(error) }
             }
         }
         recorder.onWarning = { [weak self] message in
@@ -188,6 +270,12 @@ private struct Selection: Decodable {
     }
 
     private func changeInput(_ request: String, recorder: Recorder) async {
+        guard let capture, session?.resuming == false, !switching, !closing else {
+            event("changeFailed", "Wait for recording to resume.")
+            return
+        }
+        switching = true
+        defer { switching = false }
         let testing = CommandLine.arguments.contains("--test-record")
         do {
             let choice = try JSONDecoder().decode(Selection.self, from: Data(request.utf8))
@@ -199,8 +287,9 @@ private struct Selection: Decodable {
             let filter = try await Preview.filter(for: choice.source)
             guard !closing, session?.recorder === recorder else { return }
             let input = CaptureInput(source: choice.kind(filter), microphoneID: mic)
-            try await MacCapture.switchSource(recorder, input: input, filter: filter)
+            try await capture.switchSource(recorder, input: input, filter: filter)
             guard !closing, session?.recorder === recorder else { return }
+            self.input = input
             event("changed")
             do {
                 var info = try recorder.package.readInfo()
@@ -225,9 +314,17 @@ private struct Selection: Decodable {
             return
         }
         guard !closing, let session, let recorder = session.recorder else { return }
+        // Exercise the real stop callback with synthetic inputs, never a user's session.
+        if action == "testInterruption", CommandLine.arguments.contains("--test-record") {
+            let code: SCStreamError.Code = value == "user" ? .userStopped : .systemStoppedStream
+            recorder.onStop?(NSError(domain: SCStreamErrorDomain, code: code.rawValue))
+            return
+        }
         switch action {
         case "change": Task { await changeInput(value, recorder: recorder) }
-        case "mute": session.setMicrophone(off: value == "true")
+        case "mute":
+            muted = value == "true"
+            session.setMicrophone(off: muted)
         case "mark": recorder.mark(note: value.isEmpty ? nil : value)
         case "stop", "discard":
             closing = true
@@ -249,18 +346,35 @@ private struct Selection: Decodable {
                 var points = NotePoints(folder: folder)
                 points.text = value
                 var warnings: [String] = []
-                if interrupted { warnings.append("Capture interrupted.") }
-                do { try points.save(for: folder) } catch { warnings.append("Could not save note points.") }
+                if let interruption { warnings.append(interruption) }
                 let package = recorder.package
+                if session.part > 1 {
+                    do {
+                        let count = try await joinRecordingParts(package)
+                        guard count == session.part else { throw CocoaError(.fileReadCorruptFile) }
+                        AppLog.write("joined \(count) recording parts")
+                    } catch {
+                        try? points.save(for: folder)
+                        finish("partial", "Could not join the recording. Keep the separate audio files for recovery.")
+                        return
+                    }
+                }
+                do { try points.save(for: folder) } catch { warnings.append("Could not save note points.") }
+                var readable = false
                 for (file, label) in [(package.micURL, "Microphone"), (package.callURL, "Call")] {
-                    if (try? AVAudioFile(forReading: file).length) ?? 0 == 0 { warnings.append(label + " audio missing.") }
+                    if (try? AVAudioFile(forReading: file).length) ?? 0 > 0 { readable = true }
+                    else { warnings.append(label + " audio missing.") }
                 }
                 if let info = try? package.readInfo(), info.source != "audio",
                    !FileManager.default.fileExists(atPath: package.framesURL.path) {
                     warnings.append("No screenshots saved.")
                 }
-                if warnings.isEmpty { finish("saved", "Saved · " + folder.lastPathComponent) }
-                else { finish("partial", warnings.joined(separator: " ")) }
+                if warnings.isEmpty {
+                    finish("saved", session.part > 1 ? "Saved · Joined \(session.part) parts with gaps marked." :
+                        "Saved · " + folder.lastPathComponent)
+                } else {
+                    finish(readable ? "recoverable" : "partial", warnings.joined(separator: " "))
+                }
             }
         default: break
         }
@@ -279,6 +393,9 @@ private struct Selection: Decodable {
         setRecordingIndicator(false)
         event(state, message)
         session = nil
+        capture = nil
+        connected = nil
+        earlyStop = nil
         callback = nil
         closing = false
         captions = LiveCaptions()

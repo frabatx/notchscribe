@@ -12,6 +12,11 @@ struct WindowsReview: Decodable {
     let turns: [Turn]?
     let words: [TimedWord]?
 
+    private struct AudioGap: Decodable {
+        let start, end: Double
+        let microphone, call: Bool
+    }
+
     struct TimedWord: Decodable {
         let start, end: Double
         let text: String
@@ -39,7 +44,7 @@ struct WindowsReview: Decodable {
         let folders = files.fileExists(atPath: root)
             ? try files.contentsOfDirectory(at: base, includingPropertiesForKeys: [.isSymbolicLinkKey], options: .skipsHiddenFiles) : []
         let protected = ["meeting.json", "engine.json", "mic.wav", "call.wav", "frames", "frames.jsonl", "transcript.md",
-                         "punti.md", "markers.jsonl", "nota-bozza.md", "nota-bozza.json", "note.md", "desktop-note.json", "nota-esito.json"]
+                         "punti.md", "markers.jsonl", "interruptions.jsonl", "nota-bozza.md", "nota-bozza.json", "note.md", "desktop-note.json", "nota-esito.json"]
         let allowed = folders.filter { folder in
             folder.lastPathComponent.range(of: #"^\d{4}-\d\d-\d\d \d\d-\d\d-\d\d(-[a-f0-9]{32})?$"#, options: .regularExpression) != nil
                 && (try? folder.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) != true
@@ -130,11 +135,17 @@ struct WindowsReview: Decodable {
                 Utterance(speaker: label, start: turn.start, end: turn.start + turn.duration, text: turn.text)
             }
         }
+        let gaps = MeetingPackage.readLines(AudioGap.self, from: folder.appendingPathComponent("interruptions.jsonl"))
+        let warnings = gaps.compactMap { gap -> String? in
+            guard gap.start >= 0, gap.end >= gap.start, gap.end <= duration + 1 else { return nil }
+            let source = gap.microphone && gap.call ? "Both audio tracks" : gap.microphone ? "Microphone" : "Call audio"
+            return "\(source) interrupted from \(Int(gap.start))s to \(Int(gap.end))s."
+        }
         let result = EngineResult(title: info.title, date: date, duration: duration, offset: 0, words: timed,
             turns: spans,
             utterances: speech, voiceNames: names, speaking: [], participants: [], recorder: "You",
             frames: MeetingPackage.readLines(FrameEntry.self, from: package.framesURL).map { Frame(time: $0.time, file: $0.file, lines: []) },
-            markers: MeetingPackage.readLines(MarkerEntry.self, from: package.markersURL), timings: [:])
+            markers: MeetingPackage.readLines(MarkerEntry.self, from: package.markersURL), warnings: warnings, timings: [:])
         try JSONEncoder().encode(result).write(to: folder.appendingPathComponent("engine.json"), options: .atomic)
         let model = words == nil ? "Whisper Tiny" : "Parakeet v3 INT8"
         let markdown = MarkdownWriter.render(result, generatedBy: "notchscribe Desktop (\(model), locally on Windows)")

@@ -22,6 +22,7 @@
      <TextBlock x:Name="Heading" Classes="section" Text="Final transcript" VerticalAlignment="Center"/>
      <Button Grid.Column="1" x:Name="Read" Classes="mini" Content="Read transcript" IsVisible="False"/>
     </Grid>
+    <TextBlock x:Name="CaptureNotice" Classes="small" IsVisible="False" TextWrapping="Wrap" LineHeight="16"/>
     <TextBlock x:Name="Status" Classes="small" TextWrapping="Wrap" LineHeight="16"
                Text="Stop a recording to transcribe it on this device."/>
     <ProgressBar x:Name="Progress" Height="3" IsIndeterminate="True" IsVisible="False"/>

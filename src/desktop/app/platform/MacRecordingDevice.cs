@@ -14,6 +14,12 @@ internal sealed class MacRecordingDevice : IRecordingDevice
     static extern void studio_record_command([MarshalAs(UnmanagedType.LPUTF8Str)] string action,
         [MarshalAs(UnmanagedType.LPUTF8Str)] string value);
 
+    [DllImport("StudioMenu")]
+    static extern long studio_record_space();
+    public long? AvailableBytes => studio_record_space() is long space and >= 0 ? space : null;
+
+    internal static void TestInterruption(bool user) => studio_record_command("testInterruption", user ? "user" : "system");
+
     readonly Callback callback;
     int session;
     public event Action<string, string>? State;

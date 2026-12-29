@@ -37,6 +37,8 @@ public partial class App : Application
         {
             if (desktop.Args is ["--test-preview", var destination] && OperatingSystem.IsMacOS())
                 MonitorTest.Run(desktop, destination);
+            else if (desktop.Args is ["--test-record-controls"])
+                WindowsRecordingTests.Controls(desktop);
             else if (desktop.Args is ["--render", var directory])
                 PreviewExport.Run(desktop, directory);
             else

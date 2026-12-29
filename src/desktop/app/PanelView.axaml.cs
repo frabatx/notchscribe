@@ -36,10 +36,10 @@ public partial class PanelView : UserControl
         Library.Attach(device);
         Library.Editing += () => Viewport.Offset = default;
         Review.Attach(device);
-        Recording.Completed += (folder, complete) =>
+        Recording.Completed += (folder, transcribe, notice) =>
         {
-            Review.AddMeeting(folder, complete);
-            if (complete) Select(1);
+            Review.AddMeeting(folder, transcribe, notice);
+            if (transcribe) Select(1);
         };
         Review.OpenTranscript += async path =>
         {

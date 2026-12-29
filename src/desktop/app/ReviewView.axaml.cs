@@ -13,6 +13,7 @@ internal interface IReviewService
 public partial class ReviewView : UserControl
 {
     readonly List<string> meetings = [];
+    readonly Dictionary<string, string> captureNotices = [];
     readonly HashSet<string> pending = [];
     readonly Dictionary<string, (string State, string Message)> results = [];
     readonly Dictionary<string, string> edits = [];
@@ -51,11 +52,12 @@ public partial class ReviewView : UserControl
             System.Globalization.DateTimeStyles.None, out var time)
         ? time.ToString("dd MMM yyyy  ·  HH:mm:ss") : Path.GetFileName(folder);
 
-    internal void AddMeeting(string folder, bool complete)
+    internal void AddMeeting(string folder, bool transcribe, string notice = "")
     {
+        if (notice.Length > 0) captureNotices[folder] = notice;
         meetings.Remove(folder);
         meetings.Insert(0, folder);
-        SelectMeeting(folder, start: complete);
+        SelectMeeting(folder, start: transcribe);
     }
 
     void SelectMeeting(string folder, bool start = false)
@@ -63,6 +65,8 @@ public partial class ReviewView : UserControl
         CaptureForm();
         if (Note.IsVisible && !Editor.IsReadOnly) edits[current] = Editor.Text ?? "";
         current = folder;
+        CaptureNotice.Text = captureNotices.GetValueOrDefault(folder);
+        CaptureNotice.IsVisible = !string.IsNullOrEmpty(CaptureNotice.Text);
         DateLabel.Text = Label(folder);
         Choose.IsEnabled = meetings.Count > 1;
         Folder.IsEnabled = true;

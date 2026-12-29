@@ -12,8 +12,8 @@ package protocol MacAudioInput: AnyObject {
 }
 
 @MainActor
-package struct MacCapture: CaptureService {
-    private let filter: SCContentFilter?
+package final class MacCapture: CaptureService {
+    private var filter: SCContentFilter?
     private let audioInput: MacAudioInput?
 
     package init(filter: SCContentFilter? = nil, audioInput: MacAudioInput? = nil) {
@@ -26,10 +26,12 @@ package struct MacCapture: CaptureService {
     }
 
     /// Keep a system picker grant intact instead of re-resolving the selection by title.
-    package static func switchSource(_ recorder: any MeetingRecorder<CGImage>, input: CaptureInput,
+    package func switchSource(_ recorder: any MeetingRecorder<CGImage>, input: CaptureInput,
                                      filter: SCContentFilter) async throws {
         guard let recorder = recorder as? Recorder else { throw CancellationError() }
         _ = try await recorder.switchTo(input, using: filter)
+        // Only a successful live change replaces the grant for subsequent pieces.
+        self.filter = filter
     }
 
     package func makeRecorder(

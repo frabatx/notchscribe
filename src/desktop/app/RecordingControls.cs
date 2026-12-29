@@ -7,14 +7,18 @@ public partial class RecordView
 {
     enum Phase { Idle, Starting, Recording, Closing }
     Phase phase;
-    bool cancelling;
+    bool cancelling, warned, recovering;
+    int nextDiskCheck;
+    string interruption = "";
+    internal const long Reserve = 64L * 1024 * 1024;
+    const long LowSpace = 20_000_000_000;
     IRecordingDevice? device;
     readonly Stopwatch elapsed = new();
     TranscriptLine[] live = [];
     internal bool IsCapturing => phase != Phase.Idle;
     internal bool Starting => phase == Phase.Starting;
     internal event Action<bool>? CaptureChanged;
-    internal event Action<string, bool>? Completed;
+    internal event Action<string, bool, string>? Completed;
     internal event Action? Attention;
     internal string? RecordingFolder { get; private set; }
 
@@ -29,6 +33,7 @@ public partial class RecordView
         DeclineVoices.Click += (_, _) => Recognize.IsChecked = false;
         SessionLabel.Text = "Recording";
         DiscardText.Text = OperatingSystem.IsWindows() ? "Move this recording to the Recycle Bin?" : "Move this recording to Trash?";
+        StartAnyway.Click += (_, _) => StartRecording(acceptLowSpace: StartAnyway.IsVisible);
         CancelStart.Click += (_, _) => FinishRecording(false);
         Reveal.Click += (_, _) => device.ShowFolder();
         device.State += OnState;
@@ -46,12 +51,31 @@ public partial class RecordView
 
     void Feedback(string message, bool folder = false)
     {
+        StartAnyway.IsVisible = false;
         ResultText.Text = message;
         Result.IsVisible = message.Length > 0;
         Reveal.IsVisible = folder;
     }
 
-    void StartRecording()
+    static string SpaceWarning(long bytes) =>
+        $"Only {bytes / 1e9:0.0} GB free. Recording may stop early. Free up space if possible.";
+
+    internal void CheckRecordingSpace()
+    {
+        nextDiskCheck = seconds + 20;
+        if (phase != Phase.Recording || device?.AvailableBytes is not long free) return;
+        if (free < Reserve)
+        {
+            OnState("interrupted", "Insufficient disk space.");
+            return;
+        }
+        if (free >= LowSpace || warned || recovering) return;
+        warned = true;
+        Feedback(SpaceWarning(free));
+        Attention?.Invoke();
+    }
+
+    void StartRecording(bool acceptLowSpace = false)
     {
         if (phase != Phase.Idle || Media.Busy || downloading) return;
         if (VoiceConsent.IsVisible) { Feedback("Confirm voice recognition or choose Leave off."); return; }
@@ -60,6 +84,24 @@ public partial class RecordView
             Feedback("Choose a screen, app or window first.");
             return;
         }
+        var space = device!.AvailableBytes;
+        if (space is < Reserve)
+        {
+            Feedback("Not enough disk space to start. Free up space and try again.");
+            Attention?.Invoke();
+            return;
+        }
+        warned = space is < LowSpace;
+        if (warned && !acceptLowSpace)
+        {
+            Feedback(SpaceWarning(space!.Value));
+            StartAnyway.IsVisible = true;
+            Attention?.Invoke();
+            return;
+        }
+        nextDiskCheck = 20;
+        interruption = "";
+        recovering = false;
         phase = Phase.Starting;
         cancelling = false;
         CancelStart.IsVisible = true;
@@ -82,6 +124,7 @@ public partial class RecordView
             case "started":
                 RecordingFolder = message;
                 phase = Phase.Recording;
+                SessionLabel.Text = "Recording";
                 Media.RecordingStarted();
                 CancelStart.IsVisible = false;
                 // The native stream can open just before the cancellation reaches it.
@@ -104,10 +147,25 @@ public partial class RecordView
             case "warning":
                 Feedback(message);
                 return;
-            case "interrupted":
+            case "recovering" when phase == Phase.Recording:
+            case "resumed" when phase == Phase.Recording:
+                recovering = state == "recovering";
+                SessionLabel.Text = recovering ? "Reconnecting…" : "Recording";
+                Media.IsEnabled = !recovering;
+                MicLevel.Value = CallLevel.Value = 0;
+                interruption = recovering ? "Recording stopped during recovery." : message;
+                Feedback(message);
+                if (recovering) Attention?.Invoke();
+                return;
+            case "interrupted" when phase == Phase.Recording:
+                interruption = message.Length > 0 ? message : "Recording interrupted.";
+                SessionLabel.Text = "Interrupted";
+                Feedback(interruption);
+                Attention?.Invoke();
                 FinishRecording(false);
                 return;
             case "saved":
+            case "recoverable":
             case "partial":
             case "discarded":
             case "cancelled":
@@ -122,13 +180,14 @@ public partial class RecordView
                 AudioBars.IsVisible = false;
                 CallLevel.Value = MicLevel.Value = 0;
                 Setup.IsEnabled = PresetRow.IsEnabled = LanguageButton.IsEnabled = InCall.IsEnabled = true;
-                Media.SetRecording(false, finished: state is "saved" or "partial" or "discarded");
+                Media.IsEnabled = true;
+                Media.SetRecording(false, finished: state is "saved" or "partial" or "recoverable" or "discarded");
                 if (state is "failed" or "discarded") RecordingFolder = null;
                 Feedback(message, RecordingFolder != null);
-                if (state is "saved" or "partial" && RecordingFolder != null)
-                    Completed?.Invoke(RecordingFolder, state == "saved");
+                if (state is "saved" or "partial" or "recoverable" && RecordingFolder != null)
+                    Completed?.Invoke(RecordingFolder, state != "partial", state == "saved" ? interruption : message);
                 CaptureChanged?.Invoke(false);
-                if (state is "failed" or "partial") Attention?.Invoke();
+                if (state is "failed" or "partial" or "recoverable") Attention?.Invoke();
                 return;
         }
     }
@@ -148,7 +207,7 @@ public partial class RecordView
         Media.RecordingEnding();
         timer.Stop();
         if (!discard && !string.IsNullOrWhiteSpace(Point.Text)) Mark(null, null);
-        Feedback(discard ? "Discarding…" : "Finishing the audio tracks…");
+        Feedback(discard ? "Discarding…" : (interruption + " Finishing the audio tracks…").Trim());
         InCall.IsEnabled = false;
         device!.Finish(MustInclude.Text?.Trim() ?? "", discard);
     }

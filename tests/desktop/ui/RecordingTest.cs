@@ -36,6 +36,7 @@ internal static class RecordingTest
             int id = studio_fixture(1);
             Check(id > 0, "test window");
             await Task.Delay(350);
+            bool recovery = File.Exists(Path.Combine(path, "test-recovery"));
             bool speech = File.Exists(Path.Combine(path, "speech.wav"));
             view.ChooseLanguage(speech ? "Italian" : "Off");
             host.Open();
@@ -83,7 +84,17 @@ internal static class RecordingTest
             await Wait(() => !host.Window.IsVisible && view.IsCapturing, "hide without stopping");
             studio_fixture(3);
             await Task.Delay(2200);
-            host.Open();
+            if (recovery)
+            {
+                MacRecordingDevice.TestInterruption(false);
+                await Wait(() => host.Window.IsVisible && view.SessionLabel.Text == "Reconnecting…",
+                    "system interruption alerts even when hidden");
+                await Wait(() => view.IsCapturing && view.SessionLabel.Text == "Recording" && view.CallLevel.Value > 0,
+                    "same meeting resumes");
+                Check(view.RecordingFolder == folder && view.Muted && view.MicLevel.Value == 0 &&
+                    File.Exists(Path.Combine(folder, "parti.jsonl")), "resumed microphone remains muted");
+            }
+            else host.Open();
             await Wait(() => host.Window.IsVisible && media.HasFrame, "reopen recording");
             Click(view.MuteButton);
             await Wait(() => view.MicLevel.Value > 0, "unmute");
@@ -93,9 +104,17 @@ internal static class RecordingTest
             if (speech)
                 await Wait(() => view.Lines.Children.OfType<TextBlock>().Any(line => line.Inlines?.Count >= 2),
                     "live caption in the panel");
-            Click(view.StopButton);
+            if (recovery) MacRecordingDevice.TestInterruption(true);
+            else Click(view.StopButton);
             await Wait(() => !view.IsCapturing, "stop");
-            Check(view.ResultText.Text!.StartsWith("Saved") && view.Reveal.IsVisible, "saved folder available");
+            if (recovery)
+            {
+                Check(view.ResultText.Text!.Contains("macOS sharing menu") && view.Reveal.IsVisible,
+                    "explicit system stop stays stopped");
+                Check(File.ReadAllLines(Path.Combine(folder, "parti.jsonl")).Length == 1 &&
+                    Directory.GetFiles(Path.Combine(folder, "pezzi"), "*.m4a").Length == 4, "joined two parts and kept originals");
+            }
+            else Check(view.ResultText.Text!.StartsWith("Saved") && view.Reveal.IsVisible, "saved folder available");
             Check(!host.Panel.Draft.IsVisible && !media.HasFrame, "no sample draft or active preview");
             Check(!view.AudioBars.IsVisible && media.Level.IsVisible, "setup microphone test restored");
             foreach (var name in new[] { "meeting.json", "mic.m4a", "call.m4a", "frames.jsonl", "muted.jsonl", "markers.jsonl", "punti.md" })
@@ -111,6 +130,7 @@ internal static class RecordingTest
             {
                 var review = host.Panel.Review;
                 Check(review.IsVisible, "final transcript panel");
+                if (recovery) Check(review.CaptureNotice.IsVisible, "partial recording notice during automatic transcription");
                 for (int i = 0; i < 1200 && review.Busy; i++) await Task.Delay(100);
                 Check(review.Offer.IsVisible && review.Read.IsVisible, "final speech ready");
                 Check(!File.Exists(Path.Combine(folder, "nota-bozza.md")), "no automatic assistant request");
@@ -138,6 +158,11 @@ internal static class RecordingTest
             media.SelectSource(new Device($"self:{id}", "Sample report"));
             await Wait(() => !media.Busy && media.SourceId == $"self:{id}" && media.HasFrame, "return to first window");
             Check(view.RecordingFolder == second && view.IsCapturing && view.CallLevel.Value > 0, "same session and audio");
+            if (recovery)
+            {
+                MacRecordingDevice.TestInterruption(false);
+                await Wait(() => view.SessionLabel.Text == "Reconnecting…", "can cancel a pending restart");
+            }
             Click(view.Discard);
             Check(view.Question.IsVisible && view.IsCapturing, "discard needs confirmation");
             Click(view.ConfirmDiscard);
