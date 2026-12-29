@@ -272,7 +272,15 @@ dotnet run --project src/desktop/app -c Release --no-build
 
 For recording on Mac, use `./scripts/build-desktop.sh` to build a standalone app with the permission
 descriptions. It signs ad hoc by default. Set `NOTCHSCRIBE_SIGN_IDENTITY` to use a local signing
-identity instead. The script prints a new path under `tmp` and leaves the stable app alone. On Windows, keep the Swift runtime installed. A Windows installer is still to come.
+identity instead. The script prints a new path under `tmp` and leaves the stable app alone.
+
+On Windows x64, run `./scripts/build-desktop.ps1` in PowerShell 7 with the build tools above.
+The script prints the package path after testing it with only Windows directories on PATH.
+Copy the entire `app` folder to a new location and launch `Notchscribe.Desktop.exe` there.
+It includes .NET and Swift. Keep the DLLs beside the executable and leave the system PATH alone.
+Speech models are a separate download. This is an unsigned preview for testing.
+On the port branch, adding `[windows-preview]` to the head commit message requests a one-day
+Actions artifact. Its separate `tests` folder contains a fake assistant for isolated checks.
 
 ## How it fits together
 
