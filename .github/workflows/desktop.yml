@@ -49,6 +49,14 @@ jobs:
         run: dotnet .build/desktop/bin/Release/net10.0-windows10.0.19041.0/Notchscribe.Desktop.dll --test-transcript
       - name: Check recorded tracks, consent and speaker recognition
         run: dotnet .build/desktop/bin/Release/net10.0-windows10.0.19041.0/Notchscribe.Desktop.dll --test-windows-recording
+      - name: Check process loopback with an isolated window
+        timeout-minutes: 2
+        run: |
+          foreach ($service in 'AudioEndpointBuilder', 'Audiosrv') {
+            if ((Get-Service $service).StartType -eq 'Disabled') { Set-Service $service -StartupType Manual }
+            Start-Service $service
+          }
+          dotnet .build/desktop/bin/Release/net10.0-windows10.0.19041.0/Notchscribe.Desktop.dll --test-process-audio
       - name: Transcribe synthetic speech with the local Windows runtime
         shell: powershell
         timeout-minutes: 12

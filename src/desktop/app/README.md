@@ -124,6 +124,11 @@ Passing a second argument with a test directory containing a synthetic 16 kHz mo
 `speech.wav` also downloads and checks the models there and tests the native speech runtime.
 The optional `italian.wav` fixture exercises Italian. These tests do not access a live device.
 
+On Windows, `dotnet run --project src/desktop/app -c Release --no-build -- --test-process-audio`
+starts a temporary test window and opens process loopback for that child only. With a playback
+device, it plays two quiet tones and verifies isolation. Without one it checks activation only.
+It never opens the microphone or saves audio.
+
 On a Windows PC, play synthetic speech through the default output while speaking into a headset.
 Check the two meters, mute only the microphone, hide and reopen the panel, then stop. Listen to
 the separate tracks and compare their timestamps with a marker. Repeat with a clean test display
@@ -268,7 +273,8 @@ from the GDI, Windows Graphics Capture and WASAPI implementation on Windows.
 preview. [WindowsSpeech](platform/WindowsSpeech.cs) reads the growing WAV files with
 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), Silero VAD, Whisper Tiny and optional
 WeSpeaker embeddings. [WindowsFinal](platform/WindowsFinal.cs) optionally decodes overlapping
-windows of audio with Parakeet and sends timed words to the shared grouping logic.
+windows of audio with Parakeet, looks for pauses near their boundaries and sends timed
+words to the shared grouping logic.
 The [Swift bridge](../bridge/WindowsReview.swift) reuses the voice library,
 speaker matching, review and Markdown writer. Only explicit assistant actions use the [Windows launcher](../bridge/WindowsAgents.swift).
 

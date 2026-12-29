@@ -84,9 +84,21 @@ internal static class WindowsRecordingTests
             await People("peopleRename", "Test Speaker", "New Speaker");
             Check((await People("peopleForget", "New Speaker")).GetProperty("people").GetArrayLength() == 0, "rename and forget");
             Check(!paths.Models.Installed, "no automatic model download");
-            Check(!WindowsFinal.Merge([], null, 0, true, false).Any(), "silent segment without timestamps");
-            var left = WindowsFinal.Merge(["▁lead", "ing", "▁duplicate"], [1f, 1.08f, 14.4f], 0, false, false);
-            var right = WindowsFinal.Merge(["▁early", "▁later"], [0.4f, 1.2f], 207360, true, true);
+            Check(!WindowsFinal.Merge([], null, 0, false, 0, long.MaxValue).Any(), "silent segment without timestamps");
+            const int frame = 1280, pause = 150 * frame, goal = 162 * frame;
+            string path = Path.Combine(root.FullName, "boundary.wav");
+            using (var wav = new WaveFileWriter(path, new WaveFormat(16000, 16, 1)))
+            {
+                var samples = Enumerable.Repeat((byte)30, 375 * frame * 2).ToArray();
+                Array.Clear(samples, (pause - frame) * 2, 4 * frame);
+                wav.Write(samples, 0, samples.Length);
+            }
+            using var input = new WaveFileReader(path);
+            Check(WindowsFinal.Next(input, 0, goal) == pause && WindowsFinal.Next(input, pause, goal * 2) == goal * 2,
+                "prefer a pause, return to the nominal stride on continuous audio");
+            const long cut = (pause + 187 * frame) / 2;
+            var left = WindowsFinal.Merge(["▁lead", "ing", "▁duplicate"], [1f, 1.08f, 13.7f], 0, false, 0, cut);
+            var right = WindowsFinal.Merge(["▁early", "▁later"], [1.4f, 1.5f], pause, true, cut, long.MaxValue);
             Check(left.Single().Text == "leading" && right.Single() is { Text: "later", Mic: true },
                 "whole words on either side of the final transcript overlap");
             await CheckSourcesAndSpeech(paths, review);

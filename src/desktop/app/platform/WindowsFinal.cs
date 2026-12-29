@@ -9,8 +9,8 @@ internal static class WindowsFinal
 {
     internal record Word(string Text, double Start, double End, bool Mic);
     const int Rate = WindowsTrack.Rate;
-    // The Mac decoder uses 187 encoder frames (80 ms each), with 2 s of context.
-    const int Window = 187 * 1280, Step = Window - Rate * 2;
+    // As on Mac, use 187 encoder frames of 80 ms and target 2 s of context.
+    const int Frame = 1280, Window = 187 * Frame, Step = Window - Rate * 2;
     static readonly SemaphoreSlim Decoder = new(1, 1);
 
     internal static Word[] Read(string folder, WindowsModels models)
@@ -36,6 +36,35 @@ internal static class WindowsFinal
         finally { Decoder.Release(); }
     }
 
+    // Search on the encoder grid. Prefer a quiet pause within four seconds,
+    // then a local dip within half a second. Always keep six frames of overlap.
+    // The nominal stride stays fixed so an early pause cannot accumulate drift.
+    internal static long Next(WaveFileReader wave, long previous, long goal)
+    {
+        long length = wave.Length / 2;
+        long lo = Math.Max(previous + Frame, goal - 50 * Frame);
+        long hi = Math.Min(Math.Min(length - 1, previous + Window - 6 * Frame), goal + 50 * Frame);
+        long offset = lo - Frame;
+        wave.Position = offset * 2;
+        var samples = new float[Math.Min(length, hi + Frame) - offset];
+        if (wave.ToSampleProvider().Read(samples, 0, samples.Length) != samples.Length) throw new EndOfStreamException();
+        var energy = new List<(long Pos, double Power)>();
+        for (long pos = lo; pos <= hi; pos += Frame)
+        {
+            double sum = 0;
+            int first = (int)(pos - lo), end = Math.Min(first + 2 * Frame, samples.Length);
+            for (int j = first; j < end; j++) sum += samples[j] * samples[j];
+            energy.Add((pos, sum / (end - first)));
+        }
+        foreach (var (radius, ratio) in new[] { (50, 0.05), (6, 0.35) })
+        {
+            var ranked = energy.Where(e => Math.Abs(e.Pos - goal) <= radius * Frame).OrderBy(e => e.Power).ToArray();
+            if (ranked.Length > 0 && ranked[0].Power <= ranked[ranked.Length / 2].Power * ratio)
+                return ranked[0].Pos;
+        }
+        return Math.Min(goal, hi);
+    }
+
     static IEnumerable<Word> Track(OfflineRecognizer engine, string path, bool mic)
     {
         using var wav = new WaveFileReader(path);
@@ -43,25 +72,29 @@ internal static class WindowsFinal
             throw new InvalidDataException();
         var source = wav.ToSampleProvider();
         long length = wav.Length / 2;
-        for (long offset = 0; offset < length; offset += Step)
+        long offset = 0, accept = 0;
+        for (long goal = Step; offset < length; goal += Step)
         {
             wav.Position = offset * 2;
             var samples = new float[Math.Min(Window, length - offset)];
             if (source.Read(samples, 0, samples.Length) != samples.Length) throw new EndOfStreamException();
             bool last = offset + Window >= length;
+            long next = last ? length : Next(wav, offset, goal);
+            long cut = last ? long.MaxValue : (offset + Window + next) / 2;
             if (samples.Any(x => Math.Abs(x) > 0.001f))
             {
                 using var stream = engine.CreateStream();
                 stream.AcceptWaveform(Rate, samples);
                 engine.Decode(stream);
                 var result = stream.Result;
-                foreach (var word in Merge(result.Tokens, result.Timestamps, offset, last, mic)) yield return word;
+                foreach (var word in Merge(result.Tokens, result.Timestamps, offset, mic, accept, cut)) yield return word;
             }
-            if (last) yield break;
+            offset = next;
+            accept = cut;
         }
     }
 
-    internal static IEnumerable<Word> Merge(string[] tokens, float[]? times, long offset, bool last, bool mic)
+    internal static IEnumerable<Word> Merge(string[] tokens, float[]? times, long offset, bool mic, long accept, long cut)
     {
         // sherpa returns null timestamps for chunks with no decoded speech.
         if (tokens.Length == 0) return [];
@@ -76,7 +109,6 @@ internal static class WindowsFinal
             else words[^1] = words[^1] with { Text = words[^1].Text + token, End = start + 0.08 };
         }
         // Split the overlap at its midpoint, never in the middle of a word.
-        return words.Where(w => w.Text.Length != 0 && (offset == 0 || w.Start >= offset / (double)Rate + 1)
-            && (last || w.Start < (offset + Window) / (double)Rate - 1));
+        return words.Where(w => w.Text.Length != 0 && w.Start >= accept / (double)Rate && w.Start < cut / (double)Rate);
     }
 }

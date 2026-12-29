@@ -11,6 +11,9 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+#if WINDOWS
+        if (args is ["--test-process-audio"]) { Task.Run(ProcessAudioTests.Run).GetAwaiter().GetResult(); return 0; }
+#endif
         if (args is ["--test-windows-recording"] or ["--test-windows-recording", _])
         {
             WindowsRecordingTests.Run(args.ElementAtOrDefault(1)).GetAwaiter().GetResult();
@@ -35,6 +38,14 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+#if WINDOWS
+            if (desktop.Args is ["--test-tone-window"])
+            {
+                ProcessAudioTests.Fixture(desktop);
+                base.OnFrameworkInitializationCompleted();
+                return;
+            }
+#endif
             if (desktop.Args is ["--test-preview", var destination] && OperatingSystem.IsMacOS())
                 MonitorTest.Run(desktop, destination);
             else if (desktop.Args is ["--test-record-controls"])
