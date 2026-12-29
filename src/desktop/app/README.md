@@ -71,12 +71,15 @@ Use headphones to keep the microphone from picking up the call a second time.
    higher-precision files (about 73 MB). The previous model still works if you skip or
    interrupt the upgrade. Live captions still use Whisper Tiny. With Parakeet installed,
    new final transcripts use an extra pass over both tracks after you stop. This takes
-   longer and can change the wording. Final transcription filters matching phrases that
-   trail playback on the microphone. This does not change the WAVs or cancel echo in live audio.
+   longer and can change the wording. On the microphone track, the final pass checks for
+   speech before raising quiet sections. It also checks for short replies and filters
+   matching phrases that trail playback. The original WAV files and live captions stay
+   unchanged. A distant voice or background conversation can still be missed or misheard.
 4. **Recognize voices** is off by default. Enable it only with everyone's explicit consent for
    this call. During capture the two channels appear as **You** and **Call**. The final transcript
-   groups call-side speech and looks for known voices locally. Short or overlapping speech can
-   remain unassigned or be grouped incorrectly. With consent, new visual recordings also
+   groups call-side speech and looks for known voices locally. With Parakeet, words without
+   a clear speaker nearby stay under **Call**, including words during overlapping turns.
+   Speaker changes within a turn can still be missed. With consent, new visual recordings also
    use [Tesseract](https://github.com/charlesw/tesseract) locally on up to 150 sampled snapshots
    after Stop. The shared Teams outline and Meet badge detectors look for repeated speaker
    labels. Check names before using the transcript. No full OCR text is saved or sent to an agent.
@@ -129,7 +132,9 @@ Passing a second argument with a test directory containing a synthetic 16 kHz mo
 The optional `italian.wav` fixture exercises Italian. Include `speech.txt` or `italian.txt`
 beside the corresponding WAV to check the final words against the script. The test ignores
 case and punctuation and allows up to 10 word edits per 100 reference words. It reports
-only counts. These tests do not access a live device.
+only counts. It repeats the same check with the speech attenuated on the microphone
+track between a hum and a stretch of hiss, checks the timestamps and verifies that the
+microphone file was preserved. These tests do not access a live device.
 
 On Windows, `dotnet run --project src/desktop/app -c Release --no-build -- --test-process-audio`
 starts a temporary test window and opens process loopback for that child only. With a playback
@@ -282,7 +287,11 @@ preview. [WindowsSpeech](platform/WindowsSpeech.cs) reads the growing WAV files 
 WeSpeaker embeddings. [WindowsFinal](platform/WindowsFinal.cs) optionally decodes overlapping
 windows of audio with Parakeet. It looks for pauses, then matches words near each cut on
 the same track to compensate for small timestamp shifts. If there is no reliable match,
-it splits at the midpoint of the overlap. The shared grouping logic receives timed words.
+it splits at the midpoint of the overlap. [WindowsMicrophone](platform/WindowsMicrophone.cs)
+uses the verified Silero model on temporary audio buffers. It checks for level changes
+and speech before applying gain. The shared grouping logic receives timed words. Windows
+assigns call words to a single overlapping speaker or, in a gap, to a single speaker
+within 240 ms. Other words keep the generic track label.
 The [Swift bridge](../bridge/WindowsReview.swift) reuses the voice library,
 speaker matching, review and Markdown writer. Only explicit assistant actions use the [Windows launcher](../bridge/WindowsAgents.swift).
 

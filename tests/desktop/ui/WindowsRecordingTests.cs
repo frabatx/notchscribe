@@ -97,6 +97,7 @@ internal static class WindowsRecordingTests
             Check(WindowsFinal.Next(input, 0, goal) == pause && WindowsFinal.Next(input, pause, goal * 2) == goal * 2,
                 "prefer a pause, return to the nominal stride on continuous audio");
             CheckOverlap();
+            CheckQuietReplies();
             CheckModelUpgrade(Path.Combine(root.FullName, "upgrade"));
             await CheckSourcesAndSpeech(paths, review);
             if (fixture != null) await TestModels(paths, fixture);
@@ -124,6 +125,26 @@ internal static class WindowsRecordingTests
         Check(upgraded is { MixedPrecision: true } && upgraded.FinalDecoder == models["decoder.onnx"] &&
             previous!.FinalJoiner == models["joiner.int8.onnx"], "snapshot the decoder pair for each transcription");
         Check(!upgraded!.Verified() && !previous!.Verified(), "reject corrupted files before decoding");
+        Touch(WindowsModels.Vad);
+        Check(upgraded.VerifiedVad == null, "never load an unverified voice detector");
+    }
+
+    static void CheckQuietReplies()
+    {
+        const int rate = WindowsTrack.Rate;
+        var samples = new float[2 * rate];
+        var first = new WindowsFinal.Word("Thank", 301.0, 301.2, true);
+        var second = new WindowsFinal.Word("you", 301.4, 301.6, true);
+        const long offset = 300L * rate;
+        samples[0] = 0.06f;
+        Check(!WindowsMicrophone.ShortReply(samples, offset, [first]), "a distant click cannot support a word");
+        samples[rate] = -0.035f;
+        Check(WindowsMicrophone.ShortReply(samples, offset, [first]) &&
+            !WindowsMicrophone.ShortReply(samples, offset, [first, second]), "each reply needs local audio");
+        samples[rate * 3 / 2] = 0.04f;
+        Check(WindowsMicrophone.ShortReply(samples, offset, [first, second]) &&
+            !WindowsMicrophone.ShortReply(samples, offset, [first, second, second]),
+            "preserve a short reply without admitting an unsupported phrase");
     }
 
     static void CheckOverlap()
@@ -211,6 +232,30 @@ internal static class WindowsRecordingTests
             turns = new object[] { remote, local } });
         var text = File.ReadAllText(Path.Combine(untimed, "transcript.md"));
         Check(text.Contains("**Alex Miller**") && !text.Contains("**You**"), "repeated tile votes and exact Whisper echo");
+        var other = new byte[1024];
+        BitConverter.GetBytes(1f).CopyTo(other, sizeof(float));
+        var second = new { mic = false, start = 5d, duration = 4, text = "Another voice", vector = other };
+        var timed = Create(true);
+        WindowsFinal.Word[] turnWords = [
+            new("First", 1, 1.1, false), new("Together", 5.2, 5.3, false),
+            new("Yes", 5.4, 5.5, true), new("Second", 8, 8.1, false), new("Later", 15, 15.1, false)
+        ];
+        await review.Run(new { action = "transcribe", session = Path.GetFileName(timed), duration = 16, screen,
+            turns = new object[] { remote, local, second }, words = turnWords });
+        using (var engine = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(timed, "engine.json"))))
+        {
+            var labels = engine.RootElement.GetProperty("utterances").EnumerateArray()
+                .Select(u => u.GetProperty("speaker").GetString()).ToArray();
+            Check(labels.SequenceEqual(["S1", "output", "M1", "S2", "output"]) &&
+                  File.ReadAllText(Path.Combine(timed, "transcript.md")).Contains("**Alex Miller**"),
+                "preserve named and local words, leave overlapped and distant speech on Call");
+        }
+        var unverified = Create(true);
+        var shortReply = new { mic = false, start = 1.9, duration = 0.3, text = "OK" };
+        await review.Run(new { action = "transcribe", session = Path.GetFileName(unverified), duration = 7, screen,
+            turns = new object[] { remote, shortReply } });
+        Check(!File.ReadAllText(Path.Combine(unverified, "transcript.md")).Contains("**Alex Miller**"),
+            "a tile shown during another unrecognized reply cannot vote for a voice");
         foreach (double lag in new[] { 0.12, -0.12, 0, 1.5 })
         {
             var folder = Create(false);
@@ -467,6 +512,7 @@ internal static class WindowsRecordingTests
             {
                 var (errors, count) = WordErrors(File.ReadAllText(reference), string.Join(" ", words.Select(w => w.Text)));
                 Check(count > 0 && errors * 10 <= count, $"{locale} synthetic transcript, {errors} edits for {count} words");
+                CheckQuietMicrophone(folder, bytes, models, locale, File.ReadAllText(reference));
             }
             var bridge = new WindowsReviewService(paths);
             var saved = await bridge.Run(new { action = "transcribe", session = Path.GetFileName(folder), words,
@@ -475,6 +521,37 @@ internal static class WindowsRecordingTests
             Check(saved.GetProperty("state").GetString() == "ready" && text.Contains("Parakeet v3") && text.Contains("FP32") &&
                 text.Contains(words[1].Text) && text.Contains("**Call**"), "final local transcript through Swift");
         }
+    }
+
+    static void CheckQuietMicrophone(string folder, byte[] bytes, WindowsModels models, string locale, string reference)
+    {
+        const int rate = WindowsTrack.Rate;
+        var speech = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, short>(bytes);
+        float peak = 0;
+        foreach (var sample in speech) peak = Math.Max(peak, Math.Abs((int)sample));
+        Check(peak > 0, "non-empty reference speech");
+        var quiet = new float[speech.Length + 36 * rate];
+        var random = new Random(42);
+        for (int i = 0; i < quiet.Length; i++)
+        {
+            int j = i - 18 * rate;
+            // Quiet speech between a low hum and stationary microphone hiss.
+            quiet[i] = j < 0 ? 0.003f * MathF.Sin(2 * MathF.PI * 60 * i / rate)
+                : j < speech.Length ? speech[j] / peak * 0.002f : (random.NextSingle() - 0.5f) * 0.004f;
+        }
+        var test = Directory.CreateDirectory(Path.Combine(folder, "quiet")).FullName;
+        string mic = Path.Combine(test, "mic.wav");
+        using (var input = new WaveFileWriter(mic, new WaveFormat(rate, 16, 1)))
+            input.WriteSamples(quiet, 0, quiet.Length);
+        using (var output = new WaveFileWriter(Path.Combine(test, "call.wav"), new WaveFormat(rate, 16, 1)))
+            output.WriteSamples(new float[quiet.Length], 0, quiet.Length);
+        var original = File.ReadAllBytes(mic);
+        var words = WindowsFinal.Read(test, models.Final);
+        var (errors, count) = WordErrors(reference, string.Join(" ", words.Select(w => w.Text)));
+        Check(count > 0 && errors * 10 <= count, $"{locale} quiet microphone, {errors} edits for {count} words");
+        double end = 18 + speech.Length / (double)rate;
+        Check(words.All(w => w.Mic && w.Start >= 17.5 && w.Start <= end + 0.5) &&
+            File.ReadAllBytes(mic).SequenceEqual(original), "no words from hum or hiss and original PCM preserved");
     }
 
     // Measure substitutions, omissions and insertions without printing transcript text.

@@ -120,9 +120,10 @@ struct WindowsReview: Decodable {
         }
         // Never give the entire unclustered "Call" track one person's name.
         // Require independent votes, and leave ties and overlapping speakers anonymous.
-        let remoteVoices = spans.filter { prints[$0.speaker] != nil }
+        let remote = spans.filter { $0.speaker != "M1" }
+        let remoteVoices = remote.filter { prints[$0.speaker] != nil }
         let votes = samples.filter { sample in
-            remoteVoices.lazy.filter { $0.start <= sample.time && sample.time <= $0.end }.prefix(2).count == 1
+            remote.lazy.filter { $0.start <= sample.time && sample.time <= $0.end }.prefix(2).count == 1
         }
         var names = nameVoices(turns: remoteVoices, samples: votes, recorderOnOwnTrack: true, minShare: 0.6)
         if labels.contains("M1") { names["M1"] = VoiceName(name: "You", basis: .ownMicrophone, votes: 0, observed: 0) }
@@ -142,17 +143,19 @@ struct WindowsReview: Decodable {
         var timed: [Word] = []
         if let words {
             guard words.allSatisfy({ $0.start >= 0 && $0.end >= $0.start && $0.end < 86401 }) else { throw Failure.invalid }
-            let remote = spans.filter { $0.speaker != "M1" }
             let ordered = words.sorted { $0.start < $1.start }
             let call = ordered.filter { !$0.mic }.map { Word(text: $0.text, start: $0.start, end: $0.end) }
             let mic = ordered.filter(\.mic).map { Word(text: $0.text, start: $0.start, end: $0.end) }
             let cleaned = info.headphones ? mic : removeEcho(micWords: mic, callWords: call, window: 0.45, minimumRun: 3)
             let own = cleaned.map { (word: $0, speaker: "M1") }
-            let others = remote.isEmpty ? call.map { (word: $0, speaker: "output") } : assignSpeakers(words: call, turns: remote)
+            // Allow the 200 ms pre-roll plus half an encoder frame of timestamp rounding.
+            let others = assignSpeakers(words: call, turns: remote, policy: .supported(maxGap: 0.24, fallback: "output"))
             let labeled = (others + own).sorted { $0.word.start < $1.word.start }
             if !own.isEmpty { names["M1"] = VoiceName(name: "You", basis: .ownMicrophone, votes: 0, observed: 0) }
             else { names.removeValue(forKey: "M1") }
-            if remote.isEmpty && !call.isEmpty { names["output"] = VoiceName(name: "Call", basis: .systemAudio, votes: 0, observed: 0) }
+            if others.contains(where: { $0.speaker == "output" }) {
+                names["output"] = VoiceName(name: "Call", basis: .systemAudio, votes: 0, observed: 0)
+            }
             timed = labeled.map(\.word)
             speech = groupUtterances(labeled)
         } else {

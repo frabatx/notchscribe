@@ -11,6 +11,18 @@ internal static class WindowsSpeech
     internal record Turn(double Start, double Duration, bool Mic, string Text, float[]? Vector);
     const int Rate = WindowsTrack.Rate;
 
+    internal static VadModelConfig Detection(string model)
+    {
+        var vad = new VadModelConfig();
+        vad.SileroVad.Model = model;
+        vad.SileroVad.MinSilenceDuration = 0.48f;
+        vad.SileroVad.MinSpeechDuration = 0.25f;
+        vad.SileroVad.MaxSpeechDuration = 9;
+        vad.SileroVad.WindowSize = 512;
+        vad.SampleRate = Rate;
+        return vad;
+    }
+
     internal static Turn[] Read(string folder, WindowsModels models, string locale, bool recognize,
         Func<bool>? recording = null, Action<TranscriptLine[]>? captions = null, CancellationToken cancel = default)
     {
@@ -30,13 +42,7 @@ internal static class WindowsSpeech
             Model = models[Speaker], NumThreads = 2, Provider = "cpu"
         }) : null;
 
-        var vad = new VadModelConfig();
-        vad.SileroVad.Model = models[Vad];
-        vad.SileroVad.MinSilenceDuration = 0.48f;
-        vad.SileroVad.MinSpeechDuration = 0.25f;
-        vad.SileroVad.MaxSpeechDuration = 9;
-        vad.SileroVad.WindowSize = 512;
-        vad.SampleRate = Rate;
+        var vad = Detection(models[Vad]);
         var turns = new List<Turn>();
         void Decode(bool mic, SpeechSegment speech, float[] lead)
         {

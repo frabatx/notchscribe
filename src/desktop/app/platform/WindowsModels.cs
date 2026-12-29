@@ -11,6 +11,8 @@ internal sealed class WindowsModels(string directory, SpeechPack pack = SpeechPa
     const string Release = "https://github.com/k2-fsa/sherpa-onnx/releases/download/";
     internal const string Encoder = "tiny-encoder.int8.onnx", Decoder = "tiny-decoder.int8.onnx",
         Tokens = "tiny-tokens.txt", Vad = "silero_vad.onnx", Speaker = "speaker.onnx";
+    const string VadHash = "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6";
+    internal string? VerifiedVad => Matches(this[Vad], VadHash) ? this[Vad] : null;
 
     const string Parakeet = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/1b9656b62082e659d631466eedad15e7fa75b2e0/";
     const string Full = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3/resolve/af7aa55bc3d5b541b3de3d9fe60d4da1b11c1313/";
@@ -46,7 +48,7 @@ internal sealed class WindowsModels(string directory, SpeechPack pack = SpeechPa
         (Encoder, Whisper + Encoder, "d24fb083ae3b1041fc24e97971d60e280c9342201fbb67b0ab428a8b4a51a434", 12937772),
         (Decoder, Whisper + Decoder, "d2fece8dd42771f1df975c6c0445770d0c292bf7547c2cae04a6c0cc57540925", 89855401),
         (Tokens, Whisper + Tokens, "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126", 816730),
-        (Vad, Release + "asr-models/" + Vad, "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6", 643854),
+        (Vad, Release + "asr-models/" + Vad, VadHash, 643854),
         (Speaker, Release + "speaker-recongition-models/wespeaker_en_voxceleb_resnet34.onnx",
             "6928c40c3b5c695352998c261cb6f2250c4e52a991e324c0f63c2e10fe7c31f8", 26534404)
     ];

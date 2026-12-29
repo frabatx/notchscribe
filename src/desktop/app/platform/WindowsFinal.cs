@@ -29,8 +29,10 @@ internal static class WindowsFinal
             config.ModelConfig.Transducer.Joiner = models.FinalJoiner;
             config.ModelConfig.ModelType = "nemo_transducer";
             using var engine = new OfflineRecognizer(config);
-            return Track(engine, Path.Combine(folder, "call.wav"), false)
-                .Concat(Track(engine, Path.Combine(folder, "mic.wav"), true))
+            using var detector = models.VerifiedVad is { } vad
+                ? new VoiceActivityDetector(WindowsSpeech.Detection(vad), 24) : null;
+            return Track(engine, Path.Combine(folder, "call.wav"), false, null)
+                .Concat(Track(engine, Path.Combine(folder, "mic.wav"), true, detector))
                 .OrderBy(w => w.Start).ToArray();
         }
         finally { Decoder.Release(); }
@@ -65,7 +67,7 @@ internal static class WindowsFinal
         return Math.Min(goal, hi);
     }
 
-    static IEnumerable<Word> Track(OfflineRecognizer engine, string path, bool mic)
+    static IEnumerable<Word> Track(OfflineRecognizer engine, string path, bool mic, VoiceActivityDetector? detector)
     {
         using var wav = new WaveFileReader(path);
         if (wav.WaveFormat is not { SampleRate: Rate, Channels: 1, BitsPerSample: 16, Encoding: WaveFormatEncoding.Pcm })
@@ -82,6 +84,7 @@ internal static class WindowsFinal
             bool last = offset + Window >= length;
             long next = last ? length : Next(wav, offset, goal);
             Word[] current = [];
+            bool supported = detector == null || WindowsMicrophone.Prepare(samples, detector);
             if (samples.Any(x => Math.Abs(x) > 0.001f))
             {
                 using var stream = engine.CreateStream();
@@ -89,6 +92,7 @@ internal static class WindowsFinal
                 engine.Decode(stream);
                 var result = stream.Result;
                 current = Words(result.Tokens, result.Timestamps, offset, mic);
+                if (!supported && !WindowsMicrophone.ShortReply(samples, offset, current)) current = [];
             }
             // Hold one window until its neighbour is available. The same
             // spoken word can fall on opposite sides of the time cutoff.

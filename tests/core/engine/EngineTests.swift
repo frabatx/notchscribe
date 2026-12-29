@@ -25,6 +25,21 @@ import Testing
         #expect(assignSpeakers(words: words, turns: turns).map(\.speaker) == ["S2"])
     }
 
+    @Test func sparseTurnsNeedUnambiguousTiming() {
+        let turns = [
+            SpeakerTurn(speaker: "A", start: 1, end: 2), SpeakerTurn(speaker: "B", start: 2.3, end: 4),
+            SpeakerTurn(speaker: "A", start: 3, end: 3.4), SpeakerTurn(speaker: "B", start: 3.6, end: 4.1),
+        ]
+        let words = [0.0, 0.8, 1.5, 2.1, 2.32, 3.16, 3.7, 4.22, 42].map {
+            Word(text: "word", start: $0, end: $0 + 0.08)
+        }
+        let policy = SpeakerAssignment.supported(maxGap: 0.24, fallback: "call")
+        let result = assignSpeakers(words: words, turns: turns.reversed(), policy: policy)
+        #expect(result.map(\.speaker) == ["call", "A", "A", "call", "B", "call", "B", "B", "call"])
+        #expect(result.map(\.word) == words)
+        #expect(assignSpeakers(words: words, turns: [], policy: policy).allSatisfy { $0.speaker == "call" })
+    }
+
     @Test func utterancesSplitOnVoiceChangeAndLongPauses() {
         let labeled: [(word: Word, speaker: String)] = [
             (Word(text: "a", start: 0, end: 0.5), "S1"), (Word(text: "b", start: 0.6, end: 1), "S1"),

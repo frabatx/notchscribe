@@ -44,26 +44,49 @@ public func mergeTokensIntoWords(_ tokens: [TimedToken]) -> [Word] {
     return words
 }
 
-/// Gives each word to the voice whose turn overlaps it most, or to the nearest turn if none does.
-public func assignSpeakers(words: [Word], turns: [SpeakerTurn]) -> [(word: Word, speaker: String)] {
+public enum SpeakerAssignment {
+    case nearest
+    /// With sparse voice samples a distant turn is unreliable. Keep ambiguous words on the track.
+    case supported(maxGap: Double, fallback: String)
+}
+
+/// Words and turns are on the same track. Words arrive in chronological order.
+public func assignSpeakers(
+    words: [Word], turns: [SpeakerTurn], policy: SpeakerAssignment = .nearest
+) -> [(word: Word, speaker: String)] {
     let turns = turns.sorted { $0.start < $1.start }
-    guard !turns.isEmpty else { return words.map { ($0, "?") } }
+    let radius: Double
+    let fallback: String?
+    switch policy {
+    case .nearest: (radius, fallback) = (30, nil)
+    case let .supported(maxGap, label): (radius, fallback) = (max(0, maxGap), label)
+    }
+    guard !turns.isEmpty else { return words.map { ($0, fallback ?? "?") } }
 
     var first = 0  // turns before this index end before the current word starts
     return words.map { word in
-        while first < turns.count - 1 && turns[first].end < word.start - 30 { first += 1 }
+        while first < turns.count - 1 && turns[first].end < word.start - radius { first += 1 }
 
         var best: (overlap: Double, distance: Double, speaker: String) = (0, .infinity, turns[first].speaker)
+        var ambiguous = false
         var index = first
-        while index < turns.count && turns[index].start <= word.end + 30 {
+        while index < turns.count && turns[index].start <= word.end + radius {
             let turn = turns[index]
             let overlap = min(word.end, turn.end) - max(word.start, turn.start)
             let distance = max(turn.start - word.end, word.start - turn.end, 0)
+            if fallback != nil {
+                // A direct overlap takes priority over nearby turns. If two
+                // different voices overlap, a word timestamp cannot separate them.
+                if overlap > 0 && best.overlap == 0 { ambiguous = false }
+                else if (overlap > 0) == (best.overlap > 0) && distance <= radius &&
+                    best.distance <= radius && best.speaker != turn.speaker { ambiguous = true }
+            }
             if overlap > best.overlap || (best.overlap <= 0 && overlap <= 0 && distance < best.distance) {
                 best = (max(overlap, 0), distance, turn.speaker)
             }
             index += 1
         }
+        if let fallback, ambiguous || best.distance > radius { return (word, fallback) }
         return (word, best.speaker)
     }
 }
