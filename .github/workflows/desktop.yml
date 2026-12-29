@@ -70,7 +70,9 @@ jobs:
           $dir = New-Item -ItemType Directory -Path .build/desktop/speech
           $format = [System.Speech.AudioFormat.SpeechAudioFormatInfo]::new(16000, 'Sixteen', 'Mono')
           $synth.SetOutputToWaveFile((Join-Path $dir.FullName 'speech.wav'), $format)
-          $synth.Speak('The meeting will start tomorrow morning. We need to check the microphone before the meeting.')
+          $text = 'The meeting will start tomorrow morning. We need to check the microphone before the meeting. Please send the full report to the team after lunch. The customer asked for more time to review the plan. We will meet again on Friday to discuss the next steps. Thank you for your help.'
+          Set-Content -Path (Join-Path $dir.FullName 'speech.txt') -Value $text -Encoding UTF8
+          $synth.Speak($text)
           $synth.Dispose()
           dotnet .build/desktop/bin/Release/net10.0-windows10.0.19041.0/Notchscribe.Desktop.dll --test-windows-recording $dir.FullName
           if ($LASTEXITCODE -ne 0) { throw 'Local speech check failed' }

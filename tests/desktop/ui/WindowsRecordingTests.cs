@@ -84,7 +84,7 @@ internal static class WindowsRecordingTests
             await People("peopleRename", "Test Speaker", "New Speaker");
             Check((await People("peopleForget", "New Speaker")).GetProperty("people").GetArrayLength() == 0, "rename and forget");
             Check(!paths.Models.Installed, "no automatic model download");
-            Check(!WindowsFinal.Merge([], null, 0, false, 0, long.MaxValue).Any(), "silent segment without timestamps");
+            Check(WindowsFinal.Words([], null, 0, false).Length == 0, "silent segment without timestamps");
             const int frame = 1280, pause = 150 * frame, goal = 162 * frame;
             string path = Path.Combine(root.FullName, "boundary.wav");
             using (var wav = new WaveFileWriter(path, new WaveFormat(16000, 16, 1)))
@@ -96,16 +96,60 @@ internal static class WindowsRecordingTests
             using var input = new WaveFileReader(path);
             Check(WindowsFinal.Next(input, 0, goal) == pause && WindowsFinal.Next(input, pause, goal * 2) == goal * 2,
                 "prefer a pause, return to the nominal stride on continuous audio");
-            const long cut = (pause + 187 * frame) / 2;
-            var left = WindowsFinal.Merge(["▁lead", "ing", "▁duplicate"], [1f, 1.08f, 13.7f], 0, false, 0, cut);
-            var right = WindowsFinal.Merge(["▁early", "▁later"], [1.4f, 1.5f], pause, true, cut, long.MaxValue);
-            Check(left.Single().Text == "leading" && right.Single() is { Text: "later", Mic: true },
-                "whole words on either side of the final transcript overlap");
+            CheckOverlap();
+            CheckModelUpgrade(Path.Combine(root.FullName, "upgrade"));
             await CheckSourcesAndSpeech(paths, review);
             if (fixture != null) await TestModels(paths, fixture);
             Console.WriteLine("PASS");
         }
         finally { root.Delete(true); }
+    }
+
+    static void CheckModelUpgrade(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        var models = new WindowsModels(folder);
+        void Touch(string file) => File.WriteAllBytes(models[file], []);
+        Touch("encoder.int8.onnx");
+        Touch("tokens.txt");
+        Touch("decoder.onnx");
+        Touch("joiner.int8.onnx");
+        Check(models.InstalledFinal == null, "never mix files from incomplete decoder pairs");
+        Touch("decoder.int8.onnx");
+        var previous = models.InstalledFinal;
+        Check(previous is { MixedPrecision: false } && previous.FinalDecoder == models["decoder.int8.onnx"],
+            "partial upgrade keeps the installed INT8 pair available");
+        Touch("joiner.onnx");
+        var upgraded = models.InstalledFinal;
+        Check(upgraded is { MixedPrecision: true } && upgraded.FinalDecoder == models["decoder.onnx"] &&
+            previous!.FinalJoiner == models["joiner.int8.onnx"], "snapshot the decoder pair for each transcription");
+        Check(!upgraded!.Verified() && !previous!.Verified(), "reject corrupted files before decoding");
+    }
+
+    static void CheckOverlap()
+    {
+        static WindowsFinal.Word W(string text, double start) => new(text, start, start + 0.08, false);
+        static string Join(WindowsFinal.Word[] left, WindowsFinal.Word[] right)
+        {
+            var (keep, skip) = WindowsFinal.Align(left, right, 10);
+            return string.Join(" ", left.Take(keep).Concat(right.Skip(skip)).Select(w => w.Text));
+        }
+        var first = WindowsFinal.Words(["▁lead", "ing", "▁earlier"], [1f, 1.08f, 10.1f], 0, false);
+        var second = WindowsFinal.Words(["▁later", "▁word"], [0.8f, 1.3f], 9 * 16000, false);
+        Check(Join(first, second) == "leading word", "unmatched windows fall back to whole words at the midpoint");
+        Check(Join([W("possiamo", 9.5), W("modificare,", 9.92)], [W("Modificare", 10.16), W("dopo", 10.7)]) ==
+              "possiamo Modificare dopo", "timestamp drift does not duplicate a word");
+        Check(Join([W("do", 9.5), W("not", 10.08)], [W("not", 9.84), W("send", 10.3)]) ==
+              "do not send", "timestamp drift does not drop a negation");
+        Check(Join([W("no", 9.72), W("no", 10.1)], [W("No", 9.8), W("no", 10.18)]) ==
+              "no no", "preserve a deliberate repetition");
+        Check(Join([W("no", 9.76), W("no", 10.1)], [W("no", 9.95), W("no", 10.35)]) ==
+              "no no", "match the same occurrence even when the other one is closer");
+        Check(Join([W("yes", 9.6)], [W("yes", 10.4)]) == "yes yes", "distinct occurrences outside the drift limit");
+        Check(Join([], [W("start", 10.2)]) == "start" && Join([W("end", 9)], []) == "end",
+            "speech next to a silent window");
+        Check(WindowsFinal.Align([W("go", 9.9)], [W("go", 10.1) with { Mic = true }], 10) == (1, 0),
+            "different speakers on separate tracks can say the same word");
     }
 
     static async Task CheckSourcesAndSpeech(WindowsPaths paths, WindowsReviewService review)
@@ -413,21 +457,44 @@ internal static class WindowsRecordingTests
             var turns = await reader;
             Check(caption.Task.IsCompleted && turns.Any(t => t.Text.Length > 2 && t.Vector?.Length == 256) && turns.All(t => !t.Mic),
                 locale + " live and final local speech, embedding, silent microphone");
-            Console.WriteLine(string.Join(" ", turns.Select(t => t.Text)));
             var anonymous = WindowsSpeech.Read(folder, models, locale, false);
             Check(anonymous.Length > 0 && anonymous.All(t => t.Vector == null), "consent off skips speaker extraction");
             var words = WindowsFinal.Read(folder, models.Final);
             Check(words.Length >= 3 && words.All(w => !w.Mic && w.End >= w.Start),
                 locale + " Parakeet word timing and silent microphone");
-            var bridge = new WindowsReviewService(paths);
-            var saved = await bridge.Run(new
+            string reference = Path.ChangeExtension(source, ".txt");
+            if (File.Exists(reference))
             {
-                action = "transcribe", session = Path.GetFileName(folder), words,
-                duration = input.TotalTime.TotalSeconds + 1.5, turns = anonymous
-            });
+                var (errors, count) = WordErrors(File.ReadAllText(reference), string.Join(" ", words.Select(w => w.Text)));
+                Check(count > 0 && errors * 10 <= count, $"{locale} synthetic transcript, {errors} edits for {count} words");
+            }
+            var bridge = new WindowsReviewService(paths);
+            var saved = await bridge.Run(new { action = "transcribe", session = Path.GetFileName(folder), words,
+                mixedPrecision = models.Final.MixedPrecision, duration = input.TotalTime.TotalSeconds + 1.5, turns = anonymous });
             var text = File.ReadAllText(Path.Combine(folder, "transcript.md"));
-            Check(saved.GetProperty("state").GetString() == "ready" && text.Contains("Parakeet v3") &&
+            Check(saved.GetProperty("state").GetString() == "ready" && text.Contains("Parakeet v3") && text.Contains("FP32") &&
                 text.Contains(words[1].Text) && text.Contains("**Call**"), "final local transcript through Swift");
         }
+    }
+
+    // Measure substitutions, omissions and insertions without printing transcript text.
+    static (int Errors, int Count) WordErrors(string reference, string transcript)
+    {
+        static string[] Tokens(string text) => System.Text.RegularExpressions.Regex
+            .Matches(text.Normalize().ToLowerInvariant(), @"[\p{L}\p{N}]+").Select(m => m.Value).ToArray();
+        var original = Tokens(reference);
+        var decoded = Tokens(transcript);
+        int[] row = Enumerable.Range(0, original.Length + 1).ToArray();
+        foreach (var word in decoded)
+        {
+            int previous = row[0]++;
+            for (int i = 1; i < row.Length; i++)
+            {
+                int replace = previous + (word == original[i - 1] ? 0 : 1);
+                previous = row[i];
+                row[i] = Math.Min(replace, 1 + Math.Min(row[i], row[i - 1]));
+            }
+        }
+        return (row[^1], original.Length);
     }
 }

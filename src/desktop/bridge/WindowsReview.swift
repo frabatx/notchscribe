@@ -11,6 +11,7 @@ struct WindowsReview: Decodable {
     let all: Bool?
     let turns: [Turn]?
     let words: [TimedWord]?
+    let mixedPrecision: Bool?
     let screen: ScreenScan?
 
     struct ScreenScan: Decodable {
@@ -174,7 +175,8 @@ struct WindowsReview: Decodable {
             frames: frames.map { Frame(time: $0.time, file: $0.file, lines: []) },
             markers: MeetingPackage.readLines(MarkerEntry.self, from: package.markersURL), warnings: warnings, timings: [:])
         try JSONEncoder().encode(result).write(to: folder.appendingPathComponent("engine.json"), options: .atomic)
-        let model = words == nil ? "Whisper Tiny" : "Parakeet v3 INT8"
+        let parakeet = mixedPrecision == true ? "Parakeet v3 (INT8 encoder, FP32 decoder and joiner)" : "Parakeet v3 INT8"
+        let model = words == nil ? "Whisper Tiny" : parakeet
         let markdown = MarkdownWriter.render(result, generatedBy: "notchscribe Desktop (\(model), locally on Windows)")
         try Data(markdown.utf8).write(to: transcript, options: .withoutOverwriting)
         return try JSONEncoder().encode(["state": speech.isEmpty ? "empty" : "ready"])

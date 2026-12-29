@@ -42,8 +42,8 @@ internal sealed class WindowsReviewService(WindowsPaths paths) : IReviewService
 
     internal async Task<string> Save(string folder, WindowsSpeech.Turn[] turns)
     {
-        var final = paths.Models.Final;
-        var words = final.Installed ? await Task.Run(() => WindowsFinal.Read(folder, final)) : null;
+        var final = paths.Models.InstalledFinal;
+        var words = final == null ? null : await Task.Run(() => WindowsFinal.Read(folder, final));
         WindowsScreen.Scan screen = new([]);
 #if WINDOWS
         if (turns.Any(t => !t.Mic)) screen = await Task.Run(() => WindowsScreen.Read(folder));
@@ -51,7 +51,8 @@ internal sealed class WindowsReviewService(WindowsPaths paths) : IReviewService
         using var reader = new WaveFileReader(Path.Combine(folder, "mic.wav"));
         var result = await Run(new
         {
-            action = "transcribe", words, screen, session = Path.GetFileName(folder), duration = reader.TotalTime.TotalSeconds,
+            action = "transcribe", words, screen, mixedPrecision = final?.MixedPrecision,
+            session = Path.GetFileName(folder), duration = reader.TotalTime.TotalSeconds,
             turns = turns.Select(t => new
             {
                 t.Start, t.Duration, t.Mic, t.Text,

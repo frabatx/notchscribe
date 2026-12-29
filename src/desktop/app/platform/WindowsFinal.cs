@@ -25,8 +25,8 @@ internal static class WindowsFinal
             config.ModelConfig.NumThreads = 3;
             config.ModelConfig.Tokens = models["tokens.txt"];
             config.ModelConfig.Transducer.Encoder = models["encoder.int8.onnx"];
-            config.ModelConfig.Transducer.Decoder = models["decoder.int8.onnx"];
-            config.ModelConfig.Transducer.Joiner = models["joiner.int8.onnx"];
+            config.ModelConfig.Transducer.Decoder = models.FinalDecoder;
+            config.ModelConfig.Transducer.Joiner = models.FinalJoiner;
             config.ModelConfig.ModelType = "nemo_transducer";
             using var engine = new OfflineRecognizer(config);
             return Track(engine, Path.Combine(folder, "call.wav"), false)
@@ -71,8 +71,9 @@ internal static class WindowsFinal
         if (wav.WaveFormat is not { SampleRate: Rate, Channels: 1, BitsPerSample: 16, Encoding: WaveFormatEncoding.Pcm })
             throw new InvalidDataException();
         var source = wav.ToSampleProvider();
-        long length = wav.Length / 2;
-        long offset = 0, accept = 0;
+        long length = wav.Length / 2, offset = 0;
+        Word[] pending = [];
+        double boundary = 0;
         for (long goal = Step; offset < length; goal += Step)
         {
             wav.Position = offset * 2;
@@ -80,21 +81,27 @@ internal static class WindowsFinal
             if (source.Read(samples, 0, samples.Length) != samples.Length) throw new EndOfStreamException();
             bool last = offset + Window >= length;
             long next = last ? length : Next(wav, offset, goal);
-            long cut = last ? long.MaxValue : (offset + Window + next) / 2;
+            Word[] current = [];
             if (samples.Any(x => Math.Abs(x) > 0.001f))
             {
                 using var stream = engine.CreateStream();
                 stream.AcceptWaveform(Rate, samples);
                 engine.Decode(stream);
                 var result = stream.Result;
-                foreach (var word in Merge(result.Tokens, result.Timestamps, offset, mic, accept, cut)) yield return word;
+                current = Words(result.Tokens, result.Timestamps, offset, mic);
             }
+            // Hold one window until its neighbour is available. The same
+            // spoken word can fall on opposite sides of the time cutoff.
+            var (keep, skip) = Align(pending, current, boundary);
+            for (int i = 0; i < keep; i++) yield return pending[i];
+            pending = current[skip..];
+            boundary = (offset + Window + next) / (2d * Rate);
             offset = next;
-            accept = cut;
         }
+        foreach (var word in pending) yield return word;
     }
 
-    internal static IEnumerable<Word> Merge(string[] tokens, float[]? times, long offset, bool mic, long accept, long cut)
+    internal static Word[] Words(string[] tokens, float[]? times, long offset, bool mic)
     {
         // sherpa returns null timestamps for chunks with no decoded speech.
         if (tokens.Length == 0) return [];
@@ -108,7 +115,52 @@ internal static class WindowsFinal
             if (token.StartsWith(' ') || words.Count == 0) words.Add(new(token.Trim(), start, start + 0.08, mic));
             else words[^1] = words[^1] with { Text = words[^1].Text + token, End = start + 0.08 };
         }
-        // Split the overlap at its midpoint, never in the middle of a word.
-        return words.Where(w => w.Text.Length != 0 && w.Start >= accept / (double)Rate && w.Start < cut / (double)Rate);
+        return words.Where(w => w.Text.Length != 0).ToArray();
+    }
+
+    // Compare normalized text only to locate the cut. The emitted words retain
+    // their spelling, punctuation and timing from the original decoding.
+    internal static (int Keep, int Skip) Align(Word[] left, Word[] right, double boundary)
+    {
+        static string Key(Word word) => new(word.Text.Where(char.IsLetterOrDigit).ToArray());
+        static bool Repeated(Word[] words, int i, int direction, string key)
+        {
+            int other = i + direction;
+            return other >= 0 && other < words.Length && Math.Abs(words[i].Start - words[other].Start) < 0.6 &&
+                string.Equals(key, Key(words[other]), StringComparison.OrdinalIgnoreCase);
+        }
+        int keep = left.TakeWhile(w => w.Start < boundary).Count();
+        int skip = right.TakeWhile(w => w.Start < boundary).Count();
+        double best = double.PositiveInfinity;
+        // Allow four encoder frames of drift plus rounding of float timestamps.
+        const double radius = 10d * Frame / Rate, tolerance = 4d * Frame / Rate + 0.00001;
+        for (int i = 0; i < left.Length; i++)
+        {
+            double a = left[i].Start;
+            if (Math.Abs(a - boundary) > radius) continue;
+            var key = Key(left[i]);
+            if (key.Length == 0) continue;
+            for (int j = 0; j < right.Length; j++)
+            {
+                double b = right[j].Start;
+                double drift = Math.Abs(a - b);
+                if (drift > tolerance || left[i].Mic != right[j].Mic ||
+                    !string.Equals(key, Key(right[j]), StringComparison.OrdinalIgnoreCase)) continue;
+                if (i > 0 && left[i - 1].Start > b || j + 1 < right.Length && a > right[j + 1].Start) continue;
+                // In "no, no", never align the first "no" with the second.
+                if (Repeated(left, i, -1, key) != Repeated(right, j, -1, key) ||
+                    Repeated(left, i, 1, key) != Repeated(right, j, 1, key)) continue;
+                double middle = (a + b) / 2;
+                double cost = Math.Abs(middle - boundary) + drift;
+                if (cost >= best) continue;
+                best = cost;
+                // Both indices refer to the same occurrence. Take it from
+                // whichever window has more context, exactly once.
+                int include = middle < boundary ? 1 : 0;
+                keep = i + include;
+                skip = j + include;
+            }
+        }
+        return (keep, skip);
     }
 }

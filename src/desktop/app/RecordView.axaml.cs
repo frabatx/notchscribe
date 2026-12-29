@@ -124,9 +124,9 @@ public partial class RecordView : UserControl
             if (IsCapturing || downloading) return;
             downloading = true;
             StartButton.IsEnabled = DownloadModels.IsEnabled = FinalModel.IsEnabled = false;
-            var progress = new Progress<int>(mb =>
+            var progress = new Progress<(int Done, int Total)>(mb =>
             {
-                if (downloading) button.Content = $"Downloading · {mb} / {(selected.IsFinal ? 672 : 130)} MB";
+                if (downloading) button.Content = $"Downloading · {mb.Done} / {mb.Total} MB";
             });
             try
             {
@@ -145,7 +145,7 @@ public partial class RecordView : UserControl
         }
         UpdateSpeech();
         if (local.Installed) CheckModels(local);
-        if (local.Final.Installed) CheckModels(local.Final);
+        if (local.InstalledFinal is { } final) CheckModels(final);
     }
 
     async void CheckModels(WindowsModels local)
@@ -162,9 +162,14 @@ public partial class RecordView : UserControl
         DownloadModels.IsVisible = repair || !models.Installed;
         DownloadModels.Content = repair ? "Repair speech models" : "Download local speech models · 130 MB";
         FinalModel.IsVisible = !repair && models.Installed;
-        FinalModel.IsEnabled = repairFinal || !models.Final.Installed;
-        FinalModel.Content = repairFinal ? "Repair Parakeet v3" : models.Final.Installed
-            ? "Final transcript · Parakeet v3" : "Improve final transcripts · Parakeet v3 · 672 MB";
+        var final = models.InstalledFinal;
+        FinalModel.IsEnabled = repairFinal || final?.MixedPrecision != true;
+        FinalModel.Content = repairFinal ? "Repair Parakeet v3" : final switch
+        {
+            { MixedPrecision: true } => "Final transcript · Parakeet v3",
+            { MixedPrecision: false } => "Upgrade Parakeet v3 · 73 MB",
+            _ => "Improve final transcripts · Parakeet v3 · 726 MB"
+        };
         Recognize.IsEnabled = !repair && models.Installed && Language.Text != "Off";
         if (!Recognize.IsEnabled) Recognize.IsChecked = false;
     }

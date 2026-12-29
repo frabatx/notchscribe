@@ -64,9 +64,13 @@ Use headphones to keep the microphone from picking up the call a second time.
    GitHub, verified with SHA-256). Choose English or Italian. **Off** saves the tracks without
    automatic transcription. You can transcribe later from the document icon. Speech processing
    runs on the CPU. Captions arrive after a pause and can lag on a busy machine.
-   Optionally choose **Improve final transcripts** to install [Parakeet v3 INT8](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/tree/1b9656b62082e659d631466eedad15e7fa75b2e0)
-   (another 672 MB, verified with SHA-256). Live captions still use Whisper Tiny. With Parakeet
-   installed, new final transcripts use an extra pass over both tracks after you stop. This takes
+   Optionally choose **Improve final transcripts** to install Parakeet v3 (about 726 MB,
+   verified with SHA-256). It uses an [INT8 encoder](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/tree/1b9656b62082e659d631466eedad15e7fa75b2e0)
+   and an [FP32 decoder and joiner](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3/tree/af7aa55bc3d5b541b3de3d9fe60d4da1b11c1313).
+   If you already have the INT8 version, **Upgrade Parakeet v3** downloads just the two
+   higher-precision files (about 73 MB). The previous model still works if you skip or
+   interrupt the upgrade. Live captions still use Whisper Tiny. With Parakeet installed,
+   new final transcripts use an extra pass over both tracks after you stop. This takes
    longer and can change the wording. Final transcription filters matching phrases that
    trail playback on the microphone. This does not change the WAVs or cancel echo in live audio.
 4. **Recognize voices** is off by default. Enable it only with everyone's explicit consent for
@@ -122,7 +126,10 @@ Run `dotnet run --project src/desktop/app -c Release --no-build -- --test-window
 after building. The test uses a temporary folder, generated PCM and invented speaker data.
 Passing a second argument with a test directory containing a synthetic 16 kHz mono PCM16
 `speech.wav` also downloads and checks the models there and tests the native speech runtime.
-The optional `italian.wav` fixture exercises Italian. These tests do not access a live device.
+The optional `italian.wav` fixture exercises Italian. Include `speech.txt` or `italian.txt`
+beside the corresponding WAV to check the final words against the script. The test ignores
+case and punctuation and allows up to 10 word edits per 100 reference words. It reports
+only counts. These tests do not access a live device.
 
 On Windows, `dotnet run --project src/desktop/app -c Release --no-build -- --test-process-audio`
 starts a temporary test window and opens process loopback for that child only. With a playback
@@ -273,8 +280,9 @@ from the GDI, Windows Graphics Capture and WASAPI implementation on Windows.
 preview. [WindowsSpeech](platform/WindowsSpeech.cs) reads the growing WAV files with
 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), Silero VAD, Whisper Tiny and optional
 WeSpeaker embeddings. [WindowsFinal](platform/WindowsFinal.cs) optionally decodes overlapping
-windows of audio with Parakeet, looks for pauses near their boundaries and sends timed
-words to the shared grouping logic.
+windows of audio with Parakeet. It looks for pauses, then matches words near each cut on
+the same track to compensate for small timestamp shifts. If there is no reliable match,
+it splits at the midpoint of the overlap. The shared grouping logic receives timed words.
 The [Swift bridge](../bridge/WindowsReview.swift) reuses the voice library,
 speaker matching, review and Markdown writer. Only explicit assistant actions use the [Windows launcher](../bridge/WindowsAgents.swift).
 
