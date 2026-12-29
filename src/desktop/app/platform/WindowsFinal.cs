@@ -96,7 +96,7 @@ internal static class WindowsFinal
             }
             // Hold one window until its neighbour is available. The same
             // spoken word can fall on opposite sides of the time cutoff.
-            var (keep, skip) = Align(pending, current, boundary);
+            var (keep, skip) = Align(pending, current, boundary, offset / (double)Rate);
             for (int i = 0; i < keep; i++) yield return pending[i];
             pending = current[skip..];
             boundary = (offset + Window + next) / (2d * Rate);
@@ -117,14 +117,24 @@ internal static class WindowsFinal
             if (!float.IsFinite(times[i]) || times[i] < 0 || times[i] > 16) throw new InvalidDataException();
             double start = offset / (double)Rate + times[i];
             if (token.StartsWith(' ') || words.Count == 0) words.Add(new(token.Trim(), start, start + 0.08, mic));
-            else words[^1] = words[^1] with { Text = words[^1].Text + token, End = start + 0.08 };
+            else
+            {
+                // Punctuation can arrive at the next utterance, seconds later.
+                // Keep its text without extending the voice into another turn.
+                var previous = words[^1];
+                words[^1] = previous with
+                {
+                    Text = previous.Text + token,
+                    End = token.Any(char.IsLetterOrDigit) ? start + 0.08 : previous.End
+                };
+            }
         }
         return words.Where(w => w.Text.Length != 0).ToArray();
     }
 
     // Compare normalized text only to locate the cut. The emitted words retain
     // their spelling, punctuation and timing from the original decoding.
-    internal static (int Keep, int Skip) Align(Word[] left, Word[] right, double boundary)
+    internal static (int Keep, int Skip) Align(Word[] left, Word[] right, double boundary, double rightStart)
     {
         static string Key(Word word) => new(word.Text.Where(char.IsLetterOrDigit).ToArray());
         static bool Repeated(Word[] words, int i, int direction, string key)
@@ -148,7 +158,14 @@ internal static class WindowsFinal
             {
                 double b = right[j].Start;
                 double drift = Math.Abs(a - b);
-                if (drift > tolerance || left[i].Mic != right[j].Mic ||
+                // With less than a second of overlap the first word on the right
+                // can be timed late. If the left decoder guessed a final word at
+                // the cut, prefer the continuation with full context. Never use
+                // this wider tolerance for standalone words or short fillers.
+                bool clipped = j == 0 && right.Length > 1 && i == left.Length - 2 && key.Length >= 4 &&
+                    boundary - rightStart < 0.5 && a < boundary && b >= boundary &&
+                    left[^1].Start < boundary && left[^1].End >= boundary && b <= left[^1].End + 0.08 + 0.00001;
+                if (drift > (clipped ? 2 * tolerance : tolerance) || left[i].Mic != right[j].Mic ||
                     !string.Equals(key, Key(right[j]), StringComparison.OrdinalIgnoreCase)) continue;
                 if (i > 0 && left[i - 1].Start > b || j + 1 < right.Length && a > right[j + 1].Start) continue;
                 // In "no, no", never align the first "no" with the second.

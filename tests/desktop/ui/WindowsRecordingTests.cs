@@ -150,9 +150,9 @@ internal static class WindowsRecordingTests
     static void CheckOverlap()
     {
         static WindowsFinal.Word W(string text, double start) => new(text, start, start + 0.08, false);
-        static string Join(WindowsFinal.Word[] left, WindowsFinal.Word[] right)
+        static string Join(WindowsFinal.Word[] left, WindowsFinal.Word[] right, double rightStart = 9)
         {
-            var (keep, skip) = WindowsFinal.Align(left, right, 10);
+            var (keep, skip) = WindowsFinal.Align(left, right, 10, rightStart);
             return string.Join(" ", left.Take(keep).Concat(right.Skip(skip)).Select(w => w.Text));
         }
         var first = WindowsFinal.Words(["▁lead", "ing", "▁earlier"], [1f, 1.08f, 10.1f], 0, false);
@@ -169,8 +169,15 @@ internal static class WindowsRecordingTests
         Check(Join([W("yes", 9.6)], [W("yes", 10.4)]) == "yes yes", "distinct occurrences outside the drift limit");
         Check(Join([], [W("start", 10.2)]) == "start" && Join([W("end", 9)], []) == "end",
             "speech next to a silent window");
-        Check(WindowsFinal.Align([W("go", 9.9)], [W("go", 10.1) with { Mic = true }], 10) == (1, 0),
+        Check(WindowsFinal.Align([W("go", 9.9)], [W("go", 10.1) with { Mic = true }], 10, 9) == (1, 0),
             "different speakers on separate tracks can say the same word");
+        var early = new[] { W("last", 9.68), W("Friday?", 9.92) with { End = 10.16 } };
+        var late = new[] { W("Last", 10.24), W("week.", 10.64) };
+        Check(Join(early, late, 9.76) == "last week.", "avoid a truncated guess at a short overlap");
+        Check(Join(early, late) == "last Friday? Last week.", "keep separate phrases outside a short overlap");
+        var delayed = WindowsFinal.Words(["▁we", "ek", "."], [1f, 1.32f, 7.28f], 0, false);
+        Check(delayed.Single().Text == "week." && Math.Abs(delayed[0].End - 1.4) < 0.001,
+            "late punctuation does not move speech into another turn");
     }
 
     static async Task CheckSourcesAndSpeech(WindowsPaths paths, WindowsReviewService review)
