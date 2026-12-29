@@ -14,9 +14,10 @@ namespace Notchscribe.Desktop;
 internal interface IWindowsCapture
 {
     IWaveIn OpenMicrophone(string id);
-    IWaveIn OpenOutput();
+    Task<IWaveIn> OpenOutput(string source);
     void Recording(bool active);
-    byte[] Capture(string id);
+    Task<byte[]> Capture(string id);
+    void Retain(string id);
     void Recycle(string folder);
 }
 
@@ -29,6 +30,10 @@ internal sealed class WindowsDevice : PreviewDevice, IWindowsCapture
     int current;
     string source = "";
     WasapiCapture? mic;
+    bool pending;
+#if WINDOWS
+    readonly Dictionary<string, WindowsWindowCapture> streams = [];
+#endif
 
     internal WindowsDevice(Window host)
     {
@@ -50,6 +55,7 @@ internal sealed class WindowsDevice : PreviewDevice, IWindowsCapture
                 string name = screen.IsPrimary ? "Main screen" : $"Display {displays.Count + 1}";
                 items.Add(new(key, $"{name} ({bounds.Width}×{bounds.Height})"));
             }
+            items.AddRange(WindowsTarget.List());
             items.Add(new("mic:", "Windows default"));
             try
             {
@@ -65,6 +71,7 @@ internal sealed class WindowsDevice : PreviewDevice, IWindowsCapture
         if (command is Request.Start or Request.Stop or Request.Dispose)
         {
             timer.Stop();
+            if (!recording || command == Request.Dispose) Retain("");
             if (!recording && command != Request.Start && host.TryGetPlatformHandle() is { Handle: not 0 } win)
                 SetWindowDisplayAffinity(win.Handle, 0);
         }
@@ -107,7 +114,18 @@ internal sealed class WindowsDevice : PreviewDevice, IWindowsCapture
     }
 
     public IWaveIn OpenMicrophone(string id) => Microphone(id);
-    public IWaveIn OpenOutput() => new WasapiLoopbackCapture { WaveFormat = new WaveFormat(WindowsTrack.Rate, 16, 1) };
+    public Task<IWaveIn> OpenOutput(string source)
+    {
+        if (WindowsTarget.Parse(source) is { } target)
+        {
+#if WINDOWS
+            return WindowsProcessAudio.Open(target);
+#else
+            throw new PlatformNotSupportedException();
+#endif
+        }
+        return Task.FromResult<IWaveIn>(new WasapiLoopbackCapture { WaveFormat = new WaveFormat(WindowsTrack.Rate, 16, 1) });
+    }
     public void Recycle(string folder) =>
         FileSystem.DeleteDirectory(folder, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin, UICancelOption.ThrowException);
 
@@ -124,6 +142,7 @@ internal sealed class WindowsDevice : PreviewDevice, IWindowsCapture
     public void Recording(bool active)
     {
         recording = active;
+        if (!active) Retain("");
         if (host.TryGetPlatformHandle() is { Handle: not 0 } h)
             SetWindowDisplayAffinity(h.Handle, active ? 0x11u : 0u);
     }
@@ -147,14 +166,58 @@ internal sealed class WindowsDevice : PreviewDevice, IWindowsCapture
     [DllImport("gdi32.dll")] static extern int SetStretchBltMode(nint dc, int mode);
     [DllImport("gdi32.dll")] static extern bool StretchBlt(nint to, int x, int y, int w, int h, nint from, int sx, int sy, int sw, int sh, uint rop);
 
-    void Snapshot()
+    async void Snapshot()
     {
-        if (!timer.IsEnabled) return;
-        try { Deliver(Update.Frame, current, Capture(source)); }
-        catch (Exception) { timer.Stop(); Deliver(Update.Failed, current); }
+        if (!timer.IsEnabled || pending) return;
+        int token = current;
+        pending = true;
+        try { Deliver(Update.Frame, token, await Capture(source)); }
+        catch (Exception)
+        {
+            if (token == current && timer.IsEnabled) { timer.Stop(); Deliver(Update.Failed, token); }
+        }
+        finally { pending = false; }
     }
 
-    public byte[] Capture(string id)
+    public void Retain(string id)
+    {
+#if WINDOWS
+        foreach (var key in streams.Keys.Where(key => key != id).ToArray())
+            if (streams.Remove(key, out var stream)) stream.Dispose();
+#endif
+    }
+
+    public Task<byte[]> Capture(string id)
+    {
+        if (WindowsTarget.Parse(id) is { } target)
+        {
+#if WINDOWS
+            return WindowFrame(id, target);
+#else
+            throw new PlatformNotSupportedException();
+#endif
+        }
+        return Task.FromResult(DisplayFrame(id));
+    }
+
+#if WINDOWS
+    async Task<byte[]> WindowFrame(string id, WindowsTarget target)
+    {
+        var handle = target.Resolve();
+        if (!streams.TryGetValue(id, out var stream) || stream.Handle != handle)
+        {
+            stream?.Dispose();
+            streams.Remove(id);
+            streams[id] = stream = new WindowsWindowCapture(handle);
+        }
+        var bytes = await stream.Read();
+        // Check the owner again after the asynchronous first frame.
+        (target with { Window = handle }).Resolve();
+        return bytes;
+    }
+#endif
+
+    byte[] DisplayFrame(string id)
     {
         if (!displays.TryGetValue(id, out var selected) || !host.Screens.All.Any(
             s => s.Bounds == selected.Bounds && (s.TryGetPlatformHandle()?.Handle ?? 0) == selected.Monitor))
@@ -163,7 +226,7 @@ internal sealed class WindowsDevice : PreviewDevice, IWindowsCapture
         nint screen = 0, dc = 0, dib = 0, old = 0;
         try
         {
-            double scale = Math.Min(960d / target.Width, 720d / target.Height);
+            double scale = Math.Min(1, Math.Min(1600d / target.Width, 1000d / target.Height));
             int w = (int)(target.Width * scale), h = (int)(target.Height * scale);
             screen = GetDC(0);
             dc = CreateCompatibleDC(screen);

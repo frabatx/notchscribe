@@ -89,10 +89,91 @@ internal static class WindowsRecordingTests
             var right = WindowsFinal.Merge(["▁early", "▁later"], [0.4f, 1.2f], 207360, true, true);
             Check(left.Single().Text == "leading" && right.Single() is { Text: "later", Mic: true },
                 "whole words on either side of the final transcript overlap");
+            await CheckSourcesAndSpeech(paths, review);
             if (fixture != null) await TestModels(paths, fixture);
             Console.WriteLine("PASS");
         }
         finally { root.Delete(true); }
+    }
+
+    static async Task CheckSourcesAndSpeech(WindowsPaths paths, WindowsReviewService review)
+    {
+        var target = new WindowsTarget(25, 999, 44);
+        Check(WindowsTarget.Parse(target.Id) == target && WindowsTarget.Parse("app:25:999")?.Window == 0 &&
+            WindowsTarget.Parse("audio") == null && WindowsTarget.Parse("screen:0,0") == null, "specific capture identities");
+        foreach (var bad in new[] { "window:25:999:0", "app:25", "app:25:0", "missing" })
+        {
+            try { WindowsTarget.Parse(bad); throw new Exception("Invalid source accepted"); }
+            catch (InvalidDataException) { }
+        }
+
+        const int width = 480, height = 300;
+        using var bitmap = new SkiaSharp.SKBitmap(width, height, SkiaSharp.SKColorType.Rgba8888, SkiaSharp.SKAlphaType.Opaque);
+        using var canvas = new SkiaSharp.SKCanvas(bitmap);
+        using var outline = new SkiaSharp.SKPaint { Color = new(144, 120, 239), IsStroke = true, StrokeWidth = 4 };
+        canvas.Clear(SkiaSharp.SKColors.Black);
+        WindowsScreen.Label[] lines = [new("Alex Miller", 50, 215, 120, 22), new("Private Chat", 30, 265, 115, 20)];
+        Check(await WindowsScreen.Identify(width, height, bitmap.Bytes, lines) == null, "ignore a chat without a speaker tile");
+        canvas.DrawRect(30, 20, 400, 230, outline);
+        string? active = await WindowsScreen.Identify(width, height, bitmap.Bytes, lines);
+        Check(active == "Alex Miller", "shared detector accepts only the highlighted tile label");
+#if WINDOWS
+        using (var ocr = WindowsScreen.Open())
+        {
+            using var font = new SkiaSharp.SKFont(SkiaSharp.SKTypeface.Default, 30);
+            using var paint = new SkiaSharp.SKPaint { Color = SkiaSharp.SKColors.White, IsAntialias = true };
+            canvas.DrawText("Alex Miller", 50, 235, SkiaSharp.SKTextAlign.Left, font, paint);
+            using var encoded = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, 90);
+            Check(await WindowsScreen.ReadFrame(ocr, bitmap, encoded.ToArray()) == active, "Windows OCR and shared tile detection");
+        }
+#endif
+        canvas.Clear(SkiaSharp.SKColors.Black);
+        using var tile = new SkiaSharp.SKPaint { Color = new(140, 155, 140) };
+        canvas.DrawRect(30, 20, 400, 230, tile);
+        tile.Color = new(168, 199, 250);
+        canvas.DrawCircle(410, 40, 9, tile);
+        tile.Color = new(4, 33, 75);
+        foreach (int x in new[] { 405, 409, 413 }) canvas.DrawRect(x, 36, 2, 8, tile);
+        Check(await WindowsScreen.Identify(width, height, bitmap.Bytes, lines) == active, "Meet badge and tile edge");
+        string Create(bool consent)
+        {
+            var folder = WindowsMeeting.CreateFolder(paths.Recordings);
+            using var meeting = new WindowsMeeting(folder, target.Id, "en_US", consent);
+            meeting.Finish("");
+            File.WriteAllLines(Path.Combine(folder, "frames.jsonl"), Enumerable.Range(1, 3)
+                .Select(i => JsonSerializer.Serialize(new { time = i, file = $"frames/{i:000000}.jpg" })));
+            return folder;
+        }
+        var observations = Enumerable.Range(1, 3).Select(i => new WindowsScreen.Observation(i, active)).ToList();
+        var screen = new WindowsScreen.Scan(observations);
+        var vector = new byte[1024];
+        BitConverter.GetBytes(1f).CopyTo(vector, 0);
+        var remote = new { mic = false, start = 0d, duration = 6, text = "Meet me tomorrow", vector };
+        var local = new { mic = true, start = 0.12, duration = 6, text = "Meet me tomorrow!" };
+        var untimed = Create(true);
+        await review.Run(new { action = "transcribe", session = Path.GetFileName(untimed), duration = 7, screen,
+            turns = new object[] { remote, local } });
+        var text = File.ReadAllText(Path.Combine(untimed, "transcript.md"));
+        Check(text.Contains("**Alex Miller**") && !text.Contains("**You**"), "repeated tile votes and exact Whisper echo");
+        foreach (double lag in new[] { 0.12, -0.12, 0, 1.5 })
+        {
+            var folder = Create(false);
+            var words = new List<WindowsFinal.Word>();
+            foreach (var (word, i) in new[] { "Meet", "me", "tomorrow" }.Select((word, i) => (word, i)))
+            {
+                var start = 1 + i * 0.3;
+                words.Add(new(word, start, start + 0.2, false));
+                words.Add(new(word, start + lag, start + lag + 0.2, true));
+            }
+            words.Add(new("Yes", 5, 5.2, false));
+            words.Add(new("Yes", 5.12, 5.32, true));
+            await review.Run(new { action = "transcribe", session = Path.GetFileName(folder), words, duration = 7, screen,
+                turns = new object[] { remote, local } });
+            using var engine = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(folder, "engine.json")));
+            var result = engine.RootElement;
+            Check(result.GetProperty("words").GetArrayLength() == (lag == 0.12 ? 5 : 8) &&
+                result.GetProperty("speaking").GetArrayLength() == 0, $"echo direction, short reply and consent at lag {lag}");
+        }
     }
 
     sealed class Track : IWaveIn
@@ -124,14 +205,19 @@ internal static class WindowsRecordingTests
             if (!AllowStart.Wait(TimeSpan.FromSeconds(5))) throw new TimeoutException();
             return Input = new Track();
         }
-        public IWaveIn OpenOutput() => Output = new Track();
+        public Task<IWaveIn> OpenOutput(string source)
+        {
+            if (source == "app:2:33") throw new InvalidOperationException();
+            return Task.FromResult<IWaveIn>(Output = new Track());
+        }
+        public void Retain(string id) { }
         public void Recording(bool active) => Active = active;
         public void Recycle(string folder) => Directory.Move(folder, folder + ".recycled");
-        public byte[] Capture(string id)
+        public Task<byte[]> Capture(string id)
         {
-            if (id != "screen:1") throw new InvalidOperationException();
+            if (id is not ("screen:1" or "app:2:33" or "window:2:33:44")) throw new InvalidOperationException();
             Pictures++;
-            return [1, 2];
+            return Task.FromResult<byte[]>([1, 2]);
         }
         internal override void Send(Request command, int token = 0, string value = "")
         {
@@ -218,6 +304,19 @@ internal static class WindowsRecordingTests
             check(record.Media.AudioOnly && !record.Media.Busy, "failed change retains audio only");
             record.Media.SelectSource(new("screen:1", "Test screen"));
             check(!record.Media.AudioOnly && fake.Pictures > 0, "change to selected display");
+            var system = fake.Output!;
+            record.Media.SelectSource(new("window:2:33:44", "Meeting"));
+            await Until(() => !record.Media.Busy);
+            var isolated = fake.Output!;
+            check(!system.Running && isolated.Running && record.Media.SourceId == "window:2:33:44",
+                "switch to window replaces system loopback");
+            record.Media.SelectSource(new("app:2:33", "Unavailable application"));
+            await Until(() => !record.Media.Busy);
+            check(isolated.Running && fake.Output == isolated && record.Media.SourceId == "window:2:33:44",
+                "failed isolation keeps the previous window and output");
+            record.Media.SelectSource(new("screen:1", "Test screen"));
+            await Until(() => !record.Media.Busy);
+            check(!isolated.Running && fake.Output!.Running, "explicit display selection restores system loopback");
             var old = fake.Input!;
             recorder.Change("screen:1", "other");
             check(!old.Running && fake.Input!.Running, "live switch releases previous microphone");

@@ -67,8 +67,7 @@ public partial class MediaView : UserControl
         InitializeComponent();
         if (OperatingSystem.IsWindows())
         {
-            StartPreview.Content = "Show this display";
-            SourceLabel.Text = "Display";
+            StartPreview.Content = "Show preview";
         }
         testTimeout.Tick += (_, _) => StopTest();
         firstFrame.Tick += (_, _) => { StopPreview(); EmptyState("No video yet. Reselect the screen or window.", true); };
@@ -78,7 +77,7 @@ public partial class MediaView : UserControl
     internal void Attach(Window window, PreviewDevice device, SourceHistory? preferences = null)
     {
         history = preferences;
-        Sharing.IsVisible = OperatingSystem.IsMacOS();
+        Sharing.IsVisible = OperatingSystem.IsMacOS() || WindowsTarget.Supported;
         host = window; native = device;
         native.Received = Receive;
         native.Send(Request.Refresh);
@@ -113,6 +112,8 @@ public partial class MediaView : UserControl
         var capture = source.Kind switch
         {
             "audio" => "System audio, no screenshots.",
+            "app" when OperatingSystem.IsWindows() => "Front window of this app and its audio (all tabs).",
+            "window" when OperatingSystem.IsWindows() => "One window and its app’s audio (all tabs).",
             "app" => "App windows and app audio.",
             "window" => "One window and its app’s audio.",
             "self" => "Preview of the sample window.",
@@ -170,7 +171,7 @@ public partial class MediaView : UserControl
         if (source == Missing) { StartPreview.Content = "Choose source…"; EmptyState("Last source unavailable. Choose what to share.", true); return; }
         if (source.needsPicker) { EmptyState("Choose what to share in macOS.", true); return; }
         if (OperatingSystem.IsWindows() && !windowsEnabled)
-        { StartPreview.Content = "Show this display"; EmptyState("Preview the selected display in this panel.", true); return; }
+        { StartPreview.Content = "Show preview"; EmptyState("Preview the selected source in this panel.", true); return; }
         EmptyState("Connecting to the selected source…", false);
         native.Send(Request.Start, videoId, source.id);
         firstFrame.Start();
@@ -192,6 +193,17 @@ public partial class MediaView : UserControl
     void Pick(string kind)
     {
         if (Busy || native == null || (recording && !live)) return;
+        if (OperatingSystem.IsWindows())
+        {
+            var targets = WindowsTarget.List().Where(d => d.Kind == kind).ToArray();
+            if (targets.Length == 0)
+            {
+                Choices.Show(SourceButton, [("No available windows · Refresh", () => native?.Send(Request.Refresh))]);
+                return;
+            }
+            Choices.Show(SourceButton, targets.Select(d => (d.label, (Action)(() => SelectSource(d)))));
+            return;
+        }
         StopPreview(); StopTest();
         expanded = true; choosing = true;
         Controls(); RefreshText();

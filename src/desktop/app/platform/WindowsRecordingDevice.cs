@@ -11,7 +11,8 @@ internal sealed class WindowsRecordingDevice : IRecordingDevice
     WindowsMeeting? current;
     IWaveIn? mic, call;
     string source = "", input = "", folder = "";
-    bool cancelled, closing, interrupted;
+    bool cancelled, closing, interrupted, changing, reading;
+    int revision;
     readonly Queue<double> attempts = new();
     readonly HashSet<IWaveIn> stopped = [];
     string problem = "";
@@ -41,7 +42,8 @@ internal sealed class WindowsRecordingDevice : IRecordingDevice
 
     public async void Start(string source, string microphone, string locale, bool recognize)
     {
-        cancelled = closing = interrupted = false;
+        cancelled = closing = interrupted = changing = reading = false;
+        revision++;
         attempts.Clear();
         stopped.Clear();
         this.problem = "";
@@ -52,18 +54,21 @@ internal sealed class WindowsRecordingDevice : IRecordingDevice
         string problem = "Check your selected microphone, Windows microphone permissions and default audio output.";
         try
         {
-            await Task.Run(() =>
+            mic = await Task.Run(() => capture.OpenMicrophone(microphone));
+            if (cancelled) throw new OperationCanceledException();
+            if (WindowsTarget.Parse(source) != null)
             {
-                mic = capture.OpenMicrophone(microphone);
-                call = capture.OpenOutput();
-            });
+                problem = "Cannot isolate audio for this application. Check the selected window and Windows version.";
+            }
+            call = await Task.Run(() => capture.OpenOutput(source));
             if (cancelled) throw new OperationCanceledException();
             problem = "Cannot create a recording in Videos. Check free space and folder access.";
             folder = WindowsMeeting.CreateFolder(review.Paths.Recordings);
             current = new WindowsMeeting(folder, source, locale, recognize);
-            problem = "Cannot capture that display. Refresh the display list or choose Audio only.";
+            problem = "Cannot capture that source. Restore the window or refresh the source list.";
             capture.Recording(true);
-            if (source != "audio") capture.Capture(source);
+            if (source != "audio") await capture.Capture(source);
+            if (cancelled) throw new OperationCanceledException();
             problem = "Cannot start audio. Check the microphone and the default playback device.";
             current.Clock.Start();
             Begin(mic!, current, true);
@@ -162,9 +167,10 @@ internal sealed class WindowsRecordingDevice : IRecordingDevice
         State?.Invoke("interrupted", reason);
     }
 
-    void Tick()
+    async void Tick()
     {
-        if (current == null || closing) return;
+        if (current == null || closing || interrupted) return;
+        int generation = revision;
         try
         {
             double now = current.Time;
@@ -175,35 +181,61 @@ internal sealed class WindowsRecordingDevice : IRecordingDevice
                 if (now > 12 * 3600) { Interrupt("The 12-hour recording limit was reached."); return; }
             }
             if (stopped.Count > 0 && now - lostAt >= 2) Resume(current);
-            if (closing || now < nextPicture) return;
+            if (closing || interrupted || reading || now < nextPicture) return;
             nextPicture = now + 1;
             if (source == "audio") return;
-            var jpeg = capture.Capture(source);
-            Frame?.Invoke(jpeg);
+            reading = true;
+            byte[] jpeg;
+            try { jpeg = await capture.Capture(source); }
+            finally { if (revision == generation) reading = false; }
+            if (closing || interrupted || revision != generation || current == null) return;
             current.Picture(jpeg);
+            Frame?.Invoke(jpeg);
         }
-        catch { Interrupt(); }
+        catch
+        {
+            if (revision == generation) Interrupt("Capture interrupted. Check the selected source and available disk space.");
+        }
     }
 
-    public void Change(string source, string microphone)
+    public async void Change(string source, string microphone)
     {
-        if (current == null || closing) return;
+        if (current == null || closing || interrupted || changing) return;
         if (stopped.Count > 0) { State?.Invoke("changeFailed", "Wait for audio to resume."); return; }
-        IWaveIn? next = null;
+        var session = current;
+        changing = true;
+        IWaveIn? next = null, output = null;
         try
         {
-            if (source != "audio") capture.Capture(source);
+            if (source != "audio") await capture.Capture(source);
+            if (WindowsTarget.Parse(source) != WindowsTarget.Parse(this.source))
+                output = await Task.Run(() => capture.OpenOutput(source));
+            if (session != current || closing || interrupted || stopped.Count > 0) throw new OperationCanceledException();
             if (microphone != input)
             {
                 next = capture.OpenMicrophone(microphone);
-                Begin(next, current, true);
+                Begin(next, session, true);
             }
+            if (output != null) Begin(output, session, false);
         }
         catch
         {
             next?.Dispose();
+            output?.Dispose();
+            if (session != current || closing || interrupted) return;
+            changing = false;
+            capture.Retain(this.source);
             State?.Invoke("changeFailed", "Source unavailable. Recording continues with the previous selection.");
             return;
+        }
+        changing = false;
+        revision++;
+        reading = false;
+        if (output != null)
+        {
+            var old = call;
+            call = output;
+            old?.Dispose();
         }
         if (next != null)
         {
@@ -213,6 +245,7 @@ internal sealed class WindowsRecordingDevice : IRecordingDevice
             old?.Dispose();
         }
         this.source = source;
+        capture.Retain(source);
         nextPicture = 0;
         State?.Invoke("changed", "");
         Tick();

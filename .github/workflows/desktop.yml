@@ -44,11 +44,11 @@ jobs:
           $bin = swift build -c release --show-bin-path
           python -B tests/desktop/test_windows_review.py "$bin/notchscribe-desktop-core.exe" .build/agent-bin/bin/Fixture/release/Fixture.exe
       - name: Check placement at four display scales
-        run: dotnet .build/desktop/bin/Release/net10.0/Notchscribe.Desktop.dll --test-placement
+        run: dotnet .build/desktop/bin/Release/net10.0-windows10.0.19041.0/Notchscribe.Desktop.dll --test-placement
       - name: Read a transcript from C# through the Windows Swift executable
-        run: dotnet .build/desktop/bin/Release/net10.0/Notchscribe.Desktop.dll --test-transcript
+        run: dotnet .build/desktop/bin/Release/net10.0-windows10.0.19041.0/Notchscribe.Desktop.dll --test-transcript
       - name: Check recorded tracks, consent and speaker recognition
-        run: dotnet .build/desktop/bin/Release/net10.0/Notchscribe.Desktop.dll --test-windows-recording
+        run: dotnet .build/desktop/bin/Release/net10.0-windows10.0.19041.0/Notchscribe.Desktop.dll --test-windows-recording
       - name: Transcribe synthetic speech with the local Windows runtime
         shell: powershell
         timeout-minutes: 12
@@ -64,13 +64,13 @@ jobs:
           $synth.SetOutputToWaveFile((Join-Path $dir.FullName 'speech.wav'), $format)
           $synth.Speak('The meeting will start tomorrow morning. We need to check the microphone before the meeting.')
           $synth.Dispose()
-          dotnet .build/desktop/bin/Release/net10.0/Notchscribe.Desktop.dll --test-windows-recording $dir.FullName
+          dotnet .build/desktop/bin/Release/net10.0-windows10.0.19041.0/Notchscribe.Desktop.dll --test-windows-recording $dir.FullName
           if ($LASTEXITCODE -ne 0) { throw 'Local speech check failed' }
       - name: Exercise the panel with synthetic data
-        run: dotnet .build/desktop/bin/Release/net10.0/Notchscribe.Desktop.dll --render .build/desktop/previews
+        run: dotnet .build/desktop/bin/Release/net10.0-windows10.0.19041.0/Notchscribe.Desktop.dll --render .build/desktop/previews
       - name: Check the Windows tray and panel visibility
         timeout-minutes: 2
         run: |
-          dotnet .build/desktop/bin/Release/net10.0/Notchscribe.Desktop.dll --test-shell .build/desktop/shell.log
+          dotnet .build/desktop/bin/Release/net10.0-windows10.0.19041.0/Notchscribe.Desktop.dll --test-shell .build/desktop/shell.log
           Get-Content .build/desktop/shell.log
           if (-not (Select-String -Quiet -Pattern '^PASS$' -Path .build/desktop/shell.log)) { throw 'Panel checks failed' }

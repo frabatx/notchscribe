@@ -17,8 +17,8 @@ pick a screen or respond to a permission request. Right-click the icon and choos
   file is read, up to 8 MiB. The reader accepts English and Italian section headings.
 - **Media** starts with the main display and remembers your last source. If that source
   disappears, choose another one. The panel never substitutes the whole desktop for a missing
-  app or window. macOS can require a new picker grant after a restart. On Windows, select a
-  display and press **Show this display**. Keep confidential content off the selected screen.
+  app or window. macOS can require a new picker grant after a restart. On Windows, press
+  **Show preview** to inspect a display. Selecting an app or window opens its preview directly.
 - **Test** uses the selected microphone for up to 20 seconds to show its level. Hiding the panel,
   leaving Record or opening a transcript stops the preview and the microphone test.
 - **Today** uses the local Markdown board on both platforms.
@@ -36,7 +36,7 @@ pending restart. Check the gaps shown in the final transcript before using the t
 - On Mac, a system interruption can resume with the last confirmed capture filter and microphone.
   Stopping from the macOS sharing menu, losing permission or interrupting a source change ends
   capture. Resumed parts stay in one meeting. The original audio pieces are kept in `pezzi/`.
-- On Windows, an interrupted audio device can restart on the same endpoint. An unavailable display
+- On Windows, an interrupted audio device can restart on the same endpoint. An unavailable source
   or a write error ends capture. The panel never switches to another display or microphone on its own.
 
 When recording ends early, the preview queues local transcription of recoverable audio. The note
@@ -48,11 +48,18 @@ missing, install them and retry. A failed discard never starts automatic transcr
 [Build the x64 preview](#build-from-the-repository-root). Ask everyone before recording.
 Use headphones to keep the microphone from picking up the call a second time.
 
-1. Choose **Audio only** or a display. Recording a display saves periodic JPEG snapshots when
-   the picture changes. The selected display can include other apps and notifications.
-   Check **Show this display** before recording. Single-window and app capture are Mac-only for now.
-2. Select your microphone and use **Test**. The second track records **all sound on the default
-   Windows playback device** at the start of the session. Route your call to that device first.
+1. Select the source from **Preset**, the preview or **Screen or app**. Visual modes save
+   periodic JPEG snapshots when the picture changes. Check the preview before recording.
+   - **Full screen** includes other apps and notifications. It and **Audio only** record all
+     sound on the default playback device selected at the start of capture.
+   - **Window** follows one window, even behind another app. **Application** follows the
+     frontmost visible window belonging to the selected process. Both use Windows Graphics
+     Capture and [process loopback](https://learn.microsoft.com/en-us/samples/microsoft/windows-classic-samples/applicationloopbackaudio-sample/)
+     on Windows build 20348 or later. Audio includes the process and its children, which can
+     include other tabs. A separate helper process outside that tree may be silent.
+   - Keep the source open and unminimized. If it disappears, select it again. A failed
+     switch keeps the previous selection. **Share entire screen** explicitly restores system audio.
+2. Select your microphone and use **Test**. Keep an eye on both meters during the call.
 3. For captions, click **Download local speech models** once (about 130 MB from Hugging Face and
    GitHub, verified with SHA-256). Choose English or Italian. **Off** saves the tracks without
    automatic transcription. You can transcribe later from the document icon. Speech processing
@@ -60,11 +67,15 @@ Use headphones to keep the microphone from picking up the call a second time.
    Optionally choose **Improve final transcripts** to install [Parakeet v3 INT8](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/tree/1b9656b62082e659d631466eedad15e7fa75b2e0)
    (another 672 MB, verified with SHA-256). Live captions still use Whisper Tiny. With Parakeet
    installed, new final transcripts use an extra pass over both tracks after you stop. This takes
-   longer and can change the wording. Existing transcripts stay intact.
+   longer and can change the wording. Final transcription filters matching phrases that
+   trail playback on the microphone. This does not change the WAVs or cancel echo in live audio.
 4. **Recognize voices** is off by default. Enable it only with everyone's explicit consent for
    this call. During capture the two channels appear as **You** and **Call**. The final transcript
    groups call-side speech and looks for known voices locally. Short or overlapping speech can
-   remain unassigned or be grouped incorrectly. Check names before using the transcript.
+   remain unassigned or be grouped incorrectly. With consent, new visual recordings also
+   use [Tesseract](https://github.com/charlesw/tesseract) locally on up to 150 sampled snapshots
+   after Stop. The shared Teams outline and Meet badge detectors look for repeated speaker
+   labels. Check names before using the transcript. No full OCR text is saved or sent to an agent.
 5. Press **Record**. You can hide the panel, switch display or microphone, mute the recorded
    microphone, mark a moment or add points. Click the red recording icon in the notification area to reopen the panel and stop.
    **Discard** asks for confirmation before moving the session to the Recycle Bin.
@@ -107,7 +118,7 @@ unchanged. Speech models live in the adjacent `models` directory.
 
 ### Verify the Windows preview
 
-Run `dotnet .build/desktop/bin/Release/net10.0/Notchscribe.Desktop.dll --test-windows-recording`
+Run `dotnet run --project src/desktop/app -c Release --no-build -- --test-windows-recording`
 after building. The test uses a temporary folder, generated PCM and invented speaker data.
 Passing a second argument with a test directory containing a synthetic 16 kHz mono PCM16
 `speech.wav` also downloads and checks the models there and tests the native speech runtime.
@@ -116,7 +127,10 @@ The optional `italian.wav` fixture exercises Italian. These tests do not access 
 On a Windows PC, play synthetic speech through the default output while speaking into a headset.
 Check the two meters, mute only the microphone, hide and reopen the panel, then stop. Listen to
 the separate tracks and compare their timestamps with a marker. Repeat with a clean test display
-and verify the saved frames. Hardware capture still needs this check.
+and verify the saved frames. Then choose one window, cover it with a different app and play
+two distinct signals from unrelated processes. Verify only the chosen app is visible and
+audible. Switch to **Application**, bring another window of that process forward, then
+return to **Full screen**. Check sound, snapshots and timestamps at each transition.
 
 ## Record on Mac
 
@@ -249,7 +263,7 @@ identity instead. The script prints a new path under `tmp` and leaves the stable
 [WindowsTray](platform/WindowsTray.cs) implement the native icon and position. Both Mac interfaces
 use the same [outside click monitor](../../macos/engine/system/OutsideClickMonitor.swift).
 [PreviewDevice](platform/PreviewDevice.cs) isolates ScreenCaptureKit and AVFoundation on the Mac
-from the GDI and WASAPI implementation on Windows.
+from the GDI, Windows Graphics Capture and WASAPI implementation on Windows.
 [WindowsRecordingDevice](platform/WindowsRecordingDevice.cs) feeds two local tracks and the
 preview. [WindowsSpeech](platform/WindowsSpeech.cs) reads the growing WAV files with
 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), Silero VAD, Whisper Tiny and optional
@@ -283,6 +297,7 @@ panel receives speaker labels and clip metadata without voice vectors.
 
 After building, run these checks from the repository root. Rendering and window tests require a
 graphical session. Leave the test panel alone while it exercises the native controls.
+On Windows replace `net10.0/` with `net10.0-windows10.0.19041.0/` in these paths.
 
 ```sh
 dotnet .build/desktop/bin/Release/net10.0/Notchscribe.Desktop.dll --test-placement

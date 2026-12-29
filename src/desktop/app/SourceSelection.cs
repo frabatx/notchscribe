@@ -76,13 +76,14 @@ public partial class MediaView
     {
         if (Busy || (recording && !live)) return;
         var options = new List<(string, Action)>();
-        if (OperatingSystem.IsMacOS())
+        if (OperatingSystem.IsMacOS() || WindowsTarget.Supported)
         {
             options.Add(("Share entire screen", EntireScreen));
             options.Add(("Share application…", () => Pick("app")));
             options.Add(("Share window…", () => Pick("window")));
         }
-        options.AddRange(sources.Where(d => !d.needsPicker).Select(d => (d.label, (Action)(() => SelectSource(d)))));
+        options.AddRange(sources.Where(d => !d.needsPicker && (!OperatingSystem.IsWindows() || d.Kind == "screen"))
+            .Select(d => (d.label, (Action)(() => SelectSource(d)))));
         options.Add(("Audio only", () => SelectSource(Audio)));
         Choices.Show(sender as Button ?? SourceButton, options);
     }
@@ -136,6 +137,7 @@ public partial class MediaView
     void Apply(Device next, Device microphone)
     {
         source = next;
+        if (OperatingSystem.IsWindows() && next.Kind is "app" or "window") windowsEnabled = true;
         mic = microphone;
         preferred = source.Identity;
         if (source.Kind == "screen") lastDisplay = preferred;

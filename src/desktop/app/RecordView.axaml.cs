@@ -44,7 +44,7 @@ public partial class RecordView : UserControl
         InitializeComponent();
         if (OperatingSystem.IsWindows())
         {
-            RecognizeText.Text = "Recognize voices with the local library";
+            RecognizeText.Text = "Recognize voices and read speaker names from snapshots locally";
             Shortcut.Text = "Ctrl+Alt+R";
         }
         ActualThemeVariantChanged += (_, _) => DrawLines();
@@ -88,7 +88,8 @@ public partial class RecordView : UserControl
     }
     void PresetMenu(object? sender, RoutedEventArgs e) =>
         Choices.Show(PresetButton, new[] { "Full screen", "Application…", "Window…", "Teams call", "Audio only", "Test (transcript only)" }
-          .Where(name => OperatingSystem.IsMacOS() || name is not ("Teams call" or "Application…" or "Window…"))
+          .Where(name => OperatingSystem.IsMacOS() || name != "Teams call" &&
+              (WindowsTarget.Supported || name is not ("Application…" or "Window…")))
           .Where(name => device == null || name != "Test (transcript only)")
           .Select(name => (name, (Action)(() => SelectPreset(name)))));
     internal void SelectPreset(string name)

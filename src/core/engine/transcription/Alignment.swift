@@ -184,11 +184,40 @@ public func canonicalNames(_ names: [String]) -> [String: String] {
 
 /// Drops microphone words that are the call coming out of the speakers: without headphones the microphone
 /// hears the others too, and the same word shows up on both tracks within a moment.
-public func removeEcho(micWords: [Word], callWords: [Word], window: Double = 1.0) -> [Word] {
+public func removeEcho(micWords: [Word], callWords: [Word], window: Double = 1.0, minimumRun: Int = 1) -> [Word] {
     func normalized(_ text: String) -> String {
         text.lowercased().filter { $0.isLetter || $0.isNumber }
     }
     let call = callWords.map { (start: $0.start, text: normalized($0.text)) }
+    // On a recording with unknown headphone use, require a matching phrase
+    // on both ordered tracks. A simultaneous "yes" is not evidence of echo.
+    if minimumRun > 1 {
+        let mic = micWords.map { normalized($0.text) }
+        var first = 0, index = 0, kept: [Word] = []
+        while index < mic.count {
+            let start = micWords[index].start
+            while first < call.count && call[first].start < start - window { first += 1 }
+            var candidate = first, longest = 0
+            while candidate < call.count && call[candidate].start <= start + window {
+                var length = 0
+                while index + length < mic.count && candidate + length < call.count {
+                    let i = index + length, j = candidate + length
+                    let delay = micWords[i].start - call[j].start
+                    // Leakage must trail playback with a roughly constant lag.
+                    guard !mic[i].isEmpty, mic[i] == call[j].text,
+                          delay >= 0.04, delay <= window,
+                          abs(delay - (start - call[candidate].start)) <= 0.2,
+                          length == 0 || micWords[i].start - micWords[i - 1].end < 1.2 else { break }
+                    length += 1
+                }
+                longest = max(longest, length)
+                candidate += 1
+            }
+            if longest >= minimumRun { index += longest }
+            else { kept.append(micWords[index]); index += 1 }
+        }
+        return kept
+    }
     return micWords.filter { word in
         let text = normalized(word.text)
         guard !text.isEmpty else { return true }

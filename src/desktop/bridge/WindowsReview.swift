@@ -11,6 +11,12 @@ struct WindowsReview: Decodable {
     let all: Bool?
     let turns: [Turn]?
     let words: [TimedWord]?
+    let screen: ScreenScan?
+
+    struct ScreenScan: Decodable {
+        let samples: [SpeakingSample]
+        let unavailable: Bool
+    }
 
     private struct AudioGap: Decodable {
         let start, end: Double
@@ -74,8 +80,9 @@ struct WindowsReview: Decodable {
         let info = try package.readInfo()
         let folder = package.folder
         let transcript = folder.appendingPathComponent("transcript.md")
-        guard let turns, let duration, duration >= 0, duration < 86400,
+        guard var turns, let duration, duration >= 0, duration < 86400,
               !Self.files.fileExists(atPath: transcript.path) else { throw Failure.invalid }
+        if words == nil && !info.headphones { turns = Self.withoutEcho(turns) }
         let date = String(session.prefix(10))
         var labels = turns.map { $0.mic ? "M1" : "output" }
         var segments: [UnknownVoice] = []
@@ -100,7 +107,23 @@ struct WindowsReview: Decodable {
             }
             prints[label] = sum
         }
-        var names: [String: VoiceName] = [:]
+        let frames = MeetingPackage.readLines(FrameEntry.self, from: package.framesURL)
+        let frameTimes = Set(frames.map(\.time))
+        var observed = Set<Double>()
+        let samples = info.voiceLibrary == true ? (screen?.samples ?? []).filter {
+            $0.time >= 0 && $0.time <= duration && frameTimes.contains($0.time) &&
+            observed.insert($0.time).inserted && ($0.name.map(looksLikeTileLabel) ?? true)
+        } : []
+        let spans = zip(turns, labels).map { turn, label in
+            SpeakerTurn(speaker: label, start: turn.start, end: turn.start + turn.duration)
+        }
+        // Never give the entire unclustered "Call" track one person's name.
+        // Require independent votes, and leave ties and overlapping speakers anonymous.
+        let remoteVoices = spans.filter { prints[$0.speaker] != nil }
+        let votes = samples.filter { sample in
+            remoteVoices.lazy.filter { $0.start <= sample.time && sample.time <= $0.end }.prefix(2).count == 1
+        }
+        var names = nameVoices(turns: remoteVoices, samples: votes, recorderOnOwnTrack: true, minShare: 0.6)
         if labels.contains("M1") { names["M1"] = VoiceName(name: "You", basis: .ownMicrophone, votes: 0, observed: 0) }
         if labels.contains("output") { names["output"] = VoiceName(name: "Call", basis: .systemAudio, votes: 0, observed: 0) }
         if info.voiceLibrary == true {
@@ -114,19 +137,20 @@ struct WindowsReview: Decodable {
             unknown.replace(recording: folder.path, with: found)
             try unknown.save()
         }
-        let spans = zip(turns, labels).map { turn, label in
-            SpeakerTurn(speaker: label, start: turn.start, end: turn.start + turn.duration)
-        }
         let speech: [Utterance]
         var timed: [Word] = []
         if let words {
             guard words.allSatisfy({ $0.start >= 0 && $0.end >= $0.start && $0.end < 86401 }) else { throw Failure.invalid }
             let remote = spans.filter { $0.speaker != "M1" }
-            let call = words.filter { !$0.mic }.map { Word(text: $0.text, start: $0.start, end: $0.end) }
-            let own = words.filter(\.mic).map { (word: Word(text: $0.text, start: $0.start, end: $0.end), speaker: "M1") }
+            let ordered = words.sorted { $0.start < $1.start }
+            let call = ordered.filter { !$0.mic }.map { Word(text: $0.text, start: $0.start, end: $0.end) }
+            let mic = ordered.filter(\.mic).map { Word(text: $0.text, start: $0.start, end: $0.end) }
+            let cleaned = info.headphones ? mic : removeEcho(micWords: mic, callWords: call, window: 0.45, minimumRun: 3)
+            let own = cleaned.map { (word: $0, speaker: "M1") }
             let others = remote.isEmpty ? call.map { (word: $0, speaker: "output") } : assignSpeakers(words: call, turns: remote)
             let labeled = (others + own).sorted { $0.word.start < $1.word.start }
             if !own.isEmpty { names["M1"] = VoiceName(name: "You", basis: .ownMicrophone, votes: 0, observed: 0) }
+            else { names.removeValue(forKey: "M1") }
             if remote.isEmpty && !call.isEmpty { names["output"] = VoiceName(name: "Call", basis: .systemAudio, votes: 0, observed: 0) }
             timed = labeled.map(\.word)
             speech = groupUtterances(labeled)
@@ -136,21 +160,41 @@ struct WindowsReview: Decodable {
             }
         }
         let gaps = MeetingPackage.readLines(AudioGap.self, from: folder.appendingPathComponent("interruptions.jsonl"))
-        let warnings = gaps.compactMap { gap -> String? in
+        var warnings = gaps.compactMap { gap -> String? in
             guard gap.start >= 0, gap.end >= gap.start, gap.end <= duration + 1 else { return nil }
             let source = gap.microphone && gap.call ? "Both audio tracks" : gap.microphone ? "Microphone" : "Call audio"
             return "\(source) interrupted from \(Int(gap.start))s to \(Int(gap.end))s."
         }
+        if info.voiceLibrary == true && screen?.unavailable == true {
+            warnings.append("Could not read all speaker labels. Check the local OCR files.")
+        }
         let result = EngineResult(title: info.title, date: date, duration: duration, offset: 0, words: timed,
             turns: spans,
-            utterances: speech, voiceNames: names, speaking: [], participants: [], recorder: "You",
-            frames: MeetingPackage.readLines(FrameEntry.self, from: package.framesURL).map { Frame(time: $0.time, file: $0.file, lines: []) },
+            utterances: speech, voiceNames: names, speaking: samples, participants: [], recorder: "You",
+            frames: frames.map { Frame(time: $0.time, file: $0.file, lines: []) },
             markers: MeetingPackage.readLines(MarkerEntry.self, from: package.markersURL), warnings: warnings, timings: [:])
         try JSONEncoder().encode(result).write(to: folder.appendingPathComponent("engine.json"), options: .atomic)
         let model = words == nil ? "Whisper Tiny" : "Parakeet v3 INT8"
         let markdown = MarkdownWriter.render(result, generatedBy: "notchscribe Desktop (\(model), locally on Windows)")
         try Data(markdown.utf8).write(to: transcript, options: .withoutOverwriting)
         return try JSONEncoder().encode(["state": speech.isEmpty ? "empty" : "ready"])
+    }
+
+    // Whisper Tiny supplies whole turns, not word times. Only drop an exact
+    // concurrent phrase, preserving partial matches and the original WAVs.
+    private static func withoutEcho(_ turns: [Turn]) -> [Turn] {
+        func phrase(_ text: String) -> String? {
+            let words = text.lowercased().split { !$0.isLetter && !$0.isNumber }
+            return words.count >= 3 ? words.joined(separator: " ") : nil
+        }
+        var remote: [String: [Double]] = [:]
+        for turn in turns where !turn.mic {
+            if let key = phrase(turn.text) { remote[key, default: []].append(turn.start) }
+        }
+        return turns.filter { turn in
+            guard turn.mic, let key = phrase(turn.text), let starts = remote[key] else { return true }
+            return !starts.contains { (0.04...0.45).contains(turn.start - $0) }
+        }
     }
 
     private static func load<T: Decodable>(_ url: URL, or empty: T) throws -> T {

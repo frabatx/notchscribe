@@ -366,6 +366,29 @@ internal static class ShellTests
             Check(request?.Action == "save" && request.Original?.Title == "Confirm launch" && request.Edit?.Title == "Updated",
                   "edit carries original for conflict detection");
             await WindowsRecordingTests.Panel(host.Window, Check);
+#if WINDOWS
+            // Only exercise the synthetic surface. Never read a desktop or an
+            // arbitrary open window, even on a developer machine.
+            if (Windows.Graphics.Capture.GraphicsCaptureSession.IsSupported())
+            {
+                var test = new Window
+                {
+                    Width = 360, Height = 240, Title = "Capture test",
+                    Background = Avalonia.Media.Brushes.CornflowerBlue, ShowInTaskbar = false
+                };
+                test.Show();
+                try
+                {
+                    await Task.Delay(350);
+                    using var capture = new WindowsWindowCapture(test.TryGetPlatformHandle()!.Handle);
+                    using var pixels = SkiaSharp.SKBitmap.Decode(await capture.Read());
+                    var center = pixels.GetPixel(pixels.Width / 2, pixels.Height / 2);
+                    Check(center.Blue > 175 && center.Red < 150, "Windows Graphics Capture reads the synthetic window");
+                }
+                finally { test.Close(); }
+            }
+            else Log("SKIP Windows Graphics Capture is unavailable");
+#endif
             Log("PASS");
             host.Quit();
         }

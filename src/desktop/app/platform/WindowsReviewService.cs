@@ -44,10 +44,14 @@ internal sealed class WindowsReviewService(WindowsPaths paths) : IReviewService
     {
         var final = paths.Models.Final;
         var words = final.Installed ? await Task.Run(() => WindowsFinal.Read(folder, final)) : null;
+        WindowsScreen.Scan screen = new([]);
+#if WINDOWS
+        if (turns.Any(t => !t.Mic)) screen = await Task.Run(() => WindowsScreen.Read(folder));
+#endif
         using var reader = new WaveFileReader(Path.Combine(folder, "mic.wav"));
         var result = await Run(new
         {
-            action = "transcribe", words, session = Path.GetFileName(folder), duration = reader.TotalTime.TotalSeconds,
+            action = "transcribe", words, screen, session = Path.GetFileName(folder), duration = reader.TotalTime.TotalSeconds,
             turns = turns.Select(t => new
             {
                 t.Start, t.Duration, t.Mic, t.Text,
