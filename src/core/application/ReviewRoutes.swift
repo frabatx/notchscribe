@@ -204,7 +204,7 @@ package struct ReviewRoutes: Sendable {
         if input.mode != .notion {
             let root = URL(fileURLWithPath: result.root)
             // Share only the selected project's subtree with the optional routing request.
-            let folder = input.path.isEmpty ? result.path : input.path
+            let folder = input.path.isEmpty ? result.path : (try? ProjectRegistration.checkedFolder(input.path, in: root)) ?? ""
             if let base = map.project(ofNote: folder + "/note.md")?.vaultFolders.first,
                (try? ProjectRegistration.checkedFolder(base, in: root)) != nil {
                 result.folders = folderTree(in: root, under: base, limit: 60)
@@ -253,16 +253,14 @@ extension ReviewRoutes {
             let local = try localSettings(choice)
             let root = local.notesFolder
             let map = ProjectMap.load(vault: root) ?? ProjectMap(projects: [])
+            let folder = choice.path.isEmpty ? "" : try ProjectRegistration.checkedFolder(choice.path, in: root)
             draft.registration = try choice.project.map { try ProjectRegistration.local($0, in: root, map: map) }
             if let registration = draft.registration {
-                guard registration.destination == choice.path else {
+                guard registration.destination == folder else {
                     throw ProjectIssue("The project folder changed. Review it again.")
                 }
             } else {
-                if !choice.path.isEmpty {
-                    let folder = try ProjectRegistration.checkedFolder(choice.path, in: root)
-                    draft.target = folder + "/" + file
-                }
+                if !folder.isEmpty { draft.target = folder + "/" + file }
                 _ = try ProjectRegistration.checkedFolder(transcriptionsFolder(forNote: draft.target, map: map),
                                                            in: root, transcript: true)
             }

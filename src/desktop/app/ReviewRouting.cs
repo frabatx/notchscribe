@@ -278,7 +278,7 @@ public partial class ReviewView
         Ask.Content = item.Asking ? "Cancel" : "Suggest…";
         Suggestion.IsVisible = item.Asking;
         Disclosure.Text = $"Send the title, first 4,000 characters, project names, relative folders and your preference to {provider}.";
-        Reason.Text = busy ? "Checking destination…" : item.Error != "" ? item.Error : item.Reason;
+        Reason.Text = busy ? "" : item.Error != "" ? item.Error : item.Reason;
         if (item.Notion && !item.Editing && item.Error == "" && !busy)
             Reason.Text = (item.Reason == "" ? "" : item.Reason + ". ") + "Save sends the note and transcript to Notion.";
         Approve.Content = item.Project != null && !item.Editing ? "Save + register" : item.Notion ? "Save to Notion" : "Save note";

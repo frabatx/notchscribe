@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Threading;
 
 namespace Notchscribe.Desktop;
 
@@ -175,7 +176,7 @@ public partial class ReviewView : UserControl
     {
         bool approved = state == "approved";
         var saved = receipts.GetValueOrDefault(current);
-        Note.IsVisible = state is "draft" or "saveFailed" or "approved";
+        Note.IsVisible = state is "draft" or "saving" or "saveFailed" or "approved";
         Heading.Text = approved ? "Saved note" : Note.IsVisible ? "Review draft" : "Final transcript";
         Read.IsVisible = Note.IsVisible || state is "ready" or "draftFailed" or "writing" or "empty";
         Retry.IsVisible = state is "waiting" or "transcriptFailed";
@@ -196,11 +197,14 @@ public partial class ReviewView : UserControl
             "writing" => $"Preparing a draft with {provider}…",
             "draft" => "Title replaces the first # heading when you save.",
             "saving" => "Saving your note…",
+            "saveFailed" => "Your draft and edits are still here.",
             "approved" when saved != null => saved.Problems.Length == 0 ? "Saved." : "Saved. " + string.Join(" ", saved.Problems),
             "approved" => "Saved in the recording folder.",
             _ => message
         };
         if (!Note.IsVisible) return;
+        SaveError.IsVisible = state == "saveFailed";
+        SaveError.Text = SaveError.IsVisible ? "Not saved. " + message : "";
         Editor.IsEnabled = true;
         Editor.IsReadOnly = approved;
         Editor.Text = edits.GetValueOrDefault(current, message);
@@ -213,6 +217,15 @@ public partial class ReviewView : UserControl
             Destination.Text = saved?.Location ?? "note.md";
             ToolTip.SetTip(Destination, Destination.Text);
         }
-        else RenderRouting();
+        else
+        {
+            RenderRouting();
+            if (state == "saving") Approve.Content = "Saving…";
+            if (state == "saveFailed")
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (IsVisible && SaveError.IsVisible) SaveRow.BringIntoView();
+                }, DispatcherPriority.Background);
+        }
     }
 }

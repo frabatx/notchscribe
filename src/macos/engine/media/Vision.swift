@@ -85,17 +85,16 @@ public func loadImage(_ url: URL) -> CGImage? {
 public enum FrameReader {
     public static func read(_ package: MeetingPackage) -> (frames: [Frame], participants: [String], namesSeen: [String]) {
         var frames: [Frame] = []
-        var people: [String: Int] = [:]
+        var people = ScreenParticipants()
         for entry in MeetingPackage.readLines(FrameEntry.self, from: package.framesURL) {
             autoreleasepool {
                 guard let image = loadImage(package.folder.appendingPathComponent(entry.file)) else { return }
                 let text = TextReader.screenText(image)
-                text.people.forEach { people[$0, default: 0] += 1 }
+                people.observe(people: text.people, lines: text.lines)
                 frames.append(Frame(time: entry.time, file: entry.file, lines: text.lines, headlines: text.headlines))
             }
         }
-        let minimum = max(2, frames.count / 4)
-        return (frames, people.filter { $0.value >= minimum }.keys.sorted(), people.keys.sorted())
+        return (frames, people.participants, people.namesSeen)
     }
 }
 

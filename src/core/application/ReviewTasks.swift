@@ -102,7 +102,9 @@ extension ReviewChoice {
             return path.lowercased().split { !$0.isLetter && !$0.isNumber }.joined(separator: "-")
         }
         guard mode == .obsidian || mode == .folder, !root.isEmpty else { return "" }
-        return ProjectMap.load(vault: URL(fileURLWithPath: root))?.project(ofNote: path + "/note.md")?.tag ?? ""
+        let vault = URL(fileURLWithPath: root)
+        let folder = path.isEmpty ? "" : try ProjectRegistration.checkedFolder(path, in: vault)
+        return ProjectMap.load(vault: vault)?.project(ofNote: folder + "/note.md")?.tag ?? ""
     }
 }
 

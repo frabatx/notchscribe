@@ -101,7 +101,10 @@ package struct ProjectRegistration: Equatable, Sendable {
     }
 
     static func checkedFolder(_ input: String, in vault: URL, transcript: Bool = false) throws -> String {
-        let path = input.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "\\", with: "/")
+        var path = input.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "\\", with: "/")
+        // Pasted directory paths can end with a separator. Never strip a leading
+        // separator or resolve '..' here: absolute paths and traversal must fail.
+        while path.hasSuffix("/") { path.removeLast() }
         let parts = path.components(separatedBy: "/")
         guard !path.isEmpty, cleanVaultPath(path) == path, !path.hasPrefix("~"),
               !path.contains("(to confirm)"), !path.contains("(da confermare)"),

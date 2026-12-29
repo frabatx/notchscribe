@@ -13,7 +13,7 @@
           <SolidColorBrush x:Key="Second">#4F5360</SolidColorBrush>
           <SolidColorBrush x:Key="ControlFill">#170E1532</SolidColorBrush>
           <SolidColorBrush x:Key="Rail">#180E1532</SolidColorBrush>
-          <SolidColorBrush x:Key="Line">#200C1429</SolidColorBrush>
+          <SolidColorBrush x:Key="Line">#120C1429</SolidColorBrush>
           <SolidColorBrush x:Key="Selected">White</SolidColorBrush>
           <SolidColorBrush x:Key="Accent">#095CC7</SolidColorBrush>
           <SolidColorBrush x:Key="Signal">#C22C40</SolidColorBrush>
@@ -29,7 +29,7 @@
           <SolidColorBrush x:Key="Second">#DEDFE7</SolidColorBrush>
           <SolidColorBrush x:Key="ControlFill">#22FFFFFF</SolidColorBrush>
           <SolidColorBrush x:Key="Rail">#240A0B1C</SolidColorBrush>
-          <SolidColorBrush x:Key="Line">#2EFFFFFF</SolidColorBrush>
+          <SolidColorBrush x:Key="Line">#16FFFFFF</SolidColorBrush>
           <SolidColorBrush x:Key="Selected">#4BFFFFFF</SolidColorBrush>
           <SolidColorBrush x:Key="Accent">#83BBFF</SolidColorBrush>
           <SolidColorBrush x:Key="Signal">#FF8490</SolidColorBrush>
@@ -47,11 +47,11 @@
       <Setter Property="Padding" Value="9,3"/>
       <Setter Property="MinHeight" Value="25"/>
       <Setter Property="MinWidth" Value="26"/>
-      <Setter Property="Background" Value="{DynamicResource Card}"/>
+      <Setter Property="Background" Value="{DynamicResource ControlFill}"/>
       <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="7"/>
       <Setter Property="Template">
@@ -75,9 +75,6 @@
     </Style>
     <Style Selector="Button:pressed /template/ Border#Tint">
       <Setter Property="Background" Value="#30000000"/>
-    </Style>
-    <Style Selector="Button:focus-visible">
-      <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
     </Style>
     <Style Selector="Button:disabled"><Setter Property="Opacity" Value="0.5"/></Style>
     <Style Selector="Button.flat">
@@ -107,7 +104,9 @@
       <Setter Property="Background" Value="#116EEF"/>
       <Setter Property="Foreground" Value="White"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+    </Style>
+    <Style Selector="Button:focus-visible">
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
     </Style>
     <Style Selector="Button.main">
       <Setter Property="Foreground" Value="White"/>
@@ -142,10 +141,8 @@
     </Style>
     <Style Selector="Border.card">
       <Setter Property="CornerRadius" Value="9"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
-      <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="Background" Value="{DynamicResource Card}"/>
-      <Setter Property="Padding" Value="11,8"/>
+      <Setter Property="Padding" Value="12,9"/>
     </Style>
     <Style Selector="Border.rule">
       <Setter Property="Height" Value="1"/>
@@ -154,7 +151,7 @@
     <Style Selector="TextBox">
       <Setter Property="PlaceholderForeground" Value="{DynamicResource Second}"/>
       <Setter Property="Background" Value="{DynamicResource Card}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
       <Setter Property="CornerRadius" Value="9"/>
       <Setter Property="FontSize" Value="13"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>

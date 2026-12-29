@@ -64,14 +64,17 @@ private typealias Handler = @convention(c) (Int32) -> Void
         view.layer?.cornerRadius = 14
         view.layer?.masksToBounds = true
         let box = view.bounds
-        let glass = NSGlassEffectView(frame: box)
-        glass.cornerRadius = 14
+        // Blur the desktop without adding a second, reflective rim around the panel.
+        let glass = NSVisualEffectView(frame: box)
+        glass.material = .popover
+        glass.blendingMode = .behindWindow
+        glass.state = .active
         glass.wantsLayer = true
         glass.layer?.cornerRadius = 14
         glass.layer?.masksToBounds = true
         window.contentView = glass
-        glass.contentView = view
-        return 2
+        glass.addSubview(view)
+        return 1
     }
 
     func watch(_ visible: Bool) {

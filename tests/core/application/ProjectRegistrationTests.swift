@@ -208,6 +208,33 @@ extension ProjectRegistrationTests {
         }
     }
 
+    @Test func pastedProjectDirectorySavesNoteAndTranscriptWithTrailingSeparator() async throws {
+        for mode in [ReviewChoice.Mode.obsidian, .folder] {
+            let space = TestWorkspace()
+            defer { space.remove() }
+            let package = try space.meeting()
+            _ = try draft(package)
+            let settings = Settings.defaults(in: space.folders())
+            let vault = settings.notesFolder
+            let folder = "Work/02 - Platform (Team)"
+            try FileManager.default.createDirectory(at: vault.appendingPathComponent(folder), withIntermediateDirectories: true)
+            let routes = ReviewRoutes(settings: settings, historyURL: space.root.appendingPathComponent("history.json"))
+            var choice = ReviewChoice()
+            choice.mode = mode
+            choice.title = "Weekly sync"
+            choice.markdown = "Reviewed"
+            choice.path = mode == .obsidian ? folder + "/" : "Work\\02 - Platform (Team)\\"
+            let receipt = try await routes.approve(in: package, choice: choice)
+            let note = URL(fileURLWithPath: receipt.location)
+            #expect(note.deletingLastPathComponent().standardizedFileURL.path == vault.appendingPathComponent(folder).standardizedFileURL.path)
+            #expect(FileManager.default.fileExists(atPath: receipt.location))
+            let transcripts = note.deletingLastPathComponent().appendingPathComponent(transcriptionsFolderName)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: transcripts.path).count == 1)
+            #expect(ReviewReceipt.load(package)?.location == receipt.location)
+            await #expect(throws: ProjectIssue.self) { try await routes.approve(in: package, choice: choice) }
+        }
+    }
+
     @Test func desktopManualFolderRejectsEscapesAndKeepsExistingNotes() async throws {
         let space = TestWorkspace()
         defer { space.remove() }
@@ -225,7 +252,8 @@ extension ProjectRegistrationTests {
         choice.mode = .folder
         choice.markdown = "Approved text"
         choice.title = "Demo"
-        for path in ["../Other", "/absolute", "Manual/../Other", "Manual/00_Transcriptions"] {
+        for path in ["../Other", "/absolute", "Manual/../Other", "Manual/00_Transcriptions",
+                     "/", "\\", "C:\\Notes\\", "/absolute/", "../Other/", "Manual/../", "Manual/00_Transcriptions/"] {
             choice.path = path
             await #expect(throws: ProjectIssue.self) { try await routes.approve(in: package, choice: choice) }
         }

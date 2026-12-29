@@ -17,7 +17,8 @@ internal static class ShellTests
     {
         public event Action<string, string, string>? Changed;
         public ReviewView.Choice? Saved;
-        public bool FailSave;
+        public bool DeferSave;
+        public int SaveRequests;
         public string LastPeople = "";
         public static readonly BoardView.Item Entry = new("TASK-1", "Confirm launch", "To Do", ["Host"], ["atlas"],
             "2026-01-03", null, null, null, [], [], "Notes");
@@ -59,7 +60,8 @@ internal static class ShellTests
                     EmitState(folder, "suggested", Json(new ReviewView.Proposal("Work", "Weekly demo", null)));
                     break;
                 case "approve":
-                    if (FailSave) { EmitState(folder, "saveFailed", "Unavailable"); break; }
+                    SaveRequests++;
+                    if (DeferSave) break;
                     Saved = JsonSerializer.Deserialize<ReviewView.Choice>(text, JsonSerializerOptions.Web)!;
                     EmitState(folder, "published", Json(new ReviewView.Receipt(Saved.Markdown, "Saved.md", [])));
                     break;
@@ -317,14 +319,21 @@ internal static class ShellTests
             service.EmitState("second", "speakerNamed", JsonSerializer.Serialize(new { old = "Voice 1", name = "Host" }));
             Check(review.Editor.Text == "# Host and Voice 10", "speaker correction keeps other voices intact");
             review.Editor.Text = "# Edited";
-            service.FailSave = true;
+            service.DeferSave = true;
             Click(review.Approve);
+            Check(review.Busy && review.Note.IsVisible && !review.Approve.IsEnabled &&
+                review.Approve.Content as string == "Saving…", "pending save remains visible");
+            Click(review.Approve);
+            Check(service.SaveRequests == 1, "no duplicate save while waiting");
+            service.EmitState("second", "saveFailed", "Unavailable");
             Check(review.Editor.Text == "# Edited" && review.NoteTitle.Text == "Launch plan" &&
                 review.NotePath.Text == "Work/Atlas/Notes", "failed save retains form");
-            service.FailSave = false;
+            Check(review.SaveError.IsVisible && review.SaveError.Text == "Not saved. Unavailable" &&
+                review.Approve.IsEnabled, "failure shown beside Save with retry available");
+            service.DeferSave = false;
             Click(review.Approve);
             Check(service.Saved is { Markdown: "# Edited", Title: "Launch plan", Project.Keywords: "Aurora" } &&
-                review.Editor.IsReadOnly && !review.Approve.IsVisible && review.Destination.Text == "Saved.md",
+                review.Editor.IsReadOnly && !review.SaveError.IsVisible && !review.Approve.IsVisible && review.Destination.Text == "Saved.md",
                 "save reviewed note once");
             Check(service.Saved?.Actions is { Tasks.Length: 1, Closes.Length: 0 }, "only selected task reaches approval");
             var board = view.Board;

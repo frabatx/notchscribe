@@ -103,6 +103,37 @@ import Testing
         #expect(names["S3"] == nil)
     }
 
+    @Test func chatContactsOutsideTheCallDoNotHideTheRemoteSpeaker() {
+        let contact = "Alex Rossi", speaker = "Sam Lee"
+        let controls = ["People", "Camera", "Share", "Leave"]
+        var screen = ScreenParticipants()
+        screen.observe(people: [speaker, contact], lines: ["Chat", "People"])
+        screen.observe(people: [speaker, speaker], lines: controls)
+        screen.observe(people: [speaker], lines: controls)
+        screen.observe(people: [speaker, contact], lines: ["Chat", "People"])
+        #expect(screen.namesSeen == [contact, speaker])
+        #expect(screen.participants == [speaker])
+        let turns = [SpeakerTurn(speaker: "S1", start: 5, end: 100), SpeakerTurn(speaker: "S2", start: 110, end: 120)]
+        let names = nameVoices(turns: turns, samples: [], participants: screen.participants, recorderOnOwnTrack: true)
+        #expect(names["S1"]?.name == speaker)
+        #expect(names["S2"] == nil)
+    }
+
+    @Test func autoHiddenControlsAndGroupCallsPreserveAmbiguity() {
+        let first = "Alex Rossi", second = "Sam Lee"
+        let controls = ["Persone", "Condividi", "Abbandona"]
+        var screen = ScreenParticipants()
+        screen.observe(people: [first, first], lines: controls)
+        #expect(screen.participants.isEmpty)
+        screen.observe(people: [first, second], lines: [])
+        screen.observe(people: [first, second], lines: [])
+        #expect(screen.participants == [first, second])
+        screen.observe(people: [first], lines: controls)
+        #expect(screen.participants == [first, second])
+        let turns = [SpeakerTurn(speaker: "S1", start: 0, end: 10)]
+        #expect(nameVoices(turns: turns, samples: [], participants: screen.participants, recorderOnOwnTrack: true).isEmpty)
+    }
+
     @Test func twoPersonCallWithoutAnyClueStaysAnonymous() {
         // Both voices talk with no tile lit: nothing tells them apart, so no name is guessed
         let turns = [SpeakerTurn(speaker: "S1", start: 0, end: 20), SpeakerTurn(speaker: "S2", start: 20, end: 40)]

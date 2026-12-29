@@ -7,8 +7,7 @@
    <Style Selector="Border#Sheet.acrylic"><Setter Property="Background" Value="{DynamicResource Acrylic}"/></Style>
    <Style Selector="Border#Sheet.solid"><Setter Property="Background" Value="{DynamicResource Surface}"/></Style>
  </UserControl.Styles>
- <Border x:Name="Sheet" CornerRadius="14" BorderBrush="{DynamicResource Line}"
-         BorderThickness="1" ClipToBounds="True" Padding="14,11,14,8">
+ <Border x:Name="Sheet" CornerRadius="14" ClipToBounds="True" Padding="15,12,15,9">
   <Grid RowDefinitions="26,10,*,9,1,6,23">
    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="5">
     <Border Background="{DynamicResource Rail}" CornerRadius="7" Padding="2">

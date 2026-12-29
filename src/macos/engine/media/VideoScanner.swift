@@ -31,7 +31,7 @@ public enum VideoScanner {
         }
         var frames: [Frame] = []
         var speaking: [SpeakingSample] = []
-        var people: [String: Int] = [:]  // frames in which each name appears
+        var people = ScreenParticipants()
         var lastKept: [UInt8]?
         var speakers = SpeakerReader()
 
@@ -55,14 +55,12 @@ public enum VideoScanner {
                 let file = "frames/frame_\(String(format: "%06d", Int(requested.seconds))).jpg"
                 try writeJPEG(image, to: outputDir.appendingPathComponent(file))
                 let text = TextReader.screenText(image)
-                text.people.forEach { people[$0, default: 0] += 1 }
+                people.observe(people: text.people, lines: text.lines)
                 frames.append(Frame(time: time, file: file, lines: text.lines, headlines: text.headlines))
             }
           }
         }
-        let minimum = max(2, frames.count / 4)
-        let participants = people.filter { $0.value >= minimum }.keys.sorted()
         return VideoScanResult(
-            frames: frames, speaking: speaking, participants: participants, namesSeen: people.keys.sorted())
+            frames: frames, speaking: speaking, participants: people.participants, namesSeen: people.namesSeen)
     }
 }

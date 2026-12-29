@@ -170,7 +170,8 @@ to inspect the files. A silent call track is normal when only the microphone pic
    loads its projects. Configure the integration in the stable Mac app and reopen the preview first.
 5. Check **Folder** or **Project**. The preview suggests a route locally from previous choices for
    this meeting and project keywords. Choose **Projects** to override it, browse an existing folder
-   or type a relative path such as `Work/Atlas/Reviews`. A blank local path means the selected root.
+   or type a relative path such as `Work/Atlas/Reviews`. A trailing slash or backslash is optional.
+   A blank local path means the selected root.
    **Suggest…** offers a separate request to the displayed assistant. Confirming shares the title,
    the first 4,000 characters of the draft, project names, relative paths, the selected project's
    folder list and your preference. Review the proposed folder or project before saving.
@@ -184,11 +185,16 @@ to inspect the files. A silent call track is normal when only the microphone pic
    `YYYY-MM-DD - Title.md` and links to the transcript. Existing files are preserved. The
    recording-folder option keeps the simpler `note.md` next to `transcript.md`. Notion receives
    the note, meeting properties and transcript, with the transcript nested under the call.
-   **Show note** reveals the actual saved file or opens the Notion page. Unsaved edits last
-   until you quit.
+   **Show note** reveals the actual saved file or opens the Notion page. If saving fails, check
+   the message next to the button, correct the draft or destination and retry. Unsaved edits
+   last until you quit.
 
 ## People & voices on Mac
 
+- In a one-to-one call, the transcript can associate a recurring on-screen name with the
+  main remote voice. When multiple screenshots show the English or Italian call controls,
+  names seen only before or after that interval are excluded from this inference. Check
+  the result before saving, particularly when sharing a screen or switching between windows.
 - Recognition is off for each new recording. Ask everyone for explicit permission before enabling
   **Recognize voices on this Mac for this call**. Matching runs during final transcription. Voiceprints,
   including unnamed ones, stay in the local library. Skipping recognition preserves existing voiceprints.
