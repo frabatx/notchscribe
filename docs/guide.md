@@ -3,6 +3,9 @@
 Everything the [README](../README.md) leaves out: installing step by step, a call from start to finish, what you use
 every day and where your files are. Questions and problems are in the [FAQ](faq.md).
 
+This guide covers the stable Mac app. See [Windows setup](windows.md) for Desktop and
+[Find past calls](meeting-archive.md) for notes, transcripts and assistant access on both systems.
+
 - [Installation, step by step](#installation-step-by-step)
 - [Your first call](#your-first-call)
 - [Every day](#every-day)
@@ -282,18 +285,15 @@ Then the **note's draft** arrives:
 
 ### Where you'll find the note
 
-Every call becomes two files linked to each other:
+When you save to **Obsidian or a Markdown folder**, you get a dated note such as
+`2026-11-24 - Weekly sync.md` and a linked transcript in `00_Transcriptions`. That directory
+sits at the project root or, for an unassigned note, inside the note's own folder.
+Both files carry meeting properties you can filter. The project map
+(`00 - Projects and people map.md` in English) helps choose a folder.
+Calls without a match can go to your configured inbox.
 
-- **the note**, in the folder shown in **Goes in** (the project's folder or one of its subfolders):
-  `2026-11-24 - Weekly sync.md`, with the useful screenshots;
-- **the transcript**, in `00_Transcriptions` at the top of the project's folder (for a note outside your projects, next
-  to the note): the exact words, with who said them and when.
-
-Both have the same properties at the top (date and time, project, client, participants, meeting): in Obsidian you
-filter and group them, and an assistant uses them as the memory of your calls.
-
-Which folder belongs to which project is written in the **project map**, the note `00 - Projects and people map.md`
-in your notes folder; without it, notes go in the folder for notes without a project.
+In **Notion**, look for the meeting page in the database you chose. Its transcript is a child
+page. [Find past calls](meeting-archive.md) explains how to search each destination.
 
 ---
 

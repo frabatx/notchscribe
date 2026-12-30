@@ -4,24 +4,21 @@
 
 <p align="center">
   <b>Turn a call into a project note and a list of tasks.</b><br>
-  Record from the Mac menu bar, transcribe locally and review a draft from Claude Code or Codex.
+  Record from the Mac menu bar or Windows notification area. Transcribe locally and review a draft from Claude Code or Codex.
 </p>
 
 <p align="center">
-  <img alt="macOS 26 or later" src="https://img.shields.io/badge/macOS-26%2B-black?logo=apple">
-  <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple%20Silicon-M1%20or%20later-555">
-  <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white">
-  <img alt="Transcription on your Mac" src="https://img.shields.io/badge/transcription-on%20your%20Mac-2ea44f">
-  <img alt="Version 1.1.3" src="https://img.shields.io/badge/version-1.1.3-6f42c1">
+  <a href="https://github.com/frabatx/notchscribe/releases/download/v1.1.3/notchscribe-1.1.3-arm64.dmg"><b>Download for Mac</b></a> · 1.1.3 stable · Apple Silicon · macOS 26+<br>
+  <a href="https://github.com/frabatx/notchscribe/releases/download/v1.1.3/Notchscribe-Desktop-1.0.1-win-x64-Setup.exe"><b>Download for Windows</b></a> · 1.0.1 preview · x64 · Windows 10 (19041+) or 11
 </p>
 
 <p align="center">
-  <a href="#install"><b>Download for Mac</b></a> ·
+  <a href="https://github.com/frabatx/notchscribe/releases/tag/v1.1.3">Release notes &amp; checksums</a> ·
+  <a href="#mac">Mac setup</a> ·
+  <a href="docs/windows.md">Windows setup</a> ·
+  <a href="docs/meeting-archive.md">Find past calls</a> ·
   <a href="docs/demo.md">See the demo</a> ·
-  <a href="#what-it-does">What it does</a> ·
-  <a href="#how-it-works">How it works</a> ·
   <a href="#your-data">Your data</a> ·
-  <a href="docs/guide.md">Guide</a> ·
   <a href="docs/faq.md">FAQ</a>
 </p>
 
@@ -40,9 +37,25 @@ You can read the entire demo on GitHub without installing the app or signing in.
 
 ## What it does
 
-notchscribe lives in your Mac's menu bar. Click its icon to open the panel. When it detects a call it can
-offer to record. During a call you can follow captions and mark important moments. Afterwards you review
-the note and choose which tasks to keep.
+On Mac and Windows, choose a screen, app, window or audio only. Follow captions, mark moments and
+add points for the note. After the call, review the title, project and tasks. Save to Obsidian,
+a Markdown folder or Notion. [See how to find the note and transcript later](docs/meeting-archive.md).
+
+### Windows preview
+
+Open the waveform near the clock. **Share** and the live preview use the same source picker.
+Right-click the icon to mute your recording track. **Settings** includes text size, custom
+presets, the voice library, assistants and note destinations. **Today** shows your local board.
+
+[Install the unsigned x64 preview](docs/windows.md) and download the local speech models.
+Whisper Tiny provides captions. Optional Parakeet v3 makes a second pass after the call.
+**Generate note** shares transcript text, marked moments and typed points with the selected
+assistant. Check [Windows setup and privacy](docs/windows.md#what-leaves-the-pc) before recording.
+
+### Stable Mac app
+
+The demo, screenshots and Mac workflow below show version 1.1.3. Open it from the menu bar.
+When it detects a call it can offer to record.
 
 Recordings, screenshots, transcripts and drafts are stored locally **before** approval. Approval saves the
 note to your chosen destination and adds the tasks you selected to the board.
@@ -127,6 +140,12 @@ flowchart LR
 
 ## Install
 
+**Windows x64** · [Download Desktop 1.0.1 preview](https://github.com/frabatx/notchscribe/releases/download/v1.1.3/Notchscribe-Desktop-1.0.1-win-x64-Setup.exe)
+· [SHA-256](https://github.com/frabatx/notchscribe/releases/download/v1.1.3/Notchscribe-Desktop-1.0.1-win-x64-Setup.exe.sha256)
+· [Windows installation and updates](docs/windows.md)
+
+### Mac
+
 **[Download notchscribe 1.1.3 for Mac](https://github.com/frabatx/notchscribe/releases/download/v1.1.3/notchscribe-1.1.3-arm64.dmg)**
 · [Release notes](https://github.com/frabatx/notchscribe/releases/tag/v1.1.3)
 · [Verify the download](docs/guide.md#verify-a-download)
@@ -180,6 +199,9 @@ The [step-by-step guide](docs/guide.md#installation-step-by-step) covers setup a
 
 ## Learn more
 
+- [Windows guide](docs/windows.md) · [Windows source for 1.0.1](https://github.com/frabatx/notchscribe/tree/f6c1af118b07c3ad4064ee3fb9fb69beddf4b5e2) · [Desktop development branch](https://github.com/frabatx/notchscribe/tree/feat/desktop-port)
+- [Find a past call](docs/meeting-archive.md) in Obsidian, Markdown or Notion and check what each skill can read.
+
 - **[Guide](docs/guide.md):** installation step by step, a call from start to finish, the task board and the evening
   check, voices, Claude during the call, where your files are.
 - **[FAQ](docs/faq.md):** cost, consent, permissions, names missing, transcribing a video you already have, bringing in
@@ -188,6 +210,9 @@ The [step-by-step guide](docs/guide.md#installation-step-by-step) covers setup a
 ---
 
 ## Your data
+
+The details below describe the stable Mac app. See [Windows data and assistant access](docs/windows.md#what-leaves-the-pc)
+for the preview.
 
 **Local files.** notchscribe stores audio, screenshots, transcripts and draft files in the recording
 folder. Speech processing runs on the Mac. With voice recognition enabled, it also stores voiceprints
@@ -254,6 +279,9 @@ It also wouldn't exist without [FluidAudio](https://github.com/FluidInference/Fl
 transcription and recognizes the voices on the Mac.
 
 ## Under the hood
+
+This branch builds the stable Mac app. The [Desktop preview](https://github.com/frabatx/notchscribe/blob/f6c1af118b07c3ad4064ee3fb9fb69beddf4b5e2/src/desktop/app/README.md#how-it-fits-together)
+shares an Avalonia panel and Swift application logic across Windows and Mac, with native capture and speech adapters.
 
 Put reusable rules and workflows in `src/core`. When a feature needs an operating system service,
 define its interface in the core and supply the macOS implementation in `src/macos`.

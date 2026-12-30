@@ -2,6 +2,8 @@
 
 Back to the [README](../README.md) · the [guide](guide.md)
 
+- [Is there a Windows version?](#is-there-a-windows-version)
+- [How do I find calls without a project?](#how-do-i-find-calls-without-a-project)
 - [Can I try it without recording anyone?](#can-i-try-it-without-recording-anyone)
 - [Where is the app after I open it?](#where-is-the-app-after-i-open-it)
 - [How much does it cost?](#how-much-does-it-cost)
@@ -14,6 +16,18 @@ Back to the [README](../README.md) · the [guide](guide.md)
 - [The voices in the transcript have no names](#the-voices-in-the-transcript-have-no-names)
 - [Can I transcribe a recording or a video I already have?](#can-i-transcribe-a-recording-or-a-video-i-already-have)
 - [I already use Obsidian, Notion or another folder. Can I move my notes?](#i-already-use-obsidian-notion-or-another-folder-can-i-move-my-notes)
+
+### Is there a Windows version?
+
+Yes. The [same release](https://github.com/frabatx/notchscribe/releases/tag/v1.1.3) has a stable Mac DMG
+and a separate, unsigned Windows x64 preview. The [Windows guide](windows.md) covers setup, local
+transcription and assistant access. The Mac screenshots and shortcuts apply to the stable app.
+
+### How do I find calls without a project?
+
+Use the inbox in Obsidian or Markdown, or filter for an empty project in the Notion meetings database.
+Transcripts kept only in the recording folder stay on that device. See [Find past calls](meeting-archive.md)
+for the difference between searching meeting notes and checking a transcript.
 
 ### Can I try it without recording anyone?
 
