@@ -108,6 +108,7 @@ internal sealed class TaskWidget : Window
             foreach (var task in group.Items)
             {
                 var check = new CheckBox { VerticalAlignment = VerticalAlignment.Center, Tag = task };
+                check.Classes.Add("task");
                 AutomationProperties.SetName(check, "Complete " + task.Title);
                 ToolTip.SetTip(check, "Complete");
                 check.Click += async (_, _) =>

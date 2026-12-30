@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
@@ -82,11 +83,30 @@ internal static class KanbanTests
             image.Render(view);
             image.Save(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, name + ".png"), PngBitmapEncoderOptions.Default);
         }
+        void CheckTarget(KanbanWindow window, string theme)
+        {
+            var lane = (Border)window.Lanes.Children[1];
+            var before = lane.Background;
+            lane.Classes.Add("target");
+            var highlighted = lane.Background as ISolidColorBrush;
+            lane.Classes.Remove("target");
+            check(highlighted is { Color.A: > 0 } && !Equals(highlighted, before) && Equals(lane.Background, before),
+                $"{theme} drop target visibly fills and clears");
+        }
+        void CheckRings(TaskWidget window, string theme)
+        {
+            var boxes = window.GetVisualDescendants().OfType<CheckBox>().ToArray();
+            check(boxes.Length > 0 && boxes.All(box => box.GetVisualDescendants().OfType<Border>()
+                .Any(b => b.Name == "Ring" && b.IsEffectivelyVisible && b.Bounds.Width > 0 &&
+                    b.BorderThickness.Left >= 1 && b.BorderBrush is ISolidColorBrush { Color.A: > 0 })),
+                $"{theme} widget has visible checkbox outlines at 100% scale");
+        }
         Application.Current!.RequestedThemeVariant = ThemeVariant.Dark;
         Click(board.OpenBoard);
         var win = host.BoardWindow!;
         Button[] Cards() => win.Lanes.GetVisualDescendants().OfType<Button>().Where(b => b.Tag is Item).ToArray();
         await Capture(win, "kanban");
+        CheckTarget(win, "Dark");
         check(win.IsVisible && win.Lanes.Children.Count == 4 && Cards().Length == 8 && calls.All(c => c.Action == "list"),
             "Open board shows all four lanes without writes");
         win.Filter("atlas", "Marco");
@@ -121,6 +141,7 @@ internal static class KanbanTests
         Click(win.Widget);
         var widget = host.WidgetWindow!;
         await Capture(widget, "task-widget");
+        CheckRings(widget, "Dark");
         var checks = widget.GetVisualDescendants().OfType<CheckBox>().ToArray();
         check(checks.Length == 6 && checks.Select(c => c.Tag).Distinct().Count() == 6, "widget shows up to six unique tasks");
         conflict = true;
@@ -155,6 +176,8 @@ internal static class KanbanTests
         win.Width = 800;
         await Capture(win, "kanban-light");
         await Capture(widget, "task-widget-light");
+        CheckTarget(win, "Light");
+        CheckRings(widget, "Light");
         items = large;
         await board.Session.Refresh();
         check(Cards().Length == 24, "large board limits the initial number of controls");

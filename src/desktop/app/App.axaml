@@ -190,6 +190,9 @@
         </ControlTemplate>
       </Setter>
     </Style>
+    <Style Selector="CheckBox.task /template/ Border#Ring">
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
     <Style Selector="CheckBox.box /template/ Border#Ring"><Setter Property="CornerRadius" Value="4"/></Style>
     <Style Selector="CheckBox:pointerover /template/ Border#Ring">
       <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>

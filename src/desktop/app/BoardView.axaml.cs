@@ -355,6 +355,7 @@ public partial class BoardView : UserControl
             {
                 var row = new Grid { ColumnDefinitions = new("Auto,*,Auto"), ColumnSpacing = 6 };
                 var check = new CheckBox { IsChecked = task.Status == "Done", VerticalAlignment = VerticalAlignment.Center };
+                check.Classes.Add("task");
                 ToolTip.SetTip(check, task.Status == "Done" ? "Reopen" : "Complete");
                 check.IsCheckedChanged += (_, _) => Submit(new("save", task,
                     task with { Status = task.Status == "Done" ? "To Do" : "Done" }));

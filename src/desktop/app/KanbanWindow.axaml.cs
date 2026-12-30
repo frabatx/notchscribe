@@ -3,7 +3,6 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Media;
 using static Notchscribe.Desktop.BoardTasks;
 using static Notchscribe.Desktop.BoardView;
 using static Notchscribe.Desktop.TaskCards;
@@ -154,7 +153,7 @@ public partial class KanbanWindow : Window
     {
         readonly KanbanWindow window;
         internal readonly string Status;
-        internal readonly Border Root = new() { Background = Brushes.Transparent, BorderThickness = new(0.5),
+        internal readonly Border Root = new() { BorderThickness = new(0.5),
             CornerRadius = new(9), Padding = new(3) };
         readonly StackPanel cards = new() { Spacing = 8, Margin = new(0, 0, 0, 6) };
         readonly ScrollViewer scroll = new() { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
