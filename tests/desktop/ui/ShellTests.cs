@@ -240,10 +240,10 @@ internal static class ShellTests
             Check(dialog.IsVisible && !host.Window.IsVisible, "dedicated settings window");
             for (int i = 0; i < SettingsWindow.Pages.Length; i++)
             {
-                dialog.Select(i);
+                dialog.Navigation.SelectedIndex = i;
                 Check(dialog.Heading.Text == SettingsWindow.Pages[i], "settings " + SettingsWindow.Pages[i]);
             }
-            Click(dialog.Guide);
+            dialog.Navigation.SelectedIndex = SettingsWindow.Pages.Length;
             Check(dialog.Index == 7, "setup guide");
             dialog.Select(0);
             dialog.NameField.Text = "Meeting host";

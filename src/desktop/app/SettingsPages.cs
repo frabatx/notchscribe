@@ -176,14 +176,15 @@ public partial class SettingsWindow
             Folder("Notes folder", p.Vault, v => p.Vault = v),
             Row("No project", Input(p.Inbox, v => p.Inbox = v, "Meetings inbox")),
             Row("Pictures", Input(p.Pictures, v => p.Pictures = v, "Attachments")));
-        database = ButtonFor(p.DatabaseName.Length > 0 ? p.DatabaseName : "Choose database…", () => { });
+        databaseLabel.Text = p.DatabaseName.Length > 0 ? p.DatabaseName : "Choose database…";
+        var database = ChoiceButton(databaseLabel);
         database.Click += async (_, _) =>
         {
             if (databases.Count == 0) await Run(() => Databases(false, ""));
             if (databases.Count == 0) return;
             Choices.Show(database, databases.Select(kv => (kv.Value, (Action)(() =>
             {
-                p.Database = kv.Key; p.DatabaseName = kv.Value; database.Content = kv.Value;
+                p.Database = kv.Key; p.DatabaseName = kv.Value; databaseLabel.Text = kv.Value;
                 p.NotionDisconnected = false;
             }))));
         };

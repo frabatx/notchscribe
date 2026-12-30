@@ -22,6 +22,7 @@ public sealed class Glyph : TemplatedControl
         ["choice"] = "M7 9L12 4L17 9 M7 15L12 20L17 15",
         ["more"] = "M3 12H4 M11.5 12H12.5 M20 12H21",
         ["wave"] = "M2 10V14 M6 6V18 M10 2V22 M14 8V16 M18 4V20 M22 10V14",
+        ["book"] = "M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20",
         ["note"] = "M6 3H15L20 8V19Q20 21 18 21H6Q4 21 4 19V5Q4 3 6 3Z M14 3V9H20 M8 13H16 M8 17H14",
         ["today"] = "M5 5H19Q21 5 21 7V19Q21 21 19 21H5Q3 21 3 19V7Q3 5 5 5Z M3 10H21 M8 3V7 M16 3V7 M8 15L11 18L16 13",
         ["close"] = "M6 6L18 18 M6 18L18 6",

@@ -280,6 +280,18 @@ internal static class PreviewExport
                     settings.Select(i);
                     await Layout();
                     settings.UpdateLayout();
+                    var row = (ListBoxItem)settings.Navigation.Items[i]!;
+                    Check(row.IsSelected && row.Bounds.Width == settings.Sidebar.Bounds.Width &&
+                        row.TranslatePoint(default, settings.Sidebar)?.X == 0, "Full-width settings row");
+                    var page = settings.Sections.Children[i];
+                    var headers = page.GetVisualDescendants().OfType<TextBlock>()
+                        .Where(h => h.Classes.Contains("subheading")).ToArray();
+                    var left = settings.Heading.TranslatePoint(default, settings)?.X;
+                    Check(page.IsVisible && headers.Length > 0 && headers.All(h =>
+                        h.FontSize > settings.FontSize && h.FontSize < settings.Heading.FontSize &&
+                        h.TranslatePoint(default, settings)?.X == left), "Aligned settings subheadings");
+                    Check(!page.GetVisualDescendants().OfType<Border>().Any(b => b.Classes.Contains("card")),
+                        "Settings sections without cards");
                     Check(settings.Scroll.Extent.Width <= settings.Scroll.Viewport.Width + 1, "Settings width");
                     Image((Control)settings.Content!, "settings-" + SettingsWindow.Pages[i].ToLowerInvariant());
                 }

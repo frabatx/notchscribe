@@ -11,8 +11,6 @@ namespace Notchscribe.Desktop;
 public partial class SettingsWindow : Window
 {
     internal static readonly string[] Pages = ["General", "Recording", "Assistant", "Skills", "Voices", "Notes", "Board"];
-    static readonly string[] Icons = ["sun", "monitor", "layers", "mark", "wave", "note", "today"];
-    readonly List<Button> entries = [];
     readonly List<StackPanel> pages = [];
     readonly Preferences p;
     readonly Action<Preferences> apply;
@@ -21,7 +19,7 @@ public partial class SettingsWindow : Window
     internal Preferences Draft => p;
     internal bool Working => working;
     bool working;
-    internal int Index { get; private set; }
+    internal int Index => Navigation.SelectedIndex;
 
     public SettingsWindow() : this(new(), _ => { }, _ => { }, () => true) { }
 
@@ -29,22 +27,29 @@ public partial class SettingsWindow : Window
     {
         p = settings; apply = save; navigate = open; busy = blocked;
         InitializeComponent();
-        for (int i = 0; i < Pages.Length; i++)
+        void AddPage(string title, string icon, Action build, Dock dock = Dock.Top)
         {
-            int index = i;
-            var button = ButtonFor(Pages[i], () => Select(index));
-            button.Classes.Add("side");
-            button.Content = Line(new Glyph { Kind = Icons[i], Width = 16, Height = 16 }, Label(Pages[i]));
-            Navigation.Children.Add(button);
-            entries.Add(button);
-        }
-        foreach (Action build in new Action[] { General, Recording, Assistant, Skills, Voices, Notes, Board, Setup })
-        {
-            var page = new StackPanel { Spacing = 13, IsVisible = false };
-            pages.Add(page); Sections.Children.Add(page);
+            var row = new ListBoxItem { Content = Line(new Glyph { Kind = icon }, Label(title)) };
+            AutomationProperties.SetName(row, title);
+            DockPanel.SetDock(row, dock);
+            Navigation.Items.Add(row);
+            var page = new StackPanel { Spacing = 21, IsVisible = false };
+            pages.Add(page);
+            Sections.Children.Add(page);
             build();
         }
-        Guide.Click += (_, _) => Select(Pages.Length);
+        AddPage(Pages[0], "sun", General);
+        AddPage(Pages[1], "monitor", Recording);
+        AddPage(Pages[2], "layers", Assistant);
+        AddPage(Pages[3], "mark", Skills);
+        AddPage(Pages[4], "wave", Voices);
+        AddPage(Pages[5], "note", Notes);
+        AddPage(Pages[6], "today", Board);
+        AddPage("Setup guide", "book", Setup, Dock.Bottom);
+        Navigation.SelectionChanged += (_, _) =>
+        {
+            if (Index >= 0) ShowPage(Index);
+        };
         Cancel.Click += (_, _) => Close();
         Save.Click += (_, _) => Commit();
         Next.Click += (_, _) => Select(Index + 1);
@@ -55,24 +60,24 @@ public partial class SettingsWindow : Window
             if (e.Key == Key.S && e.KeyModifiers is KeyModifiers.Meta or KeyModifiers.Control && !working) Commit();
         };
         Closing += (_, e) => { if (working) e.Cancel = true; };
-        Select(0);
+        if (Index < 0) Select(0);
+        else ShowPage(Index);
     }
 
     bool guided;
     internal void Select(int index)
     {
-        if (working) return;
+        if (!working) Navigation.SelectedIndex = index;
+    }
+
+    void ShowPage(int index)
+    {
         if (index == Pages.Length) guided = false;
         Next.IsVisible = guided && index < Pages.Length - 1;
         Previous.IsVisible = guided && index > 0;
         Save.Content = guided && index == Pages.Length - 1 ? "Finish" : "Save";
-        Index = index;
         Heading.Text = index == Pages.Length ? "Setup guide" : Pages[index];
-        for (int i = 0; i < pages.Count; i++)
-        {
-            pages[i].IsVisible = index == i;
-            (i < entries.Count ? entries[i] : Guide).Classes.Set("selected", index == i);
-        }
+        for (int i = 0; i < pages.Count; i++) pages[i].IsVisible = index == i;
         Scroll.Offset = default;
         Message.Text = "";
     }
@@ -104,14 +109,14 @@ public partial class SettingsWindow : Window
         if (working) return;
         if (busy()) { Message.Text = "Finish recording or processing first."; return; }
         working = true;
-        Next.IsEnabled = Previous.IsEnabled = Sections.IsEnabled = Save.IsEnabled = Navigation.IsEnabled = Guide.IsEnabled = Cancel.IsEnabled = false;
+        Next.IsEnabled = Previous.IsEnabled = Sections.IsEnabled = Save.IsEnabled = Navigation.IsEnabled = Cancel.IsEnabled = false;
         Message.Text = "Working…";
         try { await action(); if (Message.Text == "Working…") Message.Text = ""; }
         catch (Exception ex) { Error(ex); }
         finally
         {
             working = false;
-            Next.IsEnabled = Previous.IsEnabled = Sections.IsEnabled = Save.IsEnabled = Navigation.IsEnabled = Guide.IsEnabled = Cancel.IsEnabled = true;
+            Next.IsEnabled = Previous.IsEnabled = Sections.IsEnabled = Save.IsEnabled = Navigation.IsEnabled = Cancel.IsEnabled = true;
         }
     }
 
@@ -145,12 +150,11 @@ public partial class SettingsWindow : Window
     }
     void Group(string title, params Control[] children)
     {
-        var header = Label(title); header.FontSize = 12; header.FontWeight = FontWeight.SemiBold;
-        var stack = new StackPanel { Spacing = 9 };
-        foreach (var child in children) stack.Children.Add(child);
-        var card = new Border { Child = stack, Padding = new Thickness(14, 10) };
-        card.Classes.Add("card");
-        pages[^1].Children.Add(new StackPanel { Spacing = 6, Children = { header, card } });
+        var header = Label(title);
+        header.Classes.Add("subheading");
+        var group = new StackPanel { Spacing = 8, Children = { header } };
+        foreach (var child in children) group.Children.Add(child);
+        pages[^1].Children.Add(group);
     }
     static Button ButtonFor(string title, Action run)
     {
@@ -190,11 +194,17 @@ public partial class SettingsWindow : Window
         input.TextChanging += (_, _) => set(input.Text?.Trim() ?? "");
         return input;
     }
-    static Button Pick(string selected, string[] choices, Action<string> change)
+    static Button ChoiceButton(TextBlock label)
     {
-        var label = new TextBlock { Text = selected, TextTrimming = TextTrimming.CharacterEllipsis };
+        label.TextTrimming = TextTrimming.CharacterEllipsis;
         var button = new Button { Content = Fill(label, new Glyph { Kind = "choice", Width = 13, Height = 13 }) };
         button.Classes.Add("pick");
+        return button;
+    }
+    static Button Pick(string selected, string[] choices, Action<string> change)
+    {
+        var label = new TextBlock { Text = selected };
+        var button = ChoiceButton(label);
         button.Click += (_, _) => Choices.Show(button, choices.Select(name =>
             (name, (Action)(() => { label.Text = name; change(name); }))));
         return button;

@@ -38,7 +38,7 @@ internal static class Credentials
 
 public partial class SettingsWindow
 {
-    Button database = null!;
+    readonly TextBlock databaseLabel = new();
     Dictionary<string, string> databases = [];
 
     async Task Databases(bool connect, string value)
@@ -52,7 +52,7 @@ public partial class SettingsWindow
         if (!databases.ContainsKey(p.Database))
         {
             p.Database = p.DatabaseName = "";
-            database.Content = "Choose database…";
+            databaseLabel.Text = "Choose database…";
         }
         Message.Text = result["account"] + $" · {databases.Count} databases";
     }
@@ -66,7 +66,7 @@ public partial class SettingsWindow
     Control Credential(string kind)
     {
         bool notion = kind == "notion";
-        var entry = new TextBox { PasswordChar = '●', PlaceholderText = notion ? "Integration secret" : "API key", MaxLength = 1000 };
+        var entry = new TextBox { PasswordChar = '●', MaxLength = 1000 };
         async Task Verify(bool save)
         {
             var token = entry.Text?.Trim() ?? "";
@@ -89,7 +89,7 @@ public partial class SettingsWindow
             if (notion)
             {
                 p.Database = p.DatabaseName = "";
-                database.Content = "Choose database…";
+                databaseLabel.Text = "Choose database…";
                 databases.Clear();
                 p.NotionDisconnected = true;
                 entry.Text = "";
@@ -100,7 +100,7 @@ public partial class SettingsWindow
         return new StackPanel
         {
             Spacing = 7,
-            Children = { entry,
+            Children = { Row(notion ? "Integration secret" : "API key", entry),
                 Line(Confirm(notion ? "Connect" : "Save key", () => Verify(true)),
                     ActionButton(notion ? "Refresh" : "Test", () => Verify(false)),
                     Confirm(notion ? "Disconnect" : "Remove", Remove)),

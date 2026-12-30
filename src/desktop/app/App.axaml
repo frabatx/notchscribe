@@ -3,6 +3,7 @@
              x:Class="Notchscribe.Desktop.App" Name="Notchscribe Desktop">
   <Application.Resources>
     <ResourceDictionary>
+      <SolidColorBrush x:Key="ActionFill">#43658E</SolidColorBrush>
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
           <SolidColorBrush x:Key="Acrylic">#A7F8FAFF</SolidColorBrush>
@@ -16,7 +17,9 @@
           <SolidColorBrush x:Key="Rail">#180E1532</SolidColorBrush>
           <SolidColorBrush x:Key="Line">#120C1429</SolidColorBrush>
           <SolidColorBrush x:Key="Selected">White</SolidColorBrush>
-          <SolidColorBrush x:Key="Accent">#095CC7</SolidColorBrush>
+          <SolidColorBrush x:Key="Accent">#375E8B</SolidColorBrush>
+          <SolidColorBrush x:Key="SelectionFill">#C2D1E4</SolidColorBrush>
+          <SolidColorBrush x:Key="SelectionInk">#1D3858</SolidColorBrush>
           <SolidColorBrush x:Key="Signal">#C22C40</SolidColorBrush>
           <SolidColorBrush x:Key="Good">#127558</SolidColorBrush>
           <SolidColorBrush x:Key="Rollover">#0E0A1A38</SolidColorBrush>
@@ -33,7 +36,9 @@
           <SolidColorBrush x:Key="Rail">#240A0B1C</SolidColorBrush>
           <SolidColorBrush x:Key="Line">#16FFFFFF</SolidColorBrush>
           <SolidColorBrush x:Key="Selected">#4BFFFFFF</SolidColorBrush>
-          <SolidColorBrush x:Key="Accent">#83BBFF</SolidColorBrush>
+          <SolidColorBrush x:Key="Accent">#AAC5E6</SolidColorBrush>
+          <SolidColorBrush x:Key="SelectionFill">#303E54</SolidColorBrush>
+          <SolidColorBrush x:Key="SelectionInk">#F1F6FF</SolidColorBrush>
           <SolidColorBrush x:Key="Signal">#FF8490</SolidColorBrush>
           <SolidColorBrush x:Key="Good">#6FE1B8</SolidColorBrush>
           <SolidColorBrush x:Key="Rollover">#15FFFFFF</SolidColorBrush>
@@ -104,8 +109,8 @@
       <Setter Property="Padding" Value="5,1"/>
     </Style>
     <Style Selector="Button.tab.chosen">
-      <Setter Property="Background" Value="#116EEF"/>
-      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Background" Value="{DynamicResource SelectionFill}"/>
+      <Setter Property="Foreground" Value="{DynamicResource SelectionInk}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
     <Style Selector="Button:focus-visible">
@@ -114,7 +119,7 @@
     </Style>
     <Style Selector="Button.main">
       <Setter Property="Foreground" Value="White"/>
-      <Setter Property="Background" Value="#0963D6"/>
+      <Setter Property="Background" Value="{DynamicResource ActionFill}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
     <Style Selector="Button.stop">
@@ -187,8 +192,8 @@
       <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
     </Style>
     <Style Selector="CheckBox:checked /template/ Border#Ring">
-      <Setter Property="Background" Value="#0963D6"/>
-      <Setter Property="BorderBrush" Value="#0963D6"/>
+      <Setter Property="Background" Value="{DynamicResource ActionFill}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource ActionFill}"/>
     </Style>
     <Style Selector="CheckBox:checked /template/ Path#Tick"><Setter Property="IsVisible" Value="True"/></Style>
     <Style Selector="TextBlock.completed"><Setter Property="Foreground" Value="{DynamicResource Good}"/></Style>
