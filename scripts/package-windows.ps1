@@ -13,11 +13,13 @@ foreach ($file in 'Notchscribe.Desktop.exe', 'notchscribe-desktop-core.exe', 'co
     if (-not (Test-Path -LiteralPath "$app/$file" -PathType Leaf)) { throw "Missing $file" }
 }
 
+# Use the version checked by DesktopUpdates. The installer also reports the exact commit.
+$version = [System.Reflection.AssemblyName]::GetAssemblyName("$app/Notchscribe.Desktop.dll").Version.ToString(3)
 $out = Join-Path (Split-Path $app -Parent | Split-Path -Parent) 'installer'
 New-Item -ItemType Directory -Path $out | Out-Null
-& $compiler /Qp "/O$out" "/DAppSource=$app" "/DRevision=$revision" "$PSScriptRoot/windows-preview.iss" | Out-Host
+& $compiler /Qp "/O$out" "/DAppSource=$app" "/DRevision=$revision" "/DDesktopVersion=$version" "$PSScriptRoot/windows-preview.iss" | Out-Host
 if ($LASTEXITCODE) { throw 'Installer compilation failed' }
-$setup = Get-Item -LiteralPath "$out/Notchscribe-Preview-$revision-win-x64-Setup.exe"
+$setup = Get-Item -LiteralPath "$out/Notchscribe-Desktop-$version-win-x64-Setup.exe"
 $hash = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
 "$hash  $($setup.Name)" | Set-Content -LiteralPath "$($setup.FullName).sha256" -Encoding ascii
 $setup.FullName

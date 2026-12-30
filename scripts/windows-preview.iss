@@ -5,8 +5,8 @@
 [Setup]
 AppId=Notchscribe.Desktop.Preview
 AppName={#Product}
-AppVersion=preview-{#Revision}
-AppVerName={#Product} ({#Revision})
+AppVersion={#DesktopVersion}-preview ({#Revision})
+AppVerName={#Product} {#DesktopVersion} ({#Revision})
 AppPublisher=frabatx
 AppPublisherURL=https://github.com/frabatx/notchscribe
 DefaultDirName={localappdata}\Programs\{#Product}\app
@@ -20,7 +20,7 @@ WizardStyle=modern
 SetupIconFile=..\src\desktop\app\Studio.ico
 UninstallDisplayIcon={app}\{#Launcher}
 UninstallDisplayName={#Product}
-OutputBaseFilename=Notchscribe-Preview-{#Revision}-win-x64-Setup
+OutputBaseFilename=Notchscribe-Desktop-{#DesktopVersion}-win-x64-Setup
 Compression=lzma2/normal
 SolidCompression=yes
 AppMutex=Notchscribe.Desktop.Preview

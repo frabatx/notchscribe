@@ -30,6 +30,11 @@ foreach ($operation in 'Install', 'Reinstall') {
     foreach ($path in $exe, $link, $key, "$app\unins000.exe") {
         if (-not (Test-Path -LiteralPath $path)) { throw "Missing $path" }
     }
+    $version = [System.Reflection.AssemblyName]::GetAssemblyName("$app/Notchscribe.Desktop.dll").Version.ToString(3)
+    if ((Split-Path -Leaf $Setup) -cne "Notchscribe-Desktop-$version-win-x64-Setup.exe" -or
+        (Get-ItemPropertyValue -Path $key -Name DisplayVersion) -notlike "$version-preview (*)") {
+        throw 'Installer name or installed version differs from the Desktop update channel'
+    }
     $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
     if ($shortcut.TargetPath -ne $exe) { throw 'Incorrect Start menu shortcut' }
     if (Get-ChildItem -LiteralPath $app -File -Recurse | Where-Object { $_.Name -in 'Fixture.exe','Fixture.dll' -or $_.Extension -eq '.pdb' }) {

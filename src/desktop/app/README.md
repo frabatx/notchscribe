@@ -53,14 +53,16 @@ missing, install them and retry. A failed discard never starts automatic transcr
 
 ## Install the Windows preview
 
-The x64 preview installer is unsigned. Use a build you trust and compare the result of
-`Get-FileHash .\Notchscribe-Preview-<revision>-win-x64-Setup.exe` with the supplied SHA-256
+The x64 preview needs Windows 10 version 2004 (build 19041) or later. The installer is unsigned.
+Use a build you trust and compare the result of
+`Get-FileHash .\Notchscribe-Desktop-1.0.1-win-x64-Setup.exe -Algorithm SHA256` with the supplied SHA-256
 before opening it. Finish any recordings, save drafts and choose **Quit preview** before updating.
 The installer offers English and Italian, includes .NET and Swift and runs for the current
 user without administrator rights. Launch **Notchscribe Desktop Preview** from Start.
 Speech models and the optional assistant CLI are separate.
 
-Run a newer installer to update. To remove the app, use **Settings → Apps → Installed apps**.
+In **Settings → General → Updates**, check for Desktop releases or download a verified installer.
+The app checks the SHA-256 against the GitHub release digest. Run the new installer to update. To remove the app, use **Settings → Apps → Installed apps**.
 Setup manages only its own program files and shortcut. It leaves recordings, notes, models,
 assistant settings and any earlier portable build in place.
 
