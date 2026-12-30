@@ -72,6 +72,11 @@ internal static class SetupTests
             editor.UpdateLayout();
             check(editor.Draft.Active == other && editor.Scroll.Extent.Width <= editor.Scroll.Viewport.Width + 1,
                 "Browsing keeps the selected provider at minimum width");
+            var labels = editor.GetVisualDescendants().OfType<TextBlock>()
+                .Where(x => x.IsEffectivelyVisible).Select(x => x.Text ?? "").ToArray();
+            check(labels.Count(x => x == "Notes & tasks") == 1 &&
+                !labels.Any(x => x.StartsWith("Meeting notes and tasks") || x.Contains("CLAUDE_CONFIG_DIR") || x == "Not checked"),
+                "Only the provider row identifies the active account while browsing");
             var prefs = Path.Combine(root.FullName, "preferences.json");
             editor.Draft.PrepareProviders();
             editor.Draft.Save(prefs);
@@ -81,6 +86,14 @@ internal static class SetupTests
             var env = new Dictionary<string, string?> { ["CODEX_HOME"] = "stale", ["CLAUDE_CONFIG_DIR"] = "stale" };
             restored.Active!.ApplyEnvironment(env);
             check(env["CLAUDE_CONFIG_DIR"] == home && !env.ContainsKey("CODEX_HOME"), "Scope CLI account environment");
+            if (OperatingSystem.IsWindows())
+            {
+                editor.EditProvider(other);
+                editor.UpdateLayout();
+                Click(FindButton(editor, "Turn off"));
+                check(editor.Draft.Active == null && editor.Draft.Assistant == "" && editor.Draft.Providers.Count == 2,
+                    "Turn off drafts without removing Windows accounts");
+            }
             Click(editor.Cancel);
             var wizard = Open();
             Click(wizard.Next);

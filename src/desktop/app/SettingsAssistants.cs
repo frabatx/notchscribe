@@ -12,7 +12,6 @@ public partial class SettingsWindow
     readonly StackPanel providerRows = new() { Spacing = 2, Margin = new(6) };
     readonly StackPanel details = new() { Spacing = 12, Margin = new(16, 13) };
     readonly Dictionary<string, string> signIns = [];
-    readonly TextBlock draftLabel = Label("", true);
     string AssistantName => p.Active?.Name ?? (p.Assistant switch
     {
         "automatic" => "Automatic", "claude" => "Claude Code", "codex" => "Codex", "api" => "Claude API", _ => "Off"
@@ -63,25 +62,9 @@ public partial class SettingsWindow
         pane.Children.Add(right);
         var border = new Border { Child = pane, CornerRadius = new(8), BorderThickness = new(1) };
         border.Bind(Border.BorderBrushProperty, border.GetResourceObservable("Line"));
-        draftLabel.TextTrimming = TextTrimming.CharacterEllipsis;
-        draftLabel.TextWrapping = TextWrapping.NoWrap;
-        var footer = new StackPanel { Spacing = 6, Children = { draftLabel } };
-        if (OperatingSystem.IsWindows() || p.Profile.Length == 0)
-        {
-            var mode = OperatingSystem.IsWindows() ? "" : "automatic";
-            var reset = ButtonFor(mode == "" ? "Turn off" : "Automatic", () =>
-            {
-                var old = p.Active;
-                p.DefaultMode(mode);
-                EditProvider(old ?? p.Providers.FirstOrDefault());
-            });
-            reset.Classes.Add("mini");
-            footer.Children.Clear();
-            footer.Children.Add(Fill(draftLabel, reset));
-        }
         pages[^1].Children.Add(new StackPanel { Spacing = 10, Children =
         {
-            Fill(header, Line(refresh, add)), border, footer
+            Fill(header, Line(refresh, add)), border
         }});
         EditProvider(p.Active ?? p.Providers.FirstOrDefault());
     }
@@ -99,7 +82,6 @@ public partial class SettingsWindow
     {
         Message.Text = "";
         details.Children.Clear();
-        draftLabel.Text = "Meeting notes and tasks · " + AssistantName;
         DrawProviders(selected);
         if (selected == null)
         {
@@ -110,7 +92,7 @@ public partial class SettingsWindow
         bool active = item == p.Active;
         var title = Single(item.Title);
         title.Classes.Add("profileTitle");
-        var status = Label(signIns.GetValueOrDefault(item.Key, "Not checked"), true);
+        var status = Label("", true);
         var choose = ActionButton("Use for drafts", () =>
         {
             p.ChooseProvider(item);
@@ -120,13 +102,24 @@ public partial class SettingsWindow
         choose.Classes.Add("mini");
         var badge = Label("In use", true);
         badge.Classes.Add("good");
-        details.Children.Add(Fill(title, active ? Line(Symbol("check", 13), badge) : choose));
+        var inUse = Line(Symbol("check", 13), badge);
+        if (active && (OperatingSystem.IsWindows() || p.Profile.Length == 0))
+        {
+            var mode = OperatingSystem.IsWindows() ? "" : "automatic";
+            var reset = ButtonFor(mode == "" ? "Turn off" : "Automatic", () =>
+            {
+                p.DefaultMode(mode);
+                EditProvider(item);
+            });
+            reset.Classes.Add("mini");
+            inUse.Children.Add(reset);
+        }
+        details.Children.Add(Fill(title, active ? inUse : choose));
 
         void Changed()
         {
-            status.Text = signIns.GetValueOrDefault(item.Key, "Not checked");
+            status.Text = signIns.GetValueOrDefault(item.Key, "");
             status.Classes.Set("good", status.Text.StartsWith("Signed in"));
-            draftLabel.Text = "Meeting notes and tasks · " + AssistantName;
             DrawProviders(item);
         }
 
@@ -142,12 +135,11 @@ public partial class SettingsWindow
         details.Children.Add(Field("Display name", name));
 
         var folder = Input(item.ConfigFolder, text => { item.ConfigFolder = text; Changed(); });
-        var help = Label("", true);
         void FolderHint()
         {
             var own = item.LauncherFolder();
             folder.PlaceholderText = own != "" ? own : "Launcher default";
-            help.Text = own != "" ? "This command sets " + own + "." : "Sets " + item.Variable + " for this profile.";
+            ToolTip.SetTip(folder, own != "" ? "This command sets " + own + "." : "Sets " + item.Variable + " for this profile.");
         }
         FolderHint();
         var command = Input(item.Command, text => { item.Command = text; FolderHint(); Changed(); }, "Command or full path");
@@ -166,7 +158,6 @@ public partial class SettingsWindow
             if (dirs.FirstOrDefault()?.TryGetLocalPath() is { } path) folder.Text = path;
         }), "folder");
         details.Children.Add(Field("Config folder", Fill(folder, pick)));
-        details.Children.Add(help);
         if (item.Kind == "api") details.Children.Add(Credential("api"));
         else
         {
