@@ -32,7 +32,7 @@ public partial class PanelView : UserControl
 
     int readerOrigin;
     internal bool LiveBoard { get; set; }
-    internal bool Busy => Review.Busy || Board.Busy || Library.Busy;
+    internal bool Busy => Review.Busy || Board.Busy || Board.Session.Busy || Library.Busy;
     internal void AttachReview(IReviewService device)
     {
         Board.Attach(device);

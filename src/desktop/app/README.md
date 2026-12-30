@@ -344,6 +344,20 @@ save. Search for a person or project and filter by status or due date. Click a t
 and open linked notes. The checkbox completes a task. Choose **Done** to reopen one. Refresh reads
 external changes. An outdated edit is rejected so you can reload the current task.
 
+In the development build for macOS and Windows, choose **Today → Open board**, press
+**Ctrl+Alt+B** with the panel active, or choose **Task board** from the menu bar or tray.
+The separate window shows To Do, In Progress, Waiting and Done. Search across the board,
+filter by person and project, or use **+** beside a column to add a task. Each column loads
+24 cards at a time. Drag a card to save its new status immediately, or open it and use
+**Status → Save task**. Click a card to see all assignees and open its linked notes.
+
+Choose **Widget** in the board to open a small desktop window for this session. Turn on
+**Settings → Board → Show the task widget** and save to open it at startup. Drag the name
+to reposition it. The widget shows up to six open tasks. Overdue and due-today tasks appear
+only in their deadline group, followed by In Progress, Waiting and To Do. Click a title to
+edit it, or tick its circle to complete it. Reopen completed tasks from Done. Today, the board
+and the widget use one local folder per device. They do not sync files between devices.
+
 Three optional actions show what the displayed assistant will receive before it runs.
 
 - **Suggest details** in a new task sends the title, selections, recorder name and project map names,

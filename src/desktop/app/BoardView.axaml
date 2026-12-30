@@ -2,13 +2,14 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:local="using:Notchscribe.Desktop" x:Class="Notchscribe.Desktop.BoardView">
  <StackPanel Spacing="7">
-  <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="7">
+  <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="7">
    <StackPanel Spacing="2">
     <TextBlock Classes="heading" x:Name="Heading" Text="Today"/>
     <TextBlock x:Name="Summary" Classes="small" TextWrapping="Wrap"/>
    </StackPanel>
    <Button Grid.Column="1" x:Name="Refresh" Classes="flat" AutomationProperties.Name="Refresh tasks"><local:Glyph Kind="refresh"/></Button>
-   <Button Grid.Column="2" x:Name="New" Classes="main" Content="+ Task"/>
+   <Button Grid.Column="2" x:Name="OpenBoard" Content="Open board"/>
+   <Button Grid.Column="3" x:Name="New" Classes="main" Content="+ Task"/>
   </Grid>
   <TextBlock x:Name="Error" Classes="small" TextWrapping="Wrap" IsVisible="False"/>
   <StackPanel x:Name="List" Spacing="7">

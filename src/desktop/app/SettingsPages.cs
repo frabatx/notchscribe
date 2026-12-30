@@ -158,7 +158,7 @@ public partial class SettingsWindow
         Group("Evening check", Toggle("Review open tasks at 19:00", p.Evening, v => p.Evening = v),
             Label("At 19:00 or when next available, your assistant receives open tasks and approved notes from the past week. You approve each closure.", true));
         Group("Widget", Toggle("Show the task widget", p.Widget, v => p.Widget = v),
-            Label("Displays open tasks on this desktop.", true));
+            Label("Open the widget when Notchscribe starts.", true));
     }
 
 }

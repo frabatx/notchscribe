@@ -25,6 +25,7 @@ public partial class ReviewView : UserControl
     internal bool EnabledForDevice => service != null;
     internal bool Busy => pending.Count > 0;
     internal bool HasDraft => results.Values.Any(r => r.State is "draft" or "saveFailed");
+    internal event Action? NoteSaved;
     internal event Action? StatusChanged;
     internal event Action<string>? Notification;
     internal event Action? Idle;
@@ -162,7 +163,12 @@ public partial class ReviewView : UserControl
             state = "approved";
         }
         results[folder] = (state, message);
-        if (state == "approved") { edits.Remove(folder); routes.Remove(folder); }
+        if (state == "approved")
+        {
+            edits.Remove(folder);
+            routes.Remove(folder);
+            if (finished) NoteSaved?.Invoke();
+        }
         if (folder == current) Render(state, message);
         if (finished)
         {

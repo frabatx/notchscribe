@@ -16,7 +16,6 @@ internal sealed partial class PanelHost
     internal SettingsWindow? PreferencesWindow { get; private set; }
     internal bool GlassAvailable { get; private set; }
     readonly DispatcherTimer daily = new() { Interval = TimeSpan.FromMinutes(1) };
-    TaskWidget? widget;
     bool Blocked => Panel.Busy || Panel.Recording.IsCapturing || Panel.Recording.Media.Busy;
 
     void StartPreferences()
@@ -31,7 +30,8 @@ internal sealed partial class PanelHost
     void StopPreferences()
     {
         daily.Stop();
-        widget?.Close();
+        WidgetWindow?.Close();
+        BoardWindow?.Close();
         PreferencesWindow?.Close();
     }
 
@@ -106,11 +106,17 @@ internal sealed partial class PanelHost
         bool moved = preferences.Recordings != next.Recordings;
         if (moved && Panel.Review.HasDraft)
             throw new InvalidOperationException("Save your pending note before switching recording folders.");
-        if (next.Tasks != preferences.Tasks && Panel.Board.Form.IsVisible)
+        if (next.Tasks != preferences.Tasks && (Panel.Board.Form.IsVisible || BoardWindow?.Editing == true || Panel.Board.Session.Busy))
             throw new InvalidOperationException("Finish editing the task before switching boards.");
         if (real) next.Save(Preferences.FileName);
         if (real && next.Evening && (!preferences.Evening || next.Tasks != preferences.Tasks))
             MarkBoardStart();
+        if (next.Glass != preferences.Glass) WidgetWindow?.Close();
+        if (next.Tasks != preferences.Tasks)
+        {
+            BoardWindow?.Close();
+            Panel.Board.Session.ForgetFolder();
+        }
         preferences = next;
         ApplyAppearance();
         if (!real) return;
@@ -118,7 +124,7 @@ internal sealed partial class PanelHost
         winReview?.Apply(next);
         macReview?.Send("reloadSettings", "", "");
         if (moved) Panel.Review.ChangeFolder();
-        if (Panel.Board.IsVisible) Panel.Board.Reload();
+        if (Panel.Board.IsVisible && !Panel.Board.Session.Busy) Panel.Board.Reload();
         Preferences.Log("Desktop settings saved");
         ScheduledActions();
     }
@@ -143,17 +149,8 @@ internal sealed partial class PanelHost
         Panel.Recording.StopOnEnd = preferences.StopOnEnd;
         UpdateMaterial();
         if (!real) return;
-        if (preferences.Widget)
-        {
-            if (widget == null)
-            {
-                widget = new TaskWidget(Panel.Board, () => { Panel.Select(2); Open(); });
-                widget.Closed += (_, _) => widget = null;
-                widget.Show();
-            }
-            widget.Refresh();
-        }
-        else widget?.Close();
+        if (preferences.Widget) ShowWidget(false);
+        else WidgetWindow?.Close();
     }
 
     static bool OnceToday(string name)
@@ -186,7 +183,9 @@ internal sealed partial class PanelHost
     async void ScheduledActions()
     {
         if (closing || Blocked || PreferencesWindow != null) return;
-        widget?.Refresh();
+        if (WidgetWindow != null || BoardWindow != null)
+            await Panel.Board.Session.Refresh();
+        if (closing || Blocked || PreferencesWindow != null) return;
         if (preferences.Evening && Panel.Board.CanCheck)
         {
             if (!File.Exists(LastBoardCheck)) MarkBoardStart();
@@ -204,48 +203,5 @@ internal sealed partial class PanelHost
             if (!closing && result.StartsWith("Update available")) Panel.Notify(result);
         }
         catch (Exception) { Preferences.Log("Desktop update check unavailable"); }
-    }
-}
-
-internal sealed class TaskWidget : Window
-{
-    readonly BoardView board;
-    readonly StackPanel rows = new() { Spacing = 6, Margin = new Thickness(14) };
-    bool refreshing;
-
-    internal TaskWidget(BoardView board, Action open)
-    {
-        this.board = board;
-        Title = "Notchscribe · Today";
-        ShowActivated = false;
-        Width = 286;
-        SizeToContent = SizeToContent.Height;
-        CanResize = false;
-        Content = rows;
-        var button = new Button { Content = "Open Today  →" };
-        button.Click += (_, _) => open();
-        rows.Children.Add(button);
-    }
-
-    internal async void Refresh()
-    {
-        if (refreshing) return;
-        refreshing = true;
-        try
-        {
-            var data = await board.Send(new("list"));
-            if (data.Error != null) throw new InvalidDataException();
-            while (rows.Children.Count > 1) rows.Children.RemoveAt(1);
-            foreach (var task in data.Tasks.Where(t => t.Status != "Done").OrderBy(t => t.Due ?? "9999").Take(6))
-                rows.Children.Add(new TextBlock { Text = task.Title, FontSize = 12,
-                    TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis });
-            if (rows.Children.Count == 1) rows.Children.Add(new TextBlock { Text = "No open tasks" });
-        }
-        catch (Exception)
-        {
-            while (rows.Children.Count > 1) rows.Children.RemoveAt(1);
-            rows.Children.Add(new TextBlock { Text = "Check your task folder" });
-        }
-        finally { refreshing = false; }
     }
 }

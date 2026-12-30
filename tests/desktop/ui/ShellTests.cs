@@ -190,6 +190,14 @@ internal static class ShellTests
         }
         try
         {
+            if (Environment.GetEnvironmentVariable("NOTCHSCRIBE_TEST_ONLY_BOARD") == "1")
+            {
+                host.Panel.LiveBoard = true;
+                await KanbanTests.Run(host, path, Check);
+                Log("PASS");
+                host.Quit();
+                return;
+            }
             Placement();
             var view = host.Panel;
             Application.Current!.RequestedThemeVariant = ThemeVariant.Dark;
@@ -440,7 +448,7 @@ internal static class ShellTests
             var board = view.Board;
             view.LiveBoard = true;
             BoardView.Request? request = null;
-            board.Send = input =>
+            board.Session.Send = input =>
             {
                 request = input;
                 return Task.FromResult(new BoardView.Data([SampleReview.Entry], "Host", ["Host"], new() { ["atlas"] = "Atlas" }, null));
@@ -490,6 +498,7 @@ internal static class ShellTests
             }
             else Log("SKIP Windows Graphics Capture is unavailable");
 #endif
+            await KanbanTests.Run(host, path, Check);
             Log("PASS");
             host.Quit();
         }

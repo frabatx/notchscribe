@@ -57,7 +57,7 @@ internal sealed partial class PanelHost : IDisposable
         else if (OperatingSystem.IsWindows())
         {
             Panel.Sheet.Classes.Add("acrylic");
-            tray = new WindowsTray(Window, Toggle, Open, Quit, Panel.Recording.ToggleMute, Notifications, ShowSettings);
+            tray = new WindowsTray(Window, Toggle, Open, Quit, Panel.Recording.ToggleMute, Notifications, ShowSettings, OpenBoard);
             Window.PropertyChanged += (_, e) =>
             {
                 if (e.Property == TopLevel.ActualTransparencyLevelProperty && Window.IsVisible)
@@ -66,6 +66,13 @@ internal sealed partial class PanelHost : IDisposable
         }
         else throw new PlatformNotSupportedException("This demo targets macOS and Windows.");
 
+        Panel.Review.NoteSaved += () =>
+        {
+            if (BoardWindow != null || WidgetWindow != null || Panel.Board.IsVisible)
+                _ = Panel.Board.Session.Refresh();
+        };
+        Panel.Board.BoardRequested += OpenBoard;
+        Panel.Board.Session.Idle += () => { if (quitAfterSave && !closing) Quit(); };
         Panel.StatusChanged += UpdateIndicator;
         UpdateIndicator(Panel.Status);
         if (desktop.Args is not ["--test-shell", _])
@@ -105,7 +112,7 @@ internal sealed partial class PanelHost : IDisposable
             Panel.Library.Idle += OnIdle;
             Panel.Board.Idle += OnIdle;
             desktop.ShutdownRequested += (_, args) => {
-                if (Panel.Recording.IsCapturing || Panel.Busy) { args.Cancel = true; Quit(); }
+                if (Panel.Recording.IsCapturing || Panel.Busy || BoardWindow?.Editing == true) { args.Cancel = true; Quit(); }
             };
         }
         Panel.QuitRequested += Quit;
@@ -117,6 +124,8 @@ internal sealed partial class PanelHost : IDisposable
         {
             if (e.Key == Key.OemComma && e.KeyModifiers is KeyModifiers.Meta or KeyModifiers.Control)
             { ShowSettings(); e.Handled = true; }
+            if (e.Key == Key.B && e.KeyModifiers == (KeyModifiers.Alt | KeyModifiers.Control))
+            { OpenBoard(); e.Handled = true; }
             if (e.Key == Key.R && e.KeyModifiers == (KeyModifiers.Alt | KeyModifiers.Control) && Panel.Recording.IsVisible)
             {
                 Panel.Recording.ToggleCall(); e.Handled = true;
@@ -175,6 +184,7 @@ internal sealed partial class PanelHost : IDisposable
                 case 4: Panel.Recording.ToggleMute(); break;
                 case 5: Notifications(); break;
                 case 6: ShowSettings(); break;
+                case 7: OpenBoard(); break;
             }
         });
     }
@@ -278,6 +288,12 @@ internal sealed partial class PanelHost : IDisposable
         {
             quitAfterSave = true;
             Hide();
+            return;
+        }
+        if (BoardWindow?.Editing == true)
+        {
+            quitAfterSave = false;
+            BoardWindow.Activate();
             return;
         }
         closing = true;

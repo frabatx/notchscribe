@@ -70,7 +70,7 @@ if buildMac {
         ),
         .target(name: "EngineMac", dependencies: ["EngineCore", "ApplicationCore"], path: "src/macos/engine"),
         .target(name: "DesktopFixtures", dependencies: ["EngineMac"], path: "tests/desktop/ui",
-                exclude: ["MonitorTest.cs", "PreviewExport.cs", "ProcessAudioTests.cs", "ShellTests.cs",
+                exclude: ["KanbanTests.cs", "MonitorTest.cs", "PreviewExport.cs", "ProcessAudioTests.cs", "ShellTests.cs",
                           "RecordingTest.cs", "SetupTests.cs", "SourceTests.cs", "WindowsRecordingTests.cs"]),
         .target(name: "StudioMenu", dependencies: ["EngineCore", "ApplicationCore", "EngineMac", "DesktopFixtures"],
                 path: "src/desktop/macos"),

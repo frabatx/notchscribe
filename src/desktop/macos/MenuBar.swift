@@ -69,7 +69,7 @@ private typealias Handler = @convention(c) (Int32) -> Void
             let menu = NSMenu()
             if live { menu.addItem(withTitle: micAction, action: #selector(mute), keyEquivalent: "").target = self }
             let notifications = unread == 0 ? "Notifications" : "Notifications (\(unread))"
-            for (name, action) in [("Show preview", #selector(show)), (notifications, #selector(notices)), ("Settings…", #selector(settings)), ("Quit preview", #selector(quit))] {
+            for (name, action) in [("Show preview", #selector(show)), (notifications, #selector(notices)), ("Task board", #selector(board)), ("Settings…", #selector(settings)), ("Quit preview", #selector(quit))] {
                 menu.addItem(withTitle: name, action: action, keyEquivalent: "").target = self
             }
             item.menu = menu
@@ -94,6 +94,7 @@ private typealias Handler = @convention(c) (Int32) -> Void
     @objc func mute() { send?(4) }
     @objc func notices() { send?(5) }
     @objc func settings() { send?(6) }
+    @objc func board() { send?(7) }
     @objc func quit() { send?(2) }
 
     func attach(_ window: NSWindow) -> Int32 {
@@ -263,4 +264,24 @@ public func testFrame(_ output: UnsafeMutablePointer<Int32>) {
     output[5] = NSApp.activationPolicy() == .accessory ? 1 : 0
     output[6] = bar.item.button?.window?.isVisible == true ? 1 : 0
     output[7] = Int32(window.windowNumber)
+}
+
+// Exercise only the test window's local event handling, without posting any system input.
+@_cdecl("studio_test_drag") @MainActor
+public func testDrag(_ ptr: UnsafeRawPointer, _ x: Double, _ y: Double, _ endX: Double, _ endY: Double) {
+    let owner = Unmanaged<AnyObject>.fromOpaque(ptr).takeUnretainedValue()
+    guard let window = (owner as? NSWindow) ?? (owner as? NSView)?.window,
+          let view = window.contentView, window.isVisible else { return }
+    let time = ProcessInfo.processInfo.systemUptime
+    func mouse(_ type: NSEvent.EventType, _ x: Double, _ y: Double) {
+        let point = view.convert(NSPoint(x: x, y: view.isFlipped ? y : view.bounds.height - y), to: nil)
+        if let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: time,
+            windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1) {
+            window.sendEvent(event)
+        }
+    }
+    mouse(.leftMouseDown, x, y)
+    mouse(.leftMouseDragged, (x + endX) / 2, (y + endY) / 2)
+    mouse(.leftMouseDragged, endX, endY)
+    mouse(.leftMouseUp, endX, endY)
 }

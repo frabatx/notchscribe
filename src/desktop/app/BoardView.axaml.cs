@@ -1,4 +1,5 @@
 using System.Text.Json;
+using static Notchscribe.Desktop.BoardTasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -13,12 +14,10 @@ public partial class BoardView : UserControl
         string? Updated, string? Due, string? Priority, string[] Notes, string[] Links, string Description);
     internal record Data(Item[] Tasks, string Owner, string[] People, Dictionary<string, string> Projects, string? Error);
     internal record Request(string Action, Item? Original = null, Item? Edit = null);
-    internal Func<Request, Task<Data>> Send = async request =>
-    {
-        using var stream = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(request, JsonSerializerOptions.Web));
-        return await DesktopCore.RunAsync<Data>("board", stream);
-    };
-    static readonly string[] Columns = ["To Do", "In Progress", "Waiting", "Done"];
+    internal BoardSession Session { get; }
+    readonly bool editorOnly;
+    internal event Action? EditorClosed;
+    internal event Action? BoardRequested;
     Data? data;
     Item? original;
     int limit = 30;
@@ -27,9 +26,15 @@ public partial class BoardView : UserControl
     internal event Action? Idle;
     internal event Action? Editing;
 
-    public BoardView()
+    public BoardView() : this(null) { }
+
+    internal BoardView(BoardSession? session)
     {
+        editorOnly = session != null;
+        Session = session ?? new();
         InitializeComponent();
+        OpenBoard.Click += (_, _) => BoardRequested?.Invoke();
+        if (!editorOnly) Session.Changed += Receive;
         Refresh.Click += (_, _) => Reload();
         New.Click += (_, _) => EditTask(null);
         Search.TextChanged += (_, _) => { limit = 30; Draw(); };
@@ -47,7 +52,7 @@ public partial class BoardView : UserControl
         Who.Click += (_, _) => Menu(Who, data!.People, name =>
         {
             Assignees.Text = name;
-            if (original == null && column is "To Do" or "Waiting") SetColumn(name == data.Owner ? "To Do" : "Waiting");
+            if (!editorOnly && original == null && column is "To Do" or "Waiting") SetColumn(name == data.Owner ? "To Do" : "Waiting");
         });
         Project.Click += (_, _) => Choices.Show(Project, data!.Projects.OrderBy(p => p.Value)
             .Select(p => (p.Value, (Action)(() => Labels.Text = p.Key))));
@@ -58,11 +63,19 @@ public partial class BoardView : UserControl
         New.IsEnabled = false;
     }
 
-    static string Day(DateTime date) => date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
     static void Menu(Button source, IEnumerable<string> values, Action<string> select) =>
         Choices.Show(source, values.Select(value => (value, (Action)(() => select(value)))));
     static string[] Values(TextBox field) => (field.Text ?? "").Split(',',
         StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().ToArray();
+
+    void Receive(Data next)
+    {
+        if (Busy || Form.IsVisible) return;
+        data = next;
+        New.IsEnabled = next.Error == null;
+        Message(next.Error);
+        Draw();
+    }
 
     internal void Reload()
     {
@@ -83,11 +96,17 @@ public partial class BoardView : UserControl
         IsEnabled = false;
         try
         {
-            var next = await Send(request);
-            if (next.Error != null) { Message(next.Error); return; }
+            var next = await Session.Run(request);
+            if (next.Error != null)
+            {
+                if (request.Action == "list") { data = next; New.IsEnabled = false; }
+                Message(next.Error);
+                return;
+            }
             data = next;
             Form.IsVisible = false;
-            List.IsVisible = New.IsVisible = Refresh.IsVisible = New.IsEnabled = true;
+            if (editorOnly) { EditorClosed?.Invoke(); return; }
+            OpenBoard.IsVisible = List.IsVisible = New.IsVisible = Refresh.IsVisible = New.IsEnabled = true;
             Heading.Text = "Today";
             if (request.Action == "add")
             {
@@ -110,7 +129,8 @@ public partial class BoardView : UserControl
     {
         if (!Form.IsVisible || Busy) return false;
         Form.IsVisible = false;
-        List.IsVisible = New.IsVisible = Refresh.IsVisible = true;
+        if (editorOnly) { EditorClosed?.Invoke(); return true; }
+        OpenBoard.IsVisible = List.IsVisible = New.IsVisible = Refresh.IsVisible = true;
         Heading.Text = "Today";
         Reload();
         return true;
@@ -217,13 +237,29 @@ public partial class BoardView : UserControl
     void SetColumn(string value) { column = value; Status.Content = value + " ▾"; }
     void SetPriority(string? value) { priority = value ?? ""; Priority.Content = (value ?? "None") + " ▾"; }
 
+    internal void ShowCloseHint()
+    {
+        if (!Busy) Message("Save or cancel this task before closing the board.");
+        TaskTitle.Focus();
+    }
+
+    internal void OpenEditor(Data snapshot, Item? task, string status, string? project, string? assignee)
+    {
+        data = snapshot;
+        EditTask(task);
+        if (task != null) return;
+        SetColumn(status);
+        Labels.Text = project;
+        Assignees.Text = assignee ?? snapshot.Owner;
+    }
+
     internal void EditTask(Item? task)
     {
         if (data == null || Busy) return;
         Message(null);
         original = task;
         Form.IsVisible = true;
-        List.IsVisible = New.IsVisible = Refresh.IsVisible = false;
+        OpenBoard.IsVisible = List.IsVisible = New.IsVisible = Refresh.IsVisible = false;
         Heading.Text = task == null ? "New task" : "Edit " + task.Id;
         Summary.Text = task == null ? "Review before adding to your local board" : "Created " + task.Created;
         Prepare.IsVisible = task == null && provider != "";
@@ -278,7 +314,7 @@ public partial class BoardView : UserControl
 
     void Draw()
     {
-        if (data == null || Form.IsVisible) return;
+        if (data == null || Form.IsVisible || editorOnly) return;
         Sections.Children.Clear();
         var today = Day(DateTime.Today);
         var tasks = data.Tasks;
@@ -291,9 +327,7 @@ public partial class BoardView : UserControl
         var search = Search.Text?.Trim() ?? "";
         bool Matches(Item task)
         {
-            if (search.Length > 0 && !new[] { task.Id, task.Title, task.Description }.Concat(task.Assignees)
-                .Concat(task.Labels).Concat(task.Labels.Select(l => data.Projects.GetValueOrDefault(l, l)))
-                .Any(s => s.Contains(search, StringComparison.OrdinalIgnoreCase))) return false;
+            if (!BoardTasks.Matches(data, task, search)) return false;
             return filter switch
             {
                 "All" => true,
