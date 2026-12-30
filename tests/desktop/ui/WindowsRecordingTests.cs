@@ -304,6 +304,7 @@ internal static class WindowsRecordingTests
 
     sealed class CaptureFixture : PreviewDevice, IWindowsCapture
     {
+        internal byte[]? PreviewFrame { get; init; }
         internal Track? Input, Output;
         internal int Pictures;
         internal bool Active;
@@ -329,6 +330,8 @@ internal static class WindowsRecordingTests
         }
         internal override void Send(Request command, int token = 0, string value = "")
         {
+            if (command == Request.Start && PreviewFrame != null)
+                Deliver(Update.Frame, token, PreviewFrame);
             if (command == Request.Refresh)
                 Received?.Invoke(Update.Devices, 0, JsonSerializer.SerializeToUtf8Bytes(
                     new Device[] { new("screen:1", "Test screen"), new("mic:", "Test microphone") }));
@@ -338,10 +341,12 @@ internal static class WindowsRecordingTests
     // Exercise the real setup controls in the renderer without opening hardware.
     internal static void AttachDevices(Window host, RecordView record, string directory)
     {
-        var fake = new CaptureFixture();
+        // The simulated monitor contains only the synthetic settings window.
+        var fake = new CaptureFixture { PreviewFrame = File.ReadAllBytes(Path.Combine(directory, "settings-light.png")) };
         var paths = new WindowsPaths(Path.Combine(directory, "Videos"), Path.Combine(directory, "Local"));
         record.Media.Attach(host, fake);
         record.AttachRecorder(new WindowsRecordingDevice(fake, new WindowsReviewService(paths), () => 0));
+        record.Media.SetOpen(true);
     }
 
     // Run without raising a tray window or depending on the active desktop.
@@ -403,7 +408,7 @@ internal static class WindowsRecordingTests
             try { prefs.Save(file); throw new Exception("Invalid inbox accepted"); } catch (InvalidDataException) { }
             check(Preferences.Load(file).Inbox == "", "invalid edits preserve saved settings");
             record.Configure(saved);
-            record.SelectPreset("Private demo");
+            SourceTests.Share(record.Media, "Auto draft · Private demo");
             check(record.Media.AudioOnly && record.VoiceConsent.IsVisible && record.ActivePreset?.WriteNote == true &&
                 record.CaptionSize == 14 && record.Language.Text == "English", "custom preset and per-call approval");
             Click(record.StartButton);
@@ -423,7 +428,7 @@ internal static class WindowsRecordingTests
                 !watch.Update([2], 21) && !watch.Update([2], 41) && !watch.Update([], 42) &&
                 !watch.Update([2], 47) && !watch.Update([], 50) && !watch.Update([], 55) &&
                 watch.Update([], 56) && !watch.Update([], 57), "ignore brief microphone use and gaps, then report call end once");
-            record.SelectPreset("Audio only");
+            SourceTests.Share(record.Media, "Audio only");
             int alerts = 0;
             record.Attention += () => alerts++;
             Click(record.StartButton);

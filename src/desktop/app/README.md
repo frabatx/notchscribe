@@ -21,10 +21,12 @@ Right-click the icon and choose **Quit preview** to exit.
   [fictional meeting](../../../resources/example/transcript.md). Find a speaker or a phrase and use
   **A−** and **A+** to adjust the text. Closing the reader clears its results. Only the selected UTF-8
   file is read, up to 8 MiB. The reader accepts English and Italian section headings.
-- **Media** starts with the main display and remembers your last source. If that source
-  disappears, choose another one. The panel never substitutes the whole desktop for a missing
-  app or window. macOS can require a new picker grant after a restart. On Windows, press
-  **Show preview** to inspect a display. Selecting an app or window opens its preview directly.
+- **Record** starts each new setup with **Share → Entire screen** on the main display.
+  The preview starts automatically while the panel is open and screen access is available.
+  Use **Share** or click the picture to select a monitor, application, window, audio only
+  or a saved preset. Reopening the panel keeps your choice for the current call. A missing
+  app or window never switches to a display automatically. After a completed or discarded
+  recording, screen capture stops. Returning to **Record** opens the main display preview again.
 - **Test** uses the selected microphone for up to 20 seconds to show its level. Hiding the panel,
   leaving Record or opening a transcript stops the preview and the microphone test.
 - **Today** uses the local Markdown board on both platforms.
@@ -67,9 +69,9 @@ assistant settings and any earlier portable build in place.
 [Build the x64 preview](#build-from-the-repository-root). Ask everyone before recording.
 Use headphones to keep the microphone from picking up the call a second time.
 
-1. Select the source from **Preset**, the preview or **Screen or app**. Visual modes save
+1. Select the source from **Share** or click the preview. Visual modes save
    periodic JPEG snapshots when the picture changes. Check the preview before recording.
-   - **Full screen** includes other apps and notifications. It and **Audio only** record all
+   - **Entire screen** includes other apps and notifications. It and **Audio only** record all
      sound on the default playback device selected at the start of capture.
    - **Window** follows one window, even behind another app. **Application** follows the
      frontmost visible window belonging to the selected process. Both use Windows Graphics
@@ -77,7 +79,7 @@ Use headphones to keep the microphone from picking up the call a second time.
      on Windows build 20348 or later. Audio includes the process and its children, which can
      include other tabs. A separate helper process outside that tree may be silent.
    - Keep the source open and unminimized. If it disappears, select it again. A failed
-     switch keeps the previous selection. **Share entire screen** explicitly restores system audio.
+     switch keeps the previous selection. Choose **Entire screen** to restore system audio.
 2. Select your microphone and use **Test**. Keep an eye on both meters during the call.
 3. For captions, click **Download local speech models** once (about 130 MB from Hugging Face and
    GitHub, verified with SHA-256). Choose English or Italian. **Off** saves the tracks without
@@ -165,23 +167,21 @@ the separate tracks and compare their timestamps with a marker. Repeat with a cl
 and verify the saved frames. Then choose one window, cover it with a different app and play
 two distinct signals from unrelated processes. Verify only the chosen app is visible and
 audible. Switch to **Application**, bring another window of that process forward, then
-return to **Full screen**. Check sound, snapshots and timestamps at each transition.
+return to **Entire screen**. Check sound, snapshots and timestamps at each transition.
 
 ## Record on Mac
 
-Use the app bundle built below. Ask everyone before recording. Check **Screen or app** and
-**Microphone** before pressing **Record**. With screen recording access, opening Record can
-start the preview. Click the preview or **Screen or app** to change the source. The preset,
-source menu and buttons under the preview all update the same selection.
+Use the app bundle built below. Ask everyone before recording. Check **Share** and
+**Microphone** before pressing **Record**. Click the preview or **Share** to change the source.
 
-- **Share entire screen** returns to the last selected display in the session, or the main display.
-  Choose a specific monitor from the menu. A display can include notifications and other apps.
-- **Share app…** asks macOS for one application. It can include multiple windows and app audio.
-- **Share window…** selects one window, with audio from its app. For a Teams call, pick the call window.
+- **Entire screen** includes the selected display and system audio. With multiple monitors,
+  each display has its own entry. A display can include notifications and other apps.
+- **Application…** asks macOS for one application. It can include multiple windows and app audio.
+- **Window…** selects one window, with audio from its app. For a Teams call, pick the call window.
 - **Audio only** keeps system audio and the microphone, with no pictures.
 
-The desktop preference stores the source identifier locally. Window titles and system picker
-grants are excluded. Use refresh to update the list of running apps, windows and devices.
+If macOS requires permission, select a source in the system picker. Use refresh to update
+the list of devices. The app keeps the selection in memory for the current setup.
 
 1. Choose Italian, English or **Off** for live captions. macOS may download a language model the
    first time. Grant the preview microphone and screen or system audio access when prompted.
@@ -213,7 +213,7 @@ credentials, skills, a Notion schema or transferred notes take effect immediatel
   verifies a downloaded installer's SHA-256 digest and leaves installation to you. The stable
   Mac Sparkle feed and temporary development builds are separate.
 - **Recording** selects a recordings folder. Changing folders switches the list and keeps
-  existing files in place. Custom presets combine a capture source, headphones, voice prompts
+  existing files in place. Saved presets appear in **Record → Share**. They combine a capture source, headphones, voice prompts
   and an optional draft after transcription. Selecting a preset marked **Auto draft** authorizes
   sharing the transcript text, marked moments and typed points with the configured assistant.
   You still review the note before saving. Optional call-end detection watches other apps using

@@ -96,7 +96,6 @@ internal static class PreviewExport
                 RenderAppIcon(directory);
                 left.Recording.Freeze();
                 right.Recording.Freeze();
-                left.Recording.Media.Sharing.IsVisible = right.Recording.Media.Sharing.IsVisible = true;
                 void Image(Control visual, string name)
                 {
                     var size = visual.Bounds.Size;
@@ -136,12 +135,12 @@ internal static class PreviewExport
                     var request = new RecordView();
                     request.Media.Attach(host, new PendingPicker());
                     request.Media.SetOpen(true);
-                    Click(request.Media.StartPreview);
+                    SourceTests.Share(request.Media, "Entire screen…");
                     Check(request.KeepOpen, "hold while choosing a display");
                     Click(request.Media.Collapse);
                     Check(!request.KeepOpen, "cancelled picker releases the panel");
-                    request.CustomPresets.Add(new("Conference", "Application…", true, true, false));
-                    request.SelectPreset("Conference");
+                    request.Media.ConfigurePresets([new("Conference", "Application…", true, true, false)]);
+                    SourceTests.Share(request.Media, "Auto draft · Conference");
                     Click(request.Media.Collapse);
                     Check(request.ActivePreset == null, "canceling the picker never enables automatic drafts");
                     request.Media.Release();
@@ -154,9 +153,13 @@ internal static class PreviewExport
                     Check(source.X == mic.X && source.Width == mic.Width && source.Height == mic.Height &&
                         media.Rescan.Bounds.X == media.TestButton.Bounds.X &&
                         media.Rescan.Bounds.Width == media.TestButton.Bounds.Width, "aligned device fields and actions");
-                    var x = media.SourceButton.TranslatePoint(default, left);
-                    Check(x != null && x.Value.X == left.Recording.PresetButton.TranslatePoint(default, left)?.X &&
-                        x.Value.X == left.Recording.LanguageButton.TranslatePoint(default, left)?.X, "aligned recording labels");
+                    var share = media.SourceButton.TranslatePoint(default, left)!.Value;
+                    var microphone = media.MicButton.TranslatePoint(default, left)!.Value;
+                    var captions = left.Recording.LanguageButton.TranslatePoint(default, left)!.Value;
+                    Check(share.X == microphone.X && share.X == captions.X, "aligned recording labels");
+                    if (!media.MicFeedback.IsVisible)
+                        Check(Math.Abs((microphone.Y - share.Y) - (captions.Y - microphone.Y)) <= 1,
+                            "even spacing between share, microphone and captions");
                 }
                 CheckDeviceRows();
                 var idleWidth = media.MicButton.Bounds.Width;
@@ -172,7 +175,7 @@ internal static class PreviewExport
                 Click(media.TestButton);
                 Check(!media.MicFeedback.IsVisible, "idle devices hide microphone feedback");
                 media.Release();
-                SourceTests.Run(host, directory, Check);
+                SourceTests.Run(host, Check);
                 var record = left.Recording;
                 Click(record.StartButton);
                 await Layout();
@@ -206,9 +209,7 @@ internal static class PreviewExport
                 Click(left.Recording.StopButton);
                 Check(left.Draft.IsVisible && left.Draft.MarkedPoint.Text!.Contains("Send pricing"), "Marker to draft");
                 Check(left.Draft.MarkedPoint.Text!.Contains("Review deadlines"), "must include to draft");
-                Click(left.RecordTab); record.SelectPreset("Audio only");
-                Check(record.Media.AudioOnly && record.Media.PreviewBox.Height == 44, "audio-only mode");
-                record.SelectPreset("Full screen"); Check(!record.Media.AudioOnly, "full screen mode");
+                Click(left.RecordTab);
                 Click(left.PeopleTab); Check(left.People.IsVisible, "voice library");
                 Click(right.Draft.ChooseProject);
                 right.Draft.ProjectName.Text = "Studio North";
@@ -252,17 +253,6 @@ internal static class PreviewExport
                 await right.ReadTranscript(new MemoryStream());
                 Check(right.Reader.Empty.IsVisible && !right.Reader.Search.IsEnabled, "invalid transcript");
                 Check(right.CancelEdit() && right.Recording.IsVisible, "Esc closes transcript");
-                WindowsRecordingTests.AttachDevices(host, right.Recording, directory);
-                await Layout();
-                right.Height = Math.Ceiling(right.Bounds.Height - right.Viewport.Bounds.Height + right.Body.Bounds.Height);
-                await Layout();
-                Check(right.Recording.StartLabel.Text == "Record" && !right.Recording.Media.MicFeedback.IsVisible,
-                    "recording setup with idle microphone");
-                Image(right, "setup-light");
-                right.FindAncestorOfType<ThemeVariantScope>()!.RequestedThemeVariant = ThemeVariant.Dark;
-                await Layout();
-                Image(right, "setup-dark");
-                right.Recording.Media.Release();
                 var sampleSettings = new Preferences
                 {
                     RecorderName = "Sam Lee", Vault = "/Notes", Tasks = "/Tasks", Recordings = "/Meetings",
@@ -300,6 +290,19 @@ internal static class PreviewExport
                 await Layout();
                 Image((Control)settings.Content!, "settings-light");
                 settings.Close();
+                WindowsRecordingTests.AttachDevices(host, right.Recording, directory);
+                await Layout();
+                right.Height = Math.Ceiling(right.Bounds.Height - right.Viewport.Bounds.Height + right.Body.Bounds.Height);
+                await Layout();
+                Check(right.Recording.StartLabel.Text == "Record" && !right.Recording.Media.MicFeedback.IsVisible,
+                    "recording setup with idle microphone");
+                Check(right.Recording.Media.HasFrame && !right.Recording.Media.Empty.IsVisible &&
+                    right.Recording.Media.SourceName.Text == "Entire screen", "live preview without extra clicks");
+                Image(right, "setup-light");
+                right.FindAncestorOfType<ThemeVariantScope>()!.RequestedThemeVariant = ThemeVariant.Dark;
+                await Layout();
+                Image(right, "setup-dark");
+                right.Recording.Media.Release();
                 right.Width = 400;
                 right.Height = 330;
                 await Layout();

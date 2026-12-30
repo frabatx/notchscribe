@@ -73,7 +73,7 @@ internal sealed partial class PanelHost : IDisposable
             Panel.LiveBoard = desktop.Args is not ["--test-record", _];
             if (OperatingSystem.IsMacOS())
             {
-                if (Panel.LiveBoard) Panel.Recording.Media.Attach(Window, new MacDevice(), SourceHistory.Local());
+                if (Panel.LiveBoard) Panel.Recording.Media.Attach(Window, new MacDevice());
                 Panel.Recording.AttachRecorder(new MacRecordingDevice());
                 if (desktop.Args is not ["--test-record", var testDir] || File.Exists(Path.Combine(testDir, "speech.wav")))
                 {
@@ -87,7 +87,7 @@ internal sealed partial class PanelHost : IDisposable
             {
                 var display = new WindowsDevice(Window);
                 var review = new WindowsReviewService(WindowsPaths.Local());
-                Panel.Recording.Media.Attach(Window, display, SourceHistory.Local());
+                Panel.Recording.Media.Attach(Window, display);
                 Panel.Recording.AttachRecorder(new WindowsRecordingDevice(display, review));
                 Panel.Recording.ConfigureSpeech(review.Paths.Models);
                 winReview = review;
@@ -99,7 +99,7 @@ internal sealed partial class PanelHost : IDisposable
                 Panel.DraftTab.IsEnabled = Panel.TodayTab.IsEnabled = Panel.PeopleTab.IsEnabled = !active;
                 if (!active && quitAfterSave) Quit();
             };
-            Panel.Recording.Attention += () => { if (!closing && !Window.IsVisible) Open(); };
+            Panel.Recording.Attention += () => { if (!closing && !Window.IsVisible) ShowPanel(userInitiated: false); };
             void OnIdle() { if (quitAfterSave && !Panel.Recording.IsCapturing && !Panel.Busy) Quit(); }
             Panel.Review.Idle += OnIdle;
             Panel.Library.Idle += OnIdle;
@@ -215,7 +215,9 @@ internal sealed partial class PanelHost : IDisposable
         Window.Position = rect.Position;
     }
 
-    internal async void Open()
+    internal void Open() => ShowPanel(userInitiated: true);
+
+    async void ShowPanel(bool userInitiated)
     {
         if (closing) return;
         var token = ++presentation;
@@ -234,7 +236,7 @@ internal sealed partial class PanelHost : IDisposable
         Place();
         if (Panel.Board.IsVisible) Panel.Board.Reload();
         if (Panel.Library.IsVisible) Panel.Library.Reload(Panel.Review.CurrentFolder);
-        Panel.Recording.Media.SetOpen(true);
+        Panel.Recording.Media.SetOpen(true, userInitiated);
         RequestFit();
         UpdateMaterial();
         Window.Activate();

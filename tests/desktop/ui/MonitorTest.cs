@@ -58,6 +58,7 @@ internal static class MonitorTest
                 closed.Attach(host, new MacDevice());
                 await Task.Delay(300);
                 if (!closed.HasDevices || closed.HasFrame) throw new Exception("Device enumeration or visibility gate failed");
+                Log(closed.CanRecord ? "Main screen available for automatic preview." : "Screen selection requires the macOS picker.");
                 closed.Release();
                 Log("Found displays and microphone choices without starting capture.");
                 int id = studio_fixture(1);

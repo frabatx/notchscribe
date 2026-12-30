@@ -3,8 +3,7 @@ import EngineCore
 import EngineMac
 import ScreenCaptureKit
 
-/// IDs select live content. The optional key is the only value that can cross a restart.
-/// Picker grants and window titles never go to disk.
+/// Match a temporary picker grant to a display, application or window in this session.
 struct DesktopDevice: Encodable {
     let id: String
     let label: String

@@ -46,7 +46,6 @@ public partial class RecordView
             CallLevel.Value = call;
         };
         device.Captions += lines => { if (IsCapturing) { live = lines; DrawLines(); } };
-        RefreshInfo();
     }
 
     void Feedback(string message, bool folder = false)
@@ -112,7 +111,7 @@ public partial class RecordView
         live = [];
         MarkText.Text = "Mark moment";
         Feedback("Preparing recording… Allow access if prompted.");
-        Setup.IsEnabled = PresetRow.IsEnabled = LanguageButton.IsEnabled = false;
+        Setup.IsEnabled = LanguageButton.IsEnabled = false;
         Media.SetRecording(true);
         var locale = Language.Text switch { "English" => "en_US", "Italian" => "it_IT", _ => "off" };
         device!.Preset = ActivePreset;
@@ -135,7 +134,7 @@ public partial class RecordView
                     ? "Audio is recording. Install speech models after Stop to transcribe." : "");
                 elapsed.Restart();
                 seconds = 0;
-                PresetRow.IsVisible = Setup.IsVisible = false;
+                Setup.IsVisible = false;
                 AudioBars.IsVisible = InCall.IsVisible = true;
                 StatusChanged?.Invoke();
                 DrawLines();
@@ -177,20 +176,20 @@ public partial class RecordView
                 CancelCountdown();
                 phase = Phase.Idle;
                 CancelStart.IsVisible = false;
-                ResetConsent();
                 elapsed.Reset();
                 End();
                 live = [];
                 Lines.Children.Clear();
                 AudioBars.IsVisible = false;
                 CallLevel.Value = MicLevel.Value = 0;
-                Setup.IsEnabled = PresetRow.IsEnabled = LanguageButton.IsEnabled = InCall.IsEnabled = true;
+                Setup.IsEnabled = LanguageButton.IsEnabled = InCall.IsEnabled = true;
                 Media.IsEnabled = true;
-                Media.SetRecording(false, finished: state is "saved" or "partial" or "recoverable" or "discarded");
                 if (state is "failed" or "discarded") RecordingFolder = null;
                 Feedback(message, RecordingFolder != null);
                 if (state is "saved" or "partial" or "recoverable" && RecordingFolder != null)
                     Completed?.Invoke(RecordingFolder, state != "partial", state == "saved" ? interruption : message);
+                Media.SetRecording(false, finished: state is "saved" or "partial" or "recoverable" or "discarded");
+                ResetConsent();
                 CaptureChanged?.Invoke(false);
                 if (state is "failed" or "partial" or "recoverable")
                 {

@@ -3,126 +3,120 @@ using Avalonia.Interactivity;
 
 namespace Notchscribe.Desktop;
 
-// Keep the preview's choice separate from the installed app and its presets.
-// A missing or unreadable preference must not widen a previous selection.
-internal sealed class SourceHistory(string file)
-{
-    internal static SourceHistory Local() => new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Notchscribe Desktop", "last-source"));
-
-    internal string? Read()
-    {
-        try { return File.ReadAllText(file); }
-        catch (FileNotFoundException) { return null; }
-        catch (DirectoryNotFoundException) { return null; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return ""; }
-    }
-
-    internal void Remember(Device source)
-    {
-        if (source.Kind is not ("screen" or "app" or "window" or "audio")) return;
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllText(file, source.Identity);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* Session only. */ }
-    }
-}
-
 public partial class MediaView
 {
     static readonly Device Audio = new("audio", "Audio only");
     static readonly Device Missing = new("missing", "Choose another source…");
-    SourceHistory? history;
-    Device[] sources = [];
+    IReadOnlyList<RecordingPreset> presets = [];
     string? preferred, lastDisplay;
     (Device Source, Device Mic)? pending;
     bool live;
     internal event Action<string, string>? ChangeRequested;
+    internal event Action? PresetChanged;
+    internal RecordingPreset? ActivePreset { get; private set; }
     internal bool CanRecord => ready && source.id is not ("missing" or "screen:") && !source.needsPicker;
-    internal string PresetLabel => source.Kind switch
-    {
-        "audio" => "Audio only", "app" => "Application", "window" or "self" => "Window",
-        "screen" => "Full screen", _ => "Choose source…"
-    };
 
-    internal void Preset(string preset, Action? selected = null)
+    internal void ConfigurePresets(IReadOnlyList<RecordingPreset> choices)
     {
-        switch (preset)
-        {
-            case "Audio only": SelectSource(Audio); selected?.Invoke(); break;
-            case "Application…": Pick("app", selected); break;
-            case "Window…":
-            case "Teams call": Pick("window", selected); break;
-            default: EntireScreen(selected); break;
-        }
+        presets = choices;
+        if (ActivePreset != null && !presets.Contains(ActivePreset)) ActivePreset = null;
+        RefreshText();
     }
 
-    void ShareDisplay(object? sender, RoutedEventArgs e) => EntireScreen();
-    void ShareApplication(object? sender, RoutedEventArgs e) => Pick("app");
-    void ShareSingleWindow(object? sender, RoutedEventArgs e) => Pick("window");
+    static string PresetName(RecordingPreset preset) =>
+        (preset.WriteNote ? "Auto draft · " : "Preset · ") + preset.Name;
 
-    void EntireScreen() => EntireScreen(null);
-    void EntireScreen(Action? selected)
+    string ScreenName(Device display) => screens.Length > 1 ? "Entire screen · " + display.label : "Entire screen";
+
+    void SelectPreset(RecordingPreset preset)
     {
-        var display = screens.FirstOrDefault(d => d.id == lastDisplay) ?? screens.FirstOrDefault();
-        if (display != null) SelectSource(display);
-        else if (native != null && OperatingSystem.IsMacOS()) { Pick("screen", selected); return; }
-        else SelectSource(new("screen:", "Main screen"));
-        selected?.Invoke();
+        switch (preset.Source)
+        {
+            case "Audio only": SelectSource(Audio, preset); break;
+            case "Application…": Pick("app", preset); break;
+            case "Window…":
+            case "Teams call": Pick("window", preset); break;
+            case "Full screen":
+                var display = screens.FirstOrDefault(d => d.Identity == lastDisplay) ?? screens.FirstOrDefault();
+                if (display != null) SelectSource(display, preset);
+                else if (OperatingSystem.IsMacOS()) Pick("screen", preset);
+                break;
+        }
     }
 
     void SourceMenu(object? sender, RoutedEventArgs e)
     {
         if (Busy || (recording && !live)) return;
-        var options = new List<(string, Action)>();
+        ShareMenu().ShowAt(SourceButton);
+    }
+
+    internal MenuFlyout ShareMenu()
+    {
+        var menu = new MenuFlyout();
+        // Without persistent screen access the system picker owns monitor selection.
+        if (OperatingSystem.IsMacOS() && screens.All(d => d.needsPicker))
+            Choices.Add(menu, "Entire screen…", () => Pick("screen"));
+        else
+            foreach (var display in screens)
+                Choices.Add(menu, ScreenName(display), () => SelectSource(display));
         if (OperatingSystem.IsMacOS() || WindowsTarget.Supported)
         {
-            options.Add(("Share entire screen", EntireScreen));
-            options.Add(("Share application…", () => Pick("app")));
-            options.Add(("Share window…", () => Pick("window")));
+            Choices.Add(menu, "Application…", () => Pick("app"));
+            Choices.Add(menu, "Window…", () => Pick("window"));
         }
-        options.AddRange(sources.Where(d => !d.needsPicker && (!OperatingSystem.IsWindows() || d.Kind == "screen"))
-            .Select(d => (d.label, (Action)(() => SelectSource(d)))));
-        options.Add(("Audio only", () => SelectSource(Audio)));
-        Choices.Show(sender as Button ?? SourceButton, options);
+        Choices.Add(menu, "Audio only", () => SelectSource(Audio));
+        if (!recording && presets.Count != 0)
+        {
+            menu.Items.Add(new Separator());
+            foreach (var preset in presets) Choices.Add(menu, PresetName(preset), () => SelectPreset(preset));
+        }
+        return menu;
     }
 
     void UpdateDevices(Device[] list)
     {
         screens = list.Where(d => d.Kind == "screen").ToArray();
-        sources = list.Where(d => d.Kind is "screen" or "window" or "app").ToArray();
         mics = list.Where(d => d.Kind == "mic").ToArray();
-        if (!recording && !choosing && !source.id.StartsWith("grant:"))
-        {
-            if (!ready) preferred = history?.Read();
-            source = preferred switch
-            {
-                null => screens.FirstOrDefault() ?? Missing,
-                "audio" => Audio,
-                _ => sources.FirstOrDefault(d => d.Identity == preferred) ?? Missing
-            };
-            if (source.Kind == "screen") lastDisplay = source.Identity;
-        }
         if (!recording && !choosing)
+        {
+            // Keep the exact choice during setup. Losing a window must never widen capture.
+            if (!source.id.StartsWith("grant:"))
+            {
+                source = preferred switch
+                {
+                    null => screens.FirstOrDefault() ?? Missing,
+                    "audio" => Audio,
+                    _ => list.FirstOrDefault(d => d.Identity == preferred) ?? Missing
+                };
+                if (source.Kind == "screen") lastDisplay = preferred = source.Identity;
+            }
             mic = mics.FirstOrDefault(d => d.id == mic.id) ?? new(mic.id, "Microphone unavailable");
+        }
         ready = true;
         RefreshText();
-        Changed?.Invoke();
         if (!choosing && !recording) Restart();
+    }
+
+    void ResetSource()
+    {
+        // Stop must also end screen access. Resume only on the next visit to Record.
+        preview = PreviewState.Stopped;
+        zoomed = false;
+        ActivePreset = null;
+        if (OperatingSystem.IsMacOS()) native?.Send(Request.RetainGrant);
+        source = screens.FirstOrDefault() ?? Missing;
+        preferred = lastDisplay = source == Missing ? null : source.Identity;
     }
 
     // Only the recorder can confirm a live change. Until then, the current label,
     // microphone and remembered selection describe what is actually being saved.
-    internal void SelectSource(Device next)
+    internal void SelectSource(Device next, RecordingPreset? preset = null)
     {
-        if (next.needsPicker) { Pick("screen"); return; }
-        Choose(next, mic);
+        if (next.needsPicker) { Pick("screen", preset); return; }
+        Choose(next, mic, preset);
     }
 
-    void Choose(Device next, Device microphone)
+    void Choose(Device next, Device microphone, RecordingPreset? preset)
     {
         if (Busy || (recording && !live)) return;
         StopTest();
@@ -133,29 +127,28 @@ public partial class MediaView
             ChangeRequested?.Invoke(next.id, microphone.id[4..]);
             return;
         }
+        bool changed = ActivePreset != preset;
+        ActivePreset = preset;
         Apply(next, microphone);
+        if (changed) PresetChanged?.Invoke();
     }
 
     void Apply(Device next, Device microphone)
     {
         source = next;
-        if (OperatingSystem.IsWindows() && next.Kind is "app" or "window") windowsEnabled = true;
         mic = microphone;
-        preferred = source.Identity;
+        if (source != Missing) preferred = source.Identity;
         if (source.Kind == "screen") lastDisplay = preferred;
         if (AudioOnly) zoomed = false;
         if (OperatingSystem.IsMacOS()) native?.Send(Request.RetainGrant, 0, source.id);
-        history?.Remember(source);
-        if (!AudioOnly) expanded = true;
+        if (!AudioOnly) preview = PreviewState.Expanded;
         RefreshText();
         Restart();
-        Changed?.Invoke();
     }
 
     internal void RecordingStarted()
     {
         live = true;
-        history?.Remember(source);
         Controls();
     }
 
@@ -187,8 +180,7 @@ public partial class MediaView
     void Controls()
     {
         bool enabled = (!recording || live) && !choosing && pending == null;
-        SourceButton.IsEnabled = MicButton.IsEnabled = Rescan.IsEnabled = Sharing.IsEnabled =
-            ChangePreview.IsEnabled = enabled;
+        SourceButton.IsEnabled = MicButton.IsEnabled = Rescan.IsEnabled = ChangePreview.IsEnabled = enabled;
         TestButton.IsVisible = Level.IsVisible = !recording;
     }
 }

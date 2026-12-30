@@ -1,39 +1,30 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:local="using:Notchscribe.Desktop" x:Class="Notchscribe.Desktop.RecordView">
  <StackPanel Spacing="8" Grid.IsSharedSizeScope="True">
-  <Grid x:Name="PresetRow" ColumnSpacing="7" Margin="8,0">
-   <Grid.ColumnDefinitions>
-    <ColumnDefinition Width="Auto" SharedSizeGroup="RecordLabel"/>
-    <ColumnDefinition Width="*"/>
-    <ColumnDefinition Width="Auto" SharedSizeGroup="RecordAction"/>
-   </Grid.ColumnDefinitions>
-   <TextBlock Text="Preset"/>
-   <Button x:Name="PresetButton" Grid.Column="1" Classes="pick" Click="PresetMenu">
-    <Grid ColumnDefinitions="*,Auto"><TextBlock x:Name="PresetName" Text="Full screen" TextTrimming="CharacterEllipsis"/><local:Glyph Grid.Column="1" Kind="choice" Width="14" Height="14"/></Grid>
-   </Button>
-  </Grid>
   <Grid x:Name="Result" IsVisible="False" ColumnDefinitions="*,Auto" ColumnSpacing="7">
    <TextBlock x:Name="ResultText" Classes="small" TextWrapping="Wrap" LineHeight="15"/>
    <Button Grid.Column="1" x:Name="StartAnyway" Content="Record anyway" IsVisible="False" Classes="mini"/>
    <Button Grid.Column="1" x:Name="CancelStart" Content="Cancel" IsVisible="False" Classes="mini"/>
    <Button Grid.Column="1" x:Name="Reveal" Content="Open folder" Classes="mini"/>
   </Grid>
-  <local:MediaView x:Name="Media"/>
-  <Grid ColumnSpacing="7" Margin="8,0">
-   <Grid.ColumnDefinitions>
-    <ColumnDefinition Width="Auto" SharedSizeGroup="RecordLabel"/>
-    <ColumnDefinition Width="*"/>
-    <ColumnDefinition Width="Auto" SharedSizeGroup="RecordAction"/>
-   </Grid.ColumnDefinitions>
-   <TextBlock Text="Live captions"/>
-   <Button Grid.Column="1" x:Name="LanguageButton" Click="LanguageMenu" Classes="pick">
-    <Grid ColumnDefinitions="*,Auto"><TextBlock x:Name="Language" Text="Italian"/><local:Glyph Grid.Column="1" Kind="choice" Width="14" Height="14"/></Grid>
-   </Button>
-   <StackPanel x:Name="FontTools" Grid.Column="2" Orientation="Horizontal" Spacing="4" IsVisible="False">
-    <Button x:Name="Smaller" Content="A−" Classes="mini" Click="Decrease" AutomationProperties.Name="Smaller captions"/>
-    <Button x:Name="Larger" Content="A+" Classes="mini" Click="Increase" AutomationProperties.Name="Larger captions"/>
-   </StackPanel>
-  </Grid>
+  <StackPanel Spacing="6">
+   <local:MediaView x:Name="Media"/>
+   <Grid ColumnSpacing="7">
+    <Grid.ColumnDefinitions>
+     <ColumnDefinition Width="Auto" SharedSizeGroup="RecordLabel"/>
+     <ColumnDefinition Width="*"/>
+     <ColumnDefinition Width="Auto" SharedSizeGroup="RecordAction"/>
+    </Grid.ColumnDefinitions>
+    <TextBlock Text="Live captions"/>
+    <Button Grid.Column="1" x:Name="LanguageButton" Click="LanguageMenu" Classes="pick">
+     <Grid ColumnDefinitions="*,Auto"><TextBlock x:Name="Language" Text="Italian"/><local:Glyph Grid.Column="1" Kind="choice" Width="14" Height="14"/></Grid>
+    </Button>
+    <StackPanel x:Name="FontTools" Grid.Column="2" Orientation="Horizontal" Spacing="4" IsVisible="False">
+     <Button x:Name="Smaller" Content="A−" Classes="mini" Click="Decrease" AutomationProperties.Name="Smaller captions"/>
+     <Button x:Name="Larger" Content="A+" Classes="mini" Click="Increase" AutomationProperties.Name="Larger captions"/>
+    </StackPanel>
+   </Grid>
+  </StackPanel>
   <StackPanel x:Name="Setup" Spacing="7">
    <Button x:Name="DownloadModels" Classes="mini" HorizontalAlignment="Left" IsVisible="False"
            ToolTip.Tip="Download Whisper Tiny, Silero VAD and WeSpeaker from Hugging Face and GitHub. No recordings are sent."/>

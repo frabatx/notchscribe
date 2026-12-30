@@ -11,13 +11,15 @@ internal static class Choices
     internal static void Show(Button target, IEnumerable<(string Label, Action Select)> choices)
     {
         var menu = new MenuFlyout();
-        foreach (var choice in choices)
-        {
-            var item = new MenuItem { Header = choice.Label };
-            item.Click += (_, _) => choice.Select();
-            menu.Items.Add(item);
-        }
+        foreach (var choice in choices) Add(menu, choice.Label, choice.Select);
         menu.ShowAt(target);
+    }
+
+    internal static void Add(MenuFlyout menu, string label, Action select)
+    {
+        var item = new MenuItem { Header = label };
+        item.Click += (_, _) => select();
+        menu.Items.Add(item);
     }
 }
 
@@ -27,7 +29,10 @@ public partial class MediaView : UserControl
     Window? host;
     Device[] screens = [], mics = [];
     Device source = new("screen:", "Main screen"), mic = new("mic:", "System default");
-    bool open, active = true, expanded = true, zoomed, choosing, requestMic, testing, ready, windowsEnabled;
+    enum PreviewState { Expanded, Hidden, Stopped }
+    PreviewState preview = PreviewState.Expanded;
+    bool Expanded => preview == PreviewState.Expanded;
+    bool open, active = true, zoomed, choosing, requestMic, testing, ready;
     int serial, videoId, micId;
     readonly DispatcherTimer testTimeout = new() { Interval = TimeSpan.FromSeconds(20) };
     readonly DispatcherTimer firstFrame = new() { Interval = TimeSpan.FromSeconds(9) };
@@ -42,7 +47,8 @@ public partial class MediaView : UserControl
         live = false;
         pending = null;
         Controls();
-        if (finished) expanded = false;
+        if (finished) ResetSource();
+        else if (enabled && preview == PreviewState.Stopped) preview = PreviewState.Expanded;
         lastFrame = null;
         RefreshText();
         Restart();
@@ -59,25 +65,18 @@ public partial class MediaView : UserControl
     internal int FrameCount { get; private set; }
     internal bool Testing => testing;
     internal bool HasDevices => ready && screens.Length > 0 && mics.Length > 0;
-    internal event Action? Changed;
-    bool VisiblePreview => active && open && expanded && !AudioOnly;
+    bool VisiblePreview => active && open && Expanded && !AudioOnly;
 
     public MediaView()
     {
         InitializeComponent();
-        if (OperatingSystem.IsWindows())
-        {
-            StartPreview.Content = "Show preview";
-        }
         testTimeout.Tick += (_, _) => StopTest();
         firstFrame.Tick += (_, _) => { StopPreview(); EmptyState("No video yet. Reselect the screen or window.", true); };
         RefreshText();
     }
 
-    internal void Attach(Window window, PreviewDevice device, SourceHistory? preferences = null)
+    internal void Attach(Window window, PreviewDevice device)
     {
-        history = preferences;
-        Sharing.IsVisible = OperatingSystem.IsMacOS() || WindowsTarget.Supported;
         host = window; native = device;
         native.Received = Receive;
         native.Send(Request.Refresh);
@@ -88,23 +87,34 @@ public partial class MediaView : UserControl
         open = false; StopPreview(); StopTest();
         native?.Dispose(); native = null;
     }
-    internal void SetOpen(bool value)
+    internal void SetOpen(bool value, bool userInitiated = true)
     {
         if (open == value) return;
         open = value;
         if (!open) StopTest();
+        else if (!recording && userInitiated)
+        {
+            preview = PreviewState.Expanded;
+            RefreshText();
+        }
         Restart();
     }
     internal void SetActive(bool value)
     {
-        if (value == active) return;
+        if (value && preview == PreviewState.Stopped)
+        {
+            preview = PreviewState.Expanded;
+            RefreshText();
+        }
+        else if (value == active) return;
         active = value;
         if (!value) StopTest();
         Restart();
     }
     void RefreshText()
     {
-        SourceName.Text = source.label;
+        MediaTitle.Text = ActivePreset == null ? "Media" : PresetName(ActivePreset);
+        SourceName.Text = source.Kind == "screen" ? ScreenName(source) : source.label;
         MicName.Text = mic.label;
         ToolTip.SetTip(MicButton, mic.label);
         var capture = source.Kind switch
@@ -120,11 +130,11 @@ public partial class MediaView : UserControl
         };
         ToolTip.SetTip(SourceButton, source.label + "\n" + capture);
         PreviewBox.Height = AudioOnly ? 44 : zoomed ? 252 : 168;
-        PreviewBox.IsVisible = expanded;
-        Enlarge.IsVisible = expanded && !AudioOnly && HasFrame;
+        PreviewBox.IsVisible = Expanded;
+        Enlarge.IsVisible = Expanded && !AudioOnly && HasFrame;
         Enlarge.Content = zoomed ? "Compact" : "Enlarge";
-        PreviewText.Text = expanded ? "Hide preview" : "Show preview";
-        Chevron.Kind = expanded ? "up" : "down";
+        PreviewText.Text = Expanded ? "Hide preview" : "Show preview";
+        Chevron.Kind = Expanded ? "up" : "down";
     }
     void EmptyState(string message, bool action)
     {
@@ -137,7 +147,9 @@ public partial class MediaView : UserControl
     }
     void TogglePreview(object? sender, RoutedEventArgs e)
     {
-        expanded = !expanded; RefreshText(); Restart();
+        preview = Expanded ? PreviewState.Hidden : PreviewState.Expanded;
+        RefreshText();
+        Restart();
     }
     void Zoom(object? sender, RoutedEventArgs e) { zoomed = !zoomed; RefreshText(); }
 
@@ -146,7 +158,7 @@ public partial class MediaView : UserControl
         // Cancelling a native picker also invalidates its eventual completion callback.
         // Release the temporary hold now, even when devices refresh or the preview folds.
         choosing = false;
-        onPicked = null;
+        pickingPreset = null;
         Controls();
         videoId = ++serial;
         firstFrame.Stop();
@@ -167,30 +179,28 @@ public partial class MediaView : UserControl
             else EmptyState("Waiting for the first recorded frame…", false);
             return;
         }
-        if (source == Missing) { StartPreview.Content = "Choose source…"; EmptyState("Last source unavailable. Choose what to share.", true); return; }
+        if (source == Missing) { EmptyState("Source unavailable. Choose what to share.", true); return; }
         if (source.needsPicker) { EmptyState("Choose what to share in macOS.", true); return; }
-        if (OperatingSystem.IsWindows() && !windowsEnabled)
-        { StartPreview.Content = "Show preview"; EmptyState("Preview the selected source in this panel.", true); return; }
         EmptyState("Connecting to the selected source…", false);
-        native.Send(Request.Start, videoId, source.id);
         firstFrame.Start();
+        native.Send(Request.Start, videoId, source.id);
     }
     internal void UseFixture(Window window, PreviewDevice device, int id)
     {
         host = window; native = device; native.Received = Receive;
         ready = true;
-        Sharing.IsVisible = OperatingSystem.IsMacOS();
-        SelectSource(new($"self:{id}", "Studio North · Weekly sync"));
+        // The isolated test display also remains the default between simulated calls.
+        screens = [new($"self:{id}", "Studio North · Weekly sync")];
+        SelectSource(screens[0]);
         SetOpen(true);
     }
     void RequestPreview(object? sender, RoutedEventArgs e)
     {
-        if (OperatingSystem.IsWindows() && source != Missing) { windowsEnabled = true; Restart(); }
-        else if (ready) SourceMenu(sender, e);
-        else if (OperatingSystem.IsMacOS()) Pick("screen");
+        if (source.needsPicker) Pick("screen");
+        else SourceMenu(sender, e);
     }
-    Action? onPicked;
-    void Pick(string kind, Action? selected = null)
+    RecordingPreset? pickingPreset;
+    void Pick(string kind, RecordingPreset? preset = null)
     {
         if (Busy || native == null || (recording && !live)) return;
         if (OperatingSystem.IsWindows())
@@ -201,11 +211,13 @@ public partial class MediaView : UserControl
                 Choices.Show(SourceButton, [("No available windows · Refresh", () => native?.Send(Request.Refresh))]);
                 return;
             }
-            Choices.Show(SourceButton, targets.Select(d => (d.label, (Action)(() => { SelectSource(d); selected?.Invoke(); }))));
+            Choices.Show(SourceButton, targets.Select(d => (d.label, (Action)(() => SelectSource(d, preset)))));
             return;
         }
         StopPreview(); StopTest();
-        expanded = true; choosing = true; onPicked = selected;
+        preview = PreviewState.Expanded;
+        choosing = true;
+        pickingPreset = preset;
         Controls(); RefreshText();
         EmptyState("Choose what to preview in macOS…", false);
         native.Send(Request.Start, videoId, "pick:" + kind);
@@ -237,9 +249,7 @@ public partial class MediaView : UserControl
             host?.Activate();
             if (kind == Update.Chosen && JsonSerializer.Deserialize<Device>(bytes) is { } granted)
             {
-                var selected = onPicked;
-                SelectSource(granted);
-                selected?.Invoke();
+                SelectSource(granted, pickingPreset);
             }
             else Restart();
             return;
@@ -268,7 +278,7 @@ public partial class MediaView : UserControl
     }
 
     void MicMenu(object? sender, RoutedEventArgs e) =>
-        Choices.Show(MicButton, mics.Select(d => (d.label, (Action)(() => Choose(source, d)))));
+        Choices.Show(MicButton, mics.Select(d => (d.label, (Action)(() => Choose(source, d, ActivePreset)))));
     void Refresh(object? sender, RoutedEventArgs e) { StopTest(); native?.Send(Request.Refresh); }
     void Test(object? sender, RoutedEventArgs e)
     {

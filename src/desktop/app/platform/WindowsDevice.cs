@@ -52,7 +52,7 @@ internal sealed class WindowsDevice : PreviewDevice, IWindowsCapture
                 var bounds = screen.Bounds;
                 string key = $"screen:{bounds.X},{bounds.Y}";
                 displays[key] = (bounds, screen.TryGetPlatformHandle()?.Handle ?? 0);
-                string name = screen.IsPrimary ? "Main screen" : $"Display {displays.Count + 1}";
+                string name = screen.IsPrimary ? "Main screen" : $"Display {displays.Count}";
                 items.Add(new(key, $"{name} ({bounds.Width}×{bounds.Height})"));
             }
             items.AddRange(WindowsTarget.List());

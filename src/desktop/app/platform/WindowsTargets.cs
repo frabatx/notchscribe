@@ -5,7 +5,7 @@ using System.Text;
 namespace Notchscribe.Desktop;
 
 // An HWND or PID alone can be reused after a meeting. Never restore by title
-// or executable name, and never write a window title to source history.
+// or executable name after refreshing the list.
 internal readonly record struct WindowsTarget(int Pid, long Started, nint Window)
 {
     internal string Id => Window == 0 ? $"app:{Pid}:{Started}" : $"window:{Pid}:{Started}:{Window}";

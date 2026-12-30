@@ -59,8 +59,7 @@ public partial class RecordView : UserControl
             Shortcut.Text = "Ctrl+Alt+R";
         }
         ActualThemeVariantChanged += (_, _) => DrawLines();
-        Media.Changed += RefreshInfo;
-        RefreshInfo();
+        Media.PresetChanged += ResetConsent;
         ContinueCall.Click += (_, _) => CancelCountdown();
         timer.Tick += (_, _) =>
         {
@@ -87,23 +86,15 @@ public partial class RecordView : UserControl
         if (device != null) VoiceConsent.IsVisible = Recognize.IsChecked == true;
         else if (Lines != null) DrawLines();
     }
-    void RefreshInfo()
-    {
-        PresetName.Text = ActivePreset == null ? Media.PresetLabel :
-            (ActivePreset.WriteNote ? "Auto draft · " : "") + ActivePreset.Name;
-    }
-
     bool defaultVoices;
     internal void Configure(Preferences p)
     {
-        CustomPresets = p.Presets;
-        ActivePreset = CustomPresets.FirstOrDefault(x => x == ActivePreset);
+        Media.ConfigurePresets(p.Presets);
         defaultVoices = p.Voices;
         ResetConsent();
         Adjust(p.Size - CaptionSize);
         ChooseLanguage(p.Captions);
         ShowTimestamps(p.Times);
-        RefreshInfo();
     }
 
     void ResetConsent()
@@ -113,28 +104,8 @@ public partial class RecordView : UserControl
         VoiceConsent.IsVisible = Recognize.IsChecked == true;
     }
 
-    internal List<RecordingPreset> CustomPresets = [];
-    internal RecordingPreset? ActivePreset { get; private set; }
-    void PresetMenu(object? sender, RoutedEventArgs e)
-    {
-        var items = new[] { "Full screen", "Application…", "Window…", "Teams call", "Audio only", "Test (transcript only)" }
-          .Where(name => OperatingSystem.IsMacOS() || name != "Teams call" &&
-              (WindowsTarget.Supported || name is not ("Application…" or "Window…")))
-          .Where(name => device == null || name != "Test (transcript only)")
-          .Select(name => (name, (Action)(() => SelectPreset(name))));
-        Choices.Show(PresetButton, items.Concat(CustomPresets.Select(p =>
-            (p.Name, (Action)(() => SelectPreset(p.Name))))));
-    }
-    internal void SelectPreset(string name)
-    {
-        var preset = CustomPresets.FirstOrDefault(p => p.Name == name);
-        Media.Preset(preset?.Source ?? name, () =>
-        {
-            ActivePreset = preset;
-            ResetConsent();
-            RefreshInfo();
-        });
-    }
+    internal RecordingPreset? ActivePreset => Media.ActivePreset;
+
     void LanguageMenu(object? sender, RoutedEventArgs e) =>
         Choices.Show(LanguageButton, new[] { "Italian", "English", "Off" }.Select(name => (name, (Action)(() => ChooseLanguage(name)))));
     internal void ChooseLanguage(string name)
@@ -259,7 +230,7 @@ public partial class RecordView : UserControl
         if (device != null) { StartRecording(); return; }
         Media.StopTest();
         mutedLines.Clear(); markers.Clear(); MarkText.Text = "Mark moment"; last = 6; seconds = 30;
-        PresetRow.IsVisible = Setup.IsVisible = false;
+        Setup.IsVisible = false;
         InCall.IsVisible = true;
         StatusChanged?.Invoke();
         DrawLines();
@@ -290,7 +261,7 @@ public partial class RecordView : UserControl
         if (!string.IsNullOrWhiteSpace(MustInclude.Text)) markers.Add(MustInclude.Text.Trim());
         LastPoint = markers.Count > 0 ? string.Join(Environment.NewLine, markers) : "Share the revised release plan today.";
         End();
-        if (PresetName.Text != "Test (transcript only)") Stopped?.Invoke();
+        Stopped?.Invoke();
     }
     void Confirm(object? sender, RoutedEventArgs e) { Question.IsVisible = true; Actions.IsVisible = false; }
     void Cancel(object? sender, RoutedEventArgs e) => CancelQuestion();
@@ -306,7 +277,7 @@ public partial class RecordView : UserControl
         Muted = Pinned = recovering = false;
         InCall.IsVisible = FontTools.IsVisible = false;
         StatusChanged?.Invoke();
-        PresetRow.IsVisible = Setup.IsVisible = true;
+        Setup.IsVisible = true;
         Point.Text = MustInclude.Text = "";
         markers.Clear();
     }

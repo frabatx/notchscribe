@@ -77,7 +77,7 @@ public partial class SettingsWindow
             }
         }
         Show();
-        Group("Custom presets", Label("Choose a saved preset in Record. Notes always need approval.", true), list,
+        Group("Custom presets", Label("Choose a saved preset in Record → Share. Notes always need approval.", true), list,
             ButtonFor("+ New preset", () =>
             {
                 int n = 1;

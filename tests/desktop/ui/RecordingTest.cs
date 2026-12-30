@@ -141,6 +141,8 @@ internal static class RecordingTest
                 Check(review.IsVisible, "back to note generation");
                 Click(host.Panel.RecordTab);
             }
+            Click(host.Panel.RecordTab);
+            await Wait(() => media.HasFrame, "return to Record resumes the isolated preview");
             view.ChooseLanguage("Off");
             Click(view.StartButton);
             await Wait(() => view.InCall.IsVisible && view.RecordingFolder != null, "second meeting");
