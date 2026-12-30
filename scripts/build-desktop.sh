@@ -28,6 +28,7 @@ for file in "$work/publish/"*.dylib; do
     cp "$file" "$bin/"
 done
 cp "$project/platform/Info.plist" "$app/Contents/"
+cp "$project/fonts/poppins/OFL.txt" "$assets/Poppins-OFL.txt"
 # Render only synthetic content and generate the icon from the shared drawing.
 "$work/publish/Notchscribe.Desktop" --render "$work/previews"
 iconutil -c icns "$work/previews/Studio.iconset" -o "$assets/Studio.icns"

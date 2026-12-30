@@ -335,6 +335,15 @@ internal static class WindowsRecordingTests
         }
     }
 
+    // Exercise the real setup controls in the renderer without opening hardware.
+    internal static void AttachDevices(Window host, RecordView record, string directory)
+    {
+        var fake = new CaptureFixture();
+        var paths = new WindowsPaths(Path.Combine(directory, "Videos"), Path.Combine(directory, "Local"));
+        record.Media.Attach(host, fake);
+        record.AttachRecorder(new WindowsRecordingDevice(fake, new WindowsReviewService(paths), () => 0));
+    }
+
     // Run without raising a tray window or depending on the active desktop.
     internal static void Controls(Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
     {

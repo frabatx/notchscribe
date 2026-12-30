@@ -72,7 +72,7 @@ internal static class PreviewExport
                 Width = Anchor.Width,
                 Height = 620,
                 BoxShadow = BoxShadows.Parse("0 9 20 0 #30232851"),
-                CornerRadius = new(21),
+                CornerRadius = new(10),
                 HorizontalAlignment = panel == left ? Avalonia.Layout.HorizontalAlignment.Right : Avalonia.Layout.HorizontalAlignment.Left
             };
             Grid.SetColumn(border, panel == left ? 0 : 1);
@@ -96,6 +96,7 @@ internal static class PreviewExport
                 RenderAppIcon(directory);
                 left.Recording.Freeze();
                 right.Recording.Freeze();
+                left.Recording.Media.Sharing.IsVisible = right.Recording.Media.Sharing.IsVisible = true;
                 void Image(Control visual, string name)
                 {
                     var size = visual.Bounds.Size;
@@ -121,6 +122,7 @@ internal static class PreviewExport
                     Image(left, name + "-dark");
                     Image(right, name + "-light");
                 }
+                left.Height = 580;
                 left.Select(0); right.Select(1); await Layout();
                 Check(left.Recording.Media.PreviewBox.Bounds.Width > 350, "Monitor width");
                 void Click(Button b) => b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -140,6 +142,38 @@ internal static class PreviewExport
                     Check(!request.KeepOpen, "cancelled picker releases the panel");
                     request.Media.Release();
                 }
+                var media = left.Recording.Media;
+                void CheckDeviceRows()
+                {
+                    var source = media.SourceButton.Bounds;
+                    var mic = media.MicButton.Bounds;
+                    Check(source.X == mic.X && source.Width == mic.Width && source.Height == mic.Height &&
+                        media.Rescan.Bounds.X == media.TestButton.Bounds.X &&
+                        media.Rescan.Bounds.Width == media.TestButton.Bounds.Width, "aligned device fields and actions");
+                    var x = media.SourceButton.TranslatePoint(default, left);
+                    Check(x != null && x.Value.X == left.Recording.PresetButton.TranslatePoint(default, left)?.X &&
+                        x.Value.X == left.Recording.LanguageButton.TranslatePoint(default, left)?.X, "aligned recording labels");
+                }
+                CheckDeviceRows();
+                var idleWidth = media.MicButton.Bounds.Width;
+                Check(new Typeface(media.SourceName.FontFamily).GlyphTypeface.FamilyName == "Poppins" &&
+                    new Typeface(media.TestButton.FontFamily).GlyphTypeface.FamilyName == "Poppins",
+                    "Poppins on labels and controls");
+                media.Attach(host, new PendingPicker());
+                Click(media.TestButton);
+                await Layout();
+                CheckDeviceRows();
+                Check(media.MicButton.Bounds.Width == idleWidth, "testing keeps the microphone selector in place");
+                Check(media.MicFeedback.IsVisible, "test shows microphone feedback below device fields");
+                Click(media.TestButton);
+                Check(!media.MicFeedback.IsVisible, "idle devices hide microphone feedback");
+                media.Release();
+                left.ShowMacDefaults("Sample assistant · Italian · Obsidian");
+                Click(left.Settings);
+                await Layout();
+                Check(left.MacSettings.IsEffectivelyVisible && !left.AgentSettings.IsVisible, "read-only Mac note defaults");
+                Image(left, "settings-dark");
+                Click(left.Settings);
                 SourceTests.Run(host, directory, Check);
                 var record = left.Recording;
                 Click(record.StartButton);
@@ -220,6 +254,17 @@ internal static class PreviewExport
                 await right.ReadTranscript(new MemoryStream());
                 Check(right.Reader.Empty.IsVisible && !right.Reader.Search.IsEnabled, "invalid transcript");
                 Check(right.CancelEdit() && right.Recording.IsVisible, "Esc closes transcript");
+                WindowsRecordingTests.AttachDevices(host, right.Recording, directory);
+                await Layout();
+                right.Height = Math.Ceiling(right.Bounds.Height - right.Viewport.Bounds.Height + right.Body.Bounds.Height);
+                await Layout();
+                Check(right.Recording.StartLabel.Text == "Record" && !right.Recording.Media.MicFeedback.IsVisible,
+                    "recording setup with idle microphone");
+                Image(right, "setup-light");
+                right.FindAncestorOfType<ThemeVariantScope>()!.RequestedThemeVariant = ThemeVariant.Dark;
+                await Layout();
+                Image(right, "setup-dark");
+                right.Recording.Media.Release();
                 right.Width = 400;
                 right.Height = 330;
                 await Layout();

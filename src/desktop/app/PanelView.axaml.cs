@@ -155,6 +155,11 @@ public partial class PanelView : UserControl
     void Larger(object? sender, RoutedEventArgs e) => Recording.Adjust(1);
     void Timestamps(object? sender, RoutedEventArgs e) => Recording.ShowTimestamps(ShowTimes.IsChecked == true);
     void ShowSettings(object? sender, RoutedEventArgs e) => Fold(Preferences);
+    internal void ShowMacDefaults(string summary)
+    {
+        MacDefaults.Text = summary;
+        MacSettings.IsVisible = true;
+    }
     void More(object? sender, RoutedEventArgs e) => Fold(Options);
     void Fold(Border? open)
     {

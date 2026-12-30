@@ -24,11 +24,15 @@ internal static class Program
         }
         if (args is ["--test-transcript"]) { ShellTests.Transcript().GetAwaiter().GetResult(); return 0; }
         if (args is ["--test-placement"]) { ShellTests.Placement(); return 0; }
-        var builder = AppBuilder.Configure<App>().UsePlatformDetect();
+        var builder = AppBuilder.Configure<App>().UsePlatformDetect()
+            .With(new Avalonia.Media.FontManagerOptions
+            {
+                DefaultFamilyName = "avares://Notchscribe.Desktop/fonts/poppins#Poppins"
+            });
         if (OperatingSystem.IsMacOS())
             builder.With(new MacOSPlatformOptions { ShowInDock = false });
         if (OperatingSystem.IsWindows())
-            builder.With(new Win32PlatformOptions { WinUICompositionBackdropCornerRadius = 14 });
+            builder.With(new Win32PlatformOptions { WinUICompositionBackdropCornerRadius = 10 });
         return builder.StartWithClassicDesktopLifetime(args);
     }
 }

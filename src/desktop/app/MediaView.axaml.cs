@@ -271,12 +271,12 @@ public partial class MediaView : UserControl
         if (testing) { StopTest(); return; }
         if (native == null) { StopTest("Device test requires a running demo."); return; }
         testing = requestMic = true; micId = ++serial;
-        TestButton.Content = "Stop"; MicStatus.IsVisible = true; MicStatus.Text = "Waiting for microphone access…";
+        TestButton.Content = "Stop"; MicFeedback.IsVisible = true; MicStatus.Text = "Waiting for microphone access…";
         native.Send(Request.Test, micId, mic.id[4..]);
     }
     internal void StopTest(string? message = null)
     {
         micId = ++serial; testing = requestMic = false; testTimeout.Stop(); native?.Send(Request.StopTest);
-        TestButton.Content = "Test"; MicStatus.Text = message; MicStatus.IsVisible = message != null; Level.Value = 0;
+        TestButton.Content = "Test"; MicStatus.Text = message; MicFeedback.IsVisible = message != null; Level.Value = 0;
     }
 }

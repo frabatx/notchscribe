@@ -9,7 +9,7 @@
      <StackPanel Orientation="Horizontal" Spacing="5"><local:Glyph x:Name="Chevron" Kind="up" Width="13" Height="13"/><TextBlock x:Name="PreviewText" Text="Hide preview"/></StackPanel>
     </Button>
    </Grid>
-   <Border x:Name="PreviewBox" Background="{DynamicResource Rail}" CornerRadius="7" ClipToBounds="True" Height="168" Padding="4">
+   <Border x:Name="PreviewBox" Background="{DynamicResource Rail}" CornerRadius="5" ClipToBounds="True" Height="168" Padding="4">
     <Grid>
      <Image x:Name="Picture" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" AutomationProperties.Name="Live monitor preview"/>
      <Button x:Name="ChangePreview" Classes="flat" IsVisible="False" Click="SourceMenu"
@@ -22,13 +22,18 @@
      </StackPanel>
     </Grid>
    </Border>
-   <Grid x:Name="Sharing" ColumnDefinitions="1.25*,*,*" ColumnSpacing="5" IsVisible="False">
+   <Grid x:Name="Sharing" ColumnDefinitions="1.35*,1*,1.15*" ColumnSpacing="5" IsVisible="False">
     <Button x:Name="ShareScreen" Click="ShareDisplay" Content="Share entire screen" Classes="mini" HorizontalAlignment="Stretch"/>
     <Button x:Name="ShareApp" Grid.Column="1" Click="ShareApplication" Content="Share app…" Classes="mini" HorizontalAlignment="Stretch"/>
     <Button x:Name="ShareWindow" Grid.Column="2" Click="ShareSingleWindow" Content="Share window…" Classes="mini" HorizontalAlignment="Stretch"/>
    </Grid>
    <TextBlock Classes="small" x:Name="Summary" TextWrapping="Wrap" LineHeight="15"/>
-   <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="7">
+   <Grid RowDefinitions="Auto,Auto" ColumnSpacing="7" RowSpacing="6">
+    <Grid.ColumnDefinitions>
+     <ColumnDefinition Width="Auto" SharedSizeGroup="RecordLabel"/>
+     <ColumnDefinition Width="*"/>
+     <ColumnDefinition Width="Auto" MinWidth="46" SharedSizeGroup="RecordAction"/>
+    </Grid.ColumnDefinitions>
     <TextBlock x:Name="SourceLabel" Text="Screen or app"/>
     <Button Classes="pick" x:Name="SourceButton" Grid.Column="1" ClipToBounds="True" Click="SourceMenu">
      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="3">
@@ -36,22 +41,22 @@
       <local:Glyph Grid.Column="1" Kind="choice" Width="14" Height="14"/>
      </Grid>
     </Button>
-    <Button x:Name="Rescan" Grid.Column="2" Click="Refresh" ToolTip.Tip="Refresh screens, apps and microphones" AutomationProperties.Name="Refresh devices">
+    <Button x:Name="Rescan" Grid.Column="2" Click="Refresh" HorizontalAlignment="Stretch" ToolTip.Tip="Refresh screens, apps and microphones" AutomationProperties.Name="Refresh devices">
      <local:Glyph Kind="refresh" Width="15" Height="15"/>
     </Button>
-   </Grid>
-   <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="7">
-    <TextBlock Text="Microphone"/>
-    <Button Classes="pick" x:Name="MicButton" Grid.Column="1" ClipToBounds="True" Click="MicMenu">
+    <TextBlock Grid.Row="1" Text="Microphone"/>
+    <Button Classes="pick" x:Name="MicButton" Grid.Row="1" Grid.Column="1" ClipToBounds="True" Click="MicMenu">
      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="3">
       <TextBlock x:Name="MicName" Text="System default" TextTrimming="CharacterEllipsis"/>
       <local:Glyph Grid.Column="1" Kind="choice" Width="14" Height="14"/>
      </Grid>
     </Button>
-    <ProgressBar x:Name="Level" Grid.Column="2" MinWidth="0" Width="57" MaxWidth="57" Maximum="100" Height="5" CornerRadius="3" VerticalAlignment="Center" Background="{DynamicResource Rail}" Foreground="{DynamicResource Good}" AutomationProperties.Name="Microphone level"/>
-    <Button Grid.Column="3" Click="Test" x:Name="TestButton" Content="Test" ToolTip.Tip="Test the selected microphone for up to 20 seconds"/>
+    <Button Grid.Row="1" Grid.Column="2" Click="Test" x:Name="TestButton" Content="Test" Padding="6,2" HorizontalAlignment="Stretch" ToolTip.Tip="Test the selected microphone for up to 20 seconds"/>
    </Grid>
-   <TextBlock x:Name="MicStatus" IsVisible="False" Classes="small" TextWrapping="Wrap"/>
+   <Grid x:Name="MicFeedback" IsVisible="False" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+    <TextBlock x:Name="MicStatus" Classes="small" TextWrapping="Wrap"/>
+    <ProgressBar x:Name="Level" Grid.Column="1" MinWidth="0" Width="90" Maximum="100" Height="5" CornerRadius="2" VerticalAlignment="Center" Background="{DynamicResource Rail}" Foreground="{DynamicResource Good}" AutomationProperties.Name="Microphone level"/>
+   </Grid>
   </StackPanel>
  </Border>
 </UserControl>

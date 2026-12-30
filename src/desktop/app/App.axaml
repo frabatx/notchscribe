@@ -54,8 +54,8 @@
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
       <Setter Property="BorderBrush" Value="Transparent"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="7"/>
+      <Setter Property="BorderThickness" Value="0.5"/>
+      <Setter Property="CornerRadius" Value="5"/>
       <Setter Property="Template">
         <ControlTemplate>
           <Border CornerRadius="{TemplateBinding CornerRadius}" Background="{TemplateBinding Background}"
@@ -87,7 +87,8 @@
     </Style>
     <Style Selector="Button.tab">
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
-      <Setter Property="CornerRadius" Value="5"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="CornerRadius" Value="4"/>
       <Setter Property="MinHeight" Value="21"/>
     </Style>
     <Style Selector="Button.pick">
@@ -109,6 +110,7 @@
     </Style>
     <Style Selector="Button:focus-visible">
       <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+      <Setter Property="BorderThickness" Value="1"/>
     </Style>
     <Style Selector="Button.main">
       <Setter Property="Foreground" Value="White"/>
@@ -117,13 +119,13 @@
     </Style>
     <Style Selector="Button.stop">
       <Setter Property="Foreground" Value="White"/>
-      <Setter Property="Background" Value="#CA2841"/>
+      <Setter Property="Background" Value="#AD293D"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
     <Style Selector="Button.action">
       <Setter Property="Height" Value="29"/>
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
-      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="CornerRadius" Value="6"/>
     </Style>
     <Style Selector="TextBlock">
       <Setter Property="VerticalAlignment" Value="Center"/>
@@ -142,19 +144,19 @@
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
     <Style Selector="Border.card">
-      <Setter Property="CornerRadius" Value="9"/>
+      <Setter Property="CornerRadius" Value="7"/>
       <Setter Property="Background" Value="{DynamicResource Card}"/>
       <Setter Property="Padding" Value="12,9"/>
     </Style>
     <Style Selector="Border.rule">
-      <Setter Property="Height" Value="1"/>
+      <Setter Property="Height" Value="0.5"/>
       <Setter Property="Background" Value="{DynamicResource Line}"/>
     </Style>
     <Style Selector="TextBox">
       <Setter Property="PlaceholderForeground" Value="{DynamicResource Second}"/>
       <Setter Property="Background" Value="{DynamicResource Card}"/>
       <Setter Property="BorderBrush" Value="Transparent"/>
-      <Setter Property="CornerRadius" Value="9"/>
+      <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="FontSize" Value="13"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
       <Setter Property="MinHeight" Value="27"/>
@@ -171,7 +173,7 @@
         <ControlTemplate>
           <Grid ColumnDefinitions="14,*" ColumnSpacing="7" Background="Transparent">
             <Border Name="Ring" Width="14" Height="14" CornerRadius="7" VerticalAlignment="Center"
-                    BorderBrush="{DynamicResource Second}" BorderThickness="1">
+                    BorderBrush="{DynamicResource Second}" BorderThickness="0.5">
               <Path Name="Tick" Data="M2 6 L5 9 L10 3" Stroke="White" StrokeThickness="1.5" IsVisible="False"/>
             </Border>
             <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}" VerticalAlignment="Center"

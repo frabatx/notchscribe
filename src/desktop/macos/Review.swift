@@ -94,6 +94,7 @@ import EngineMac
             let folders = (try? FileManager.default.contentsOfDirectory(at: DesktopMeetings.root,
                 includingPropertiesForKeys: [.isSymbolicLinkKey], options: .skipsHiddenFiles)) ?? []
             send("provider", DesktopMeetings.root, provider)
+            send("noteDefaults", DesktopMeetings.root, [provider, settings.notesLanguage.name, settings.destination.name].joined(separator: " · "))
             for url in folders.sorted(by: { $0.path > $1.path }).lazy.filter({ self.valid($0) }).prefix(30) {
                 send("meeting", url)
             }

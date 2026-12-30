@@ -17,7 +17,7 @@
    </Button>
   </Grid>
   <Button x:Name="ChooseProject" Grid.Row="1" Click="EditProject" HorizontalAlignment="Stretch"
-          HorizontalContentAlignment="Stretch" Padding="10,5" CornerRadius="8" ToolTip.Tip="Choose or create a project">
+          HorizontalContentAlignment="Stretch" Padding="10,5" CornerRadius="6" ToolTip.Tip="Choose or create a project">
    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="7">
     <local:Glyph Kind="folder" Width="19" Height="19" Foreground="{DynamicResource Accent}"/>
     <TextBlock x:Name="Route" Grid.Column="1" Text="Project Alfa   /   Notes" TextTrimming="CharacterEllipsis" FontWeight="Medium"/>

@@ -186,7 +186,8 @@ grants are excluded. Use refresh to update the list of running apps, windows and
 
 1. Choose Italian, English or **Off** for live captions. macOS may download a language model the
    first time. Grant the preview microphone and screen or system audio access when prompted.
-2. During recording, the red menu bar icon reopens the panel. **Media** shows frames from the
+2. During recording, click the elapsed time in the menu bar to reopen the panel. Click the
+   microphone beside it to mute or unmute the recording. **Media** shows frames from the
    recorder itself. You can switch source or microphone without starting a new meeting.
    The panel keeps the old selection until the recorder confirms a change. **Mic** and **Call**
    show the two recorded tracks. Clicking outside hides the panel and keeps recording.
@@ -200,6 +201,22 @@ Each session gets its own folder under `~/Movies/Notchscribe Desktop/`. It inclu
 markers, note points and finalized live captions. Screenshots are sampled every two seconds.
 If the audio is unreadable or parts could not be joined, check the warning and use **Open folder**
 to inspect the files. A silent call track is normal when only the microphone picks up speech.
+
+## Mac settings in the preview
+
+Open **Settings** to adjust caption size, timestamps, panel position, glass and theme for the
+session. **Meeting notes** shows the assistant, language and default destination read at launch.
+The last folder chosen for a draft can differ from this default. Change it in **Draft → Save to**.
+
+Use **Record** to choose a source, microphone and live caption language. **Test** shows the
+microphone meter below the selectors. Manage saved voices in **People & voices**. Run a manual
+task check from **Today**.
+
+The preview still relies on the Mac app for editing the recorder name, assistant and note
+defaults, connecting Notion and choosing a task folder. Reopen the preview after changing those
+settings. Its recordings stay in a separate folder. Custom preset editing, automatic end-of-call
+stop, scheduled checks, note transfers, skill management, guided setup and the updater are
+outside the preview.
 
 ## Review on Mac
 
@@ -305,6 +322,9 @@ To package the same build locally, install Inno Setup 6 and run
 `./scripts/package-windows.ps1 -Package <package-path>`. Only the `app` directory goes into the
 installer. Use `[windows-installer]` on the port branch for a one-day Actions artifact containing
 the installer and checksum after an install, reinstall and uninstall test.
+
+The panel bundles [Poppins](https://github.com/google/fonts/tree/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/poppins)
+in regular, semibold and bold weights under the [SIL Open Font License](fonts/poppins/OFL.txt).
 
 ## How it fits together
 

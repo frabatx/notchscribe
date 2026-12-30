@@ -99,22 +99,22 @@ private typealias Handler = @convention(c) (Int32) -> Void
         panel = window
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         window.level = .statusBar
-        window.hasShadow = true
+        // The system shadow includes a one-point bright rim. Draw a half-point
+        // edge on the blur layer so the outline stays inside the panel.
+        window.hasShadow = false
         window.backgroundColor = .clear
         window.isOpaque = false
         guard let view = window.contentView else { return 0 }
         view.autoresizingMask = [.width, .height]
         view.wantsLayer = true
-        view.layer?.cornerRadius = 14
-        view.layer?.masksToBounds = true
         let box = view.bounds
-        // Blur the desktop without adding a second, reflective rim around the panel.
         let glass = NSVisualEffectView(frame: box)
         glass.material = .popover
         glass.blendingMode = .behindWindow
         glass.state = .active
         glass.wantsLayer = true
-        glass.layer?.cornerRadius = 14
+        glass.layer?.cornerRadius = 10
+        glass.layer?.borderWidth = 0.5
         glass.layer?.masksToBounds = true
         window.contentView = glass
         glass.addSubview(view)
@@ -168,7 +168,9 @@ public func attach(_ ptr: UnsafeRawPointer) -> Int32 {
 
 @_cdecl("studio_appearance") @MainActor
 public func appearance(_ dark: Int32) {
-    MenuBar.shared.panel?.contentView?.appearance = NSAppearance(named: dark == 1 ? .darkAqua : .aqua)
+    guard let view = MenuBar.shared.panel?.contentView else { return }
+    view.appearance = NSAppearance(named: dark == 1 ? .darkAqua : .aqua)
+    view.layer?.borderColor = (dark == 1 ? NSColor.white : .black).withAlphaComponent(0.16).cgColor
 }
 
 @_cdecl("studio_metrics") @MainActor

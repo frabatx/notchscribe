@@ -70,7 +70,9 @@ internal sealed class PanelHost : IDisposable
                 Panel.Recording.AttachRecorder(new MacRecordingDevice());
                 if (desktop.Args is not ["--test-record", var testDir] || File.Exists(Path.Combine(testDir, "speech.wav")))
                 {
-                    Panel.AttachReview(new MacReviewService());
+                    var review = new MacReviewService();
+                    review.NoteDefaults += Panel.ShowMacDefaults;
+                    Panel.AttachReview(review);
                 }
                 Panel.PrivacyText.Text = "Audio, screenshots and transcription stay on this Mac. Generate note shares spoken text, markers and typed points with the named assistant. Tasks use your local Markdown board. Voiceprints stay on this Mac when recognition is enabled.";
             }

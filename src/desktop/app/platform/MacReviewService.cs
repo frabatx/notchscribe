@@ -16,6 +16,7 @@ internal sealed class MacReviewService : IReviewService
 
     readonly Callback callback;
     internal MacReviewService() => callback = Receive;
+    internal event Action<string>? NoteDefaults;
     public event Action<string, string, string>? Changed;
     public void Send(string action, string folder, string text) => studio_review(callback, action, folder, text);
 
@@ -26,6 +27,11 @@ internal sealed class MacReviewService : IReviewService
         Dispatcher.UIThread.Post(() =>
         {
             var update = JsonSerializer.Deserialize<Dictionary<string, string>>(json)!;
+            if (update["state"] == "noteDefaults")
+            {
+                NoteDefaults?.Invoke(update["message"]);
+                return;
+            }
             Changed?.Invoke(update["folder"], update["state"], update["message"]);
         });
     }
