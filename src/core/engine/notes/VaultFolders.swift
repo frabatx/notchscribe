@@ -54,21 +54,13 @@ public func cleanVaultPath(_ path: String) -> String {
 /// (speaker mapping, frames, warnings) stay out. Headings and labels are written in English, as the formats are,
 /// also when the engine that made it wrote them in Italian.
 public func vaultTranscript(_ engine: String, note: String, facts: CallFacts, language: NoteLanguage = .english) -> String {
-    let header = [TranscriptFormat.duration, TranscriptFormat.speakers].compactMap { TranscriptFormat.line($0, in: engine) }
-        .map { TranscriptFormat.englishLine($0.trimmingCharacters(in: .whitespaces)) }
-    func section(_ title: String) -> String? {
-        guard let start = TranscriptFormat.heading(title, in: engine) else { return nil }
-        let rest = engine[start.upperBound...]
-        let end = rest.range(of: "\n## ")?.lowerBound ?? rest.endIndex
-        return title + "\n\n" + rest[..<end].trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-    let about = language == .italian
-        ? "Trascrizione automatica della call, fatta sul Mac da notchscribe. La nota: [[\(note)]]"
-        : "Automatic transcript of the call, made on the Mac by notchscribe. The note: [[\(note)]]"
+    let (header, sections) = TranscriptFormat.exportParts(engine)
+    let about = language.transcriptCredit(linking: note)
     var parts = ["# \(note) (\(language.transcriptWord))", "", about, ""]
     if !header.isEmpty { parts.append(header.joined(separator: "  \n")); parts.append("") }
-    for title in [TranscriptFormat.markers, TranscriptFormat.transcript] {
-        if let text = section(title) { parts.append(text.trimmingCharacters(in: .whitespacesAndNewlines)); parts.append("") }
+    for (title, body) in sections {
+        parts.append(body.isEmpty ? title : title + "\n\n" + body)
+        parts.append("")
     }
     var properties: [(key: String, value: PropertyValue)] = [("tags", .raw("[\(CallKey.transcriptTag)]"))]
     properties += callProperties(facts)

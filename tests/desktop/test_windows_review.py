@@ -22,8 +22,10 @@ with tempfile.TemporaryDirectory(prefix="desktop review ") as scratch:
         folder.mkdir(parents=True)
         (folder / "meeting.json").write_text(json.dumps(dict(title="Example", recorder="You",
             started="2026-03-01T12:00:00Z", source="audio", preset="Audio", headphones=True)))
-        (folder / "transcript.md").write_text(
-            "# Sample\n## Frames\nPRIVATE_FRAME\n## Transcript\n**You** [00:01]\n: Example sentence\n", encoding="utf-8")
+        header, markers = ("Transcript", "Marked moments") if index == 0 else ("Trascrizione", "Momenti segnati")
+        (folder / "transcript.md").write_bytes(
+            (f"# Sample\r\n## {markers} ⭐\r\n- Bookmark\r\n## Frames\r\nPRIVATE_FRAME\r\n"
+             f"## {header}\r\n**You** [00:01]\r\n: Example sentence {index}\r\n").encode())
         (folder / "markers.jsonl").write_bytes(b'{"time":2,"note":"Example marker"}\r\n{"time":3,"note":"Second marker"}\r\n')
         (folder / "punti.md").write_text("Example point")
 
@@ -64,7 +66,11 @@ with tempfile.TemporaryDirectory(prefix="desktop review ") as scratch:
         assert receipt["problems"] == [], receipt["problems"]
         note = Path(receipt["location"])
         assert note.parent == vault / "Atlas/Notes" and "# Reviewed" in note.read_text(encoding="utf-8")
-        assert len(list((vault / "Atlas/00_Transcriptions").glob("*.md"))) == index + 1
+        transcripts = list((vault / "Atlas/00_Transcriptions").glob("*.md"))
+        assert len(transcripts) == index + 1
+        copy, = [p.read_text(encoding="utf-8") for p in transcripts
+                 if f"Example sentence {index}" in p.read_text(encoding="utf-8")]
+        assert "Bookmark" in copy and "PRIVATE_FRAME" not in copy and "sul Mac" not in copy
         assert json.loads(send("load", "published")) == receipt
         assert json.loads(send("approve", "published", choice)) == receipt
 print("PASS")

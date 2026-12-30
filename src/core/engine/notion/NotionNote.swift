@@ -122,19 +122,10 @@ private func summaryCallout(_ heading: String, _ body: String) -> [String]? {
 /// paragraph with the speaker on the first line. The technical parts stay out, as in the vault's transcript; headings
 /// and labels in English, also from a transcript the engine wrote before in Italian.
 public func notionTranscriptText(_ engine: String, language: NoteLanguage = .english) -> String {
-    let header = [TranscriptFormat.duration, TranscriptFormat.speakers].compactMap { TranscriptFormat.line($0, in: engine) }
-        .map { TranscriptFormat.englishLine($0.trimmingCharacters(in: .whitespaces)) }
-    func section(_ title: String) -> (heading: String, text: String)? {
-        guard let start = TranscriptFormat.heading(title, in: engine) else { return nil }
-        let rest = engine[start.upperBound...]
-        let end = rest.range(of: "\n## ")?.lowerBound ?? rest.endIndex
-        return (title, rest[..<end].trimmingCharacters(in: .whitespacesAndNewlines))
-    }
-    var parts = [language == .italian ? "Trascrizione automatica della call, fatta sul Mac da notchscribe."
-                 : "Automatic transcript of the call, made on the Mac by notchscribe."]
+    let (header, sections) = TranscriptFormat.exportParts(engine)
+    var parts = [language.transcriptCredit]
     if !header.isEmpty { parts.append(header.joined(separator: "\\\n")) }
-    for title in [TranscriptFormat.markers, TranscriptFormat.transcript] {
-        guard let (heading, text) = section(title) else { continue }
+    for (heading, text) in sections {
         parts.append(heading)
         // "**Nome** [00:01 → 00:05]" and ": parole" on the next line: one paragraph, the words on a line of their own
         parts.append(text.replacingOccurrences(of: #"(\*\*[^\n]*\])[ \t]*\n: "#, with: "$1\\\\\n", options: .regularExpression))

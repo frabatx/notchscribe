@@ -343,9 +343,7 @@ public func writeCall(
         var head: [(key: String, value: PropertyValue)] = [("tags", .raw("[\(CallKey.transcriptTag)]"))]
         head += callProperties(call.facts)
         head.append((CallKey.note.rawValue, .text("[[\(name)]]")))
-        let about = language == .italian
-            ? "Trascrizione automatica della call, fatta sul Mac da notchscribe. La nota: [[\(name)]]"
-            : "Automatic transcript of the call, made on the Mac by notchscribe. The note: [[\(name)]]"
+        let about = language.transcriptCredit(linking: name)
         let text = settingProperties(
             "# \(linked)\n\n\(about)\n\n"
                 + words.replacingOccurrences(of: #"\A# (Transcript|Trascrizione)\n+"#, with: "", options: .regularExpression),
