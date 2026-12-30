@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/readme/cover.png" alt="notchscribe: the panel during a call and the note's draft" width="100%">
+  <img src="docs/readme/desktop/cover.png" alt="Notchscribe Desktop recording setup with a live preview of the shared screen" width="100%">
 </p>
 
 <p align="center">
@@ -17,7 +17,8 @@
   <a href="#mac">Mac setup</a> ·
   <a href="docs/windows.md">Windows setup</a> ·
   <a href="docs/meeting-archive.md">Find past calls</a> ·
-  <a href="docs/demo.md">See the demo</a> ·
+  <a href="#desktop-preview">Screenshots</a> ·
+  <a href="docs/demo.md">Mac demo</a> ·
   <a href="#your-data">Your data</a> ·
   <a href="docs/faq.md">FAQ</a>
 </p>
@@ -41,6 +42,55 @@ On Mac and Windows, choose a screen, app, window or audio only. Follow captions,
 add points for the note. After the call, review the title, project and tasks. Save to Obsidian,
 a Markdown folder or Notion. [See how to find the note and transcript later](docs/meeting-archive.md).
 
+## Desktop preview
+
+The cover and screenshots show the shared Desktop panel on Mac and Windows with a fictional
+meeting. The [stable Mac walkthrough](docs/demo.md) shows the interface in the 1.1.3 DMG.
+
+<table>
+  <tr>
+    <td width="50%" valign="top" align="center">
+    <strong>Live captions</strong><br><br>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/readme/desktop/live-dark.png">
+      <img src="docs/readme/desktop/live-light.png" alt="Recording with microphone and call levels, live captions and a point for the note" width="100%">
+    </picture>
+    </td>
+    <td width="50%" valign="top" align="center">
+    <strong>People &amp; voices</strong><br><br>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/readme/desktop/voices-dark.png">
+      <img src="docs/readme/desktop/voices-light.png" alt="An unnamed voice from this meeting and known speakers on this device" width="100%">
+    </picture>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top" align="center">
+    <strong>Review a draft</strong><br><br>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/readme/desktop/review-dark.png">
+      <img src="docs/readme/desktop/review-light.png" alt="Editing the title, project folder and note before saving to Obsidian" width="100%">
+    </picture>
+    </td>
+    <td width="50%" valign="top" align="center">
+    <strong>Today</strong><br><br>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/readme/desktop/today-dark.png">
+      <img src="docs/readme/desktop/today-light.png" alt="Project tasks grouped by status, with owners and due dates" width="100%">
+    </picture>
+    </td>
+  </tr>
+</table>
+
+<details>
+  <summary>Desktop settings</summary>
+
+  <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/readme/desktop/settings-dark.png">
+      <img src="docs/readme/desktop/settings-light.png" alt="General settings with theme, text size and panel position" width="100%">
+    </picture>
+</details>
+
 ### Windows preview
 
 Open the waveform near the clock. **Share** and the live preview use the same source picker.
@@ -54,15 +104,11 @@ assistant. Check [Windows setup and privacy](docs/windows.md#what-leaves-the-pc)
 
 ### Stable Mac app
 
-The demo, screenshots and Mac workflow below show version 1.1.3. Open it from the menu bar.
+Open the stable app from the menu bar.
 When it detects a call it can offer to record.
 
 Recordings, screenshots, transcripts and drafts are stored locally **before** approval. Approval saves the
 note to your chosen destination and adds the tasks you selected to the board.
-
-<p align="center">
-  <img src="docs/readme/recording.gif" alt="The panel during a call: live captions, a marked moment, a point for the note" width="460">
-</p>
 
 - **Record from your Mac.** Capture your microphone and call audio on separate tracks without a bot joining.
   Choose a window, an app, a display or audio only. A display can include unrelated windows and notifications.
@@ -101,43 +147,6 @@ flowchart LR
 3. **Draft.** When enabled, Claude Code or Codex reads the transcript and prepares a draft.
 4. **Approve.** Review the draft, tick the tasks to keep and save to Obsidian, a folder or Notion.
 
-## A look around
-
-<table>
-  <tr>
-    <td width="50%" valign="top" align="center">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/readme/draft-dark.png">
-        <img src="docs/readme/draft-light.png" alt="The note's draft, with the chosen folder and the tasks found in the call">
-      </picture>
-      <br><sub><b>The note's draft:</b> where it goes and why, the tasks found in the call</sub>
-    </td>
-    <td width="50%" valign="top" align="center">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/readme/people-dark.png">
-        <img src="docs/readme/people-light.png" alt="The people recognized by their voice">
-      </picture>
-      <br><sub><b>People & voices:</b> who it recognizes, and the voices still to name</sub>
-      <br><br>
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/readme/today-dark.png">
-        <img src="docs/readme/today-light.png" alt="The Today section of the panel">
-      </picture>
-      <br><sub><b>Today:</b> late tasks, today's, and the ones you're waiting for</sub>
-    </td>
-  </tr>
-</table>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/board-dark.png">
-    <img src="docs/readme/board-light.png" alt="The task board with its columns" width="100%">
-  </picture>
-  <br><sub><b>The task board</b>, also as a widget on the desktop</sub>
-</p>
-
----
-
 ## Install
 
 **Windows x64** · [Download Desktop 1.0.1 preview](https://github.com/frabatx/notchscribe/releases/download/v1.1.3/Notchscribe-Desktop-1.0.1-win-x64-Setup.exe)
@@ -173,10 +182,6 @@ is available separately.
 The setup guide includes an optional [example call](docs/demo.md#try-it-in-the-app) that uses an actual
 assistant account. If you have more than one Claude account,
 [select a launcher for this Mac](docs/guide.md#use-a-separate-claude-code-profile) before requesting a draft.
-
-<p align="center">
-  <img src="docs/readme/guide.gif" alt="The steps of the setup guide" width="720">
-</p>
 
 ### Updates
 
@@ -302,7 +307,7 @@ names with hyphens between words, and name Swift files after the type they defin
 | `resources/example` | the fictional transcript and slide used in the setup guide and demo |
 | `scripts/build-app.sh` | builds and installs the app. Use `--stage-only` to verify a temporary bundle without installing it |
 | `scripts/check-project-map.py` | checks how well the project map matches notes in a given folder |
-| `scripts/render-showcase.sh` | redraws the pictures of this README, with made-up data |
+| `scripts/render-showcase.sh` | renders the stable Mac screenshots for the guide with fictional data |
 | `scripts/package-release.py` | builds the source ZIP, optional disk image, signed update feed and checksums from a clean Git tree |
 
 [AppModel.swift](src/macos/app/AppModel.swift) holds the state that the panel and menu bar observe.
