@@ -238,5 +238,6 @@ public func filingTranscript(
     if plain { updated = plainMarkdown(updated, at: relative, resolve: names.resolve) }
     // In place: the note keeps its creation date
     if updated != text { try updated.write(to: note, atomically: false, encoding: .utf8) }
+    if properties { CallsBase.afterSave(in: vault, plain: plain) }
     return (transcript, written)
 }

@@ -1,44 +1,33 @@
 <p align="center">
-  <img src="docs/readme/cover.png" alt="notchscribe: the panel during a call and the note's draft" width="100%">
+  <img src="docs/readme/desktop/cover.png" alt="Notchscribe Desktop recording setup with a live preview of the shared screen" width="100%">
 </p>
 
 <p align="center">
   <b>Turn a call into a project note and a list of tasks.</b><br>
-  Record from the Mac menu bar or the Windows notification area. Transcribe locally and review a draft from Claude Code or Codex.
+  Record from the Mac menu bar or Windows notification area. Transcribe locally and review a draft from Claude Code or Codex.
 </p>
 
 <p align="center">
-  <img alt="macOS 26 or later" src="https://img.shields.io/badge/macOS-26%2B-black?logo=apple">
-  <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple%20Silicon-M1%20or%20later-555">
-  <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white">
-  <img alt="Mac stable 1.1.3" src="https://img.shields.io/badge/Mac_stable-1.1.3-6f42c1">
-  <img alt="Windows x64 preview 1.0.1" src="https://img.shields.io/badge/Windows_x64-preview_1.0.1-476582">
+  <a href="https://github.com/frabatx/notchscribe/releases/download/v1.1.3/notchscribe-1.1.3-arm64.dmg"><b>Download for Mac</b></a> · 1.1.3 stable · Apple Silicon · macOS 26+<br>
+  <a href="https://github.com/frabatx/notchscribe/releases/download/v1.1.3/Notchscribe-Desktop-1.0.1-win-x64-Setup.exe"><b>Download for Windows</b></a> · 1.0.1 preview · x64 · Windows 10 (19041+) or 11
 </p>
 
 <p align="center">
-  <a href="#install"><b>Download for Mac</b></a> ·
-  <a href="src/desktop/app/README.md#install-the-windows-preview"><b>Windows preview</b></a> ·
-  <a href="docs/demo.md">See the demo</a> ·
-  <a href="#what-it-does">What it does</a> ·
-  <a href="#how-it-works">How it works</a> ·
+  <a href="https://github.com/frabatx/notchscribe/releases/tag/v1.1.3">Release notes &amp; checksums</a> ·
+  <a href="#mac">Mac setup</a> ·
+  <a href="docs/windows.md">Windows setup</a> ·
+  <a href="docs/meeting-archive.md">Find past calls</a> ·
+  <a href="#desktop-preview">Screenshots</a> ·
+  <a href="docs/demo.md">Mac demo</a> ·
   <a href="#your-data">Your data</a> ·
-  <a href="docs/guide.md">Guide</a> ·
   <a href="docs/faq.md">FAQ</a>
 </p>
 
 > [!NOTE]
-> **Desktop port in progress.** The [Avalonia preview](src/desktop/app) shares its panel across Mac
-> and Windows. Both can record two audio tracks, take optional screenshots and transcribe locally.
-> [Install the Windows preview](src/desktop/app/README.md#install-the-windows-preview) and
-> [choose speech models](src/desktop/app/README.md#record-on-windows) for offline transcription.
-> [Desktop settings](src/desktop/app/README.md#desktop-settings) include custom presets, note destinations
-> and optional automatic drafts. On either platform, choose **Generate note**
-> to send the spoken text, markers and typed points to the displayed assistant, then edit and save
-> the title and note. Choose a project in Obsidian, a Markdown folder, a configured Notion database
-> or the recording folder. [Windows assistant setup](src/desktop/app/README.md#review-on-windows) · [Review and register a project](src/desktop/app/README.md#review-on-mac).
-> **Today** edits the local Markdown task board on both platforms. **People & voices** manages
-> each device’s local voice library. Recognition is optional for each call.
-> The Mac download below is the stable app.
+> **Development branch.** The downloads above are the published builds. This branch also
+> includes the [shared Desktop app](src/desktop/app/README.md), the Obsidian call list,
+> optional Notion views and the [meetings skill](docs/meeting-archive.md#ask-about-a-past-call).
+> These archive features require a new build.
 
 **[Follow a meeting from call to task board](docs/demo.md)**. The team mentions two release dates,
 but only one is firm. See how the transcript, draft note and tasks capture that distinction.
@@ -55,17 +44,77 @@ You can read the entire demo on GitHub without installing the app or signing in.
 
 ## What it does
 
-notchscribe lives in your Mac's menu bar. Click its icon to open the panel and click outside to hide it.
-When it detects a call it can
-offer to record. During a call you can follow captions and mark important moments. Afterwards you review
-the note and choose which tasks to keep.
+On Mac and Windows, choose a screen, app, window or audio only. Follow captions, mark moments and
+add points for the note. After the call, review the title, project and tasks. Save to Obsidian,
+a Markdown folder or Notion. [See how to find the note and transcript later](docs/meeting-archive.md).
+
+## Desktop preview
+
+The cover and screenshots show the shared Desktop panel on Mac and Windows with a fictional
+meeting. The [stable Mac walkthrough](docs/demo.md) shows the interface in the 1.1.3 DMG.
+
+<table>
+  <tr>
+    <td width="50%" valign="top" align="center">
+    <strong>Live captions</strong><br><br>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/readme/desktop/live-dark.png">
+      <img src="docs/readme/desktop/live-light.png" alt="Recording with microphone and call levels, live captions and a point for the note" width="100%">
+    </picture>
+    </td>
+    <td width="50%" valign="top" align="center">
+    <strong>People &amp; voices</strong><br><br>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/readme/desktop/voices-dark.png">
+      <img src="docs/readme/desktop/voices-light.png" alt="An unnamed voice from this meeting and known speakers on this device" width="100%">
+    </picture>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top" align="center">
+    <strong>Review a draft</strong><br><br>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/readme/desktop/review-dark.png">
+      <img src="docs/readme/desktop/review-light.png" alt="Editing the title, project folder and note before saving to Obsidian" width="100%">
+    </picture>
+    </td>
+    <td width="50%" valign="top" align="center">
+    <strong>Today</strong><br><br>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/readme/desktop/today-dark.png">
+      <img src="docs/readme/desktop/today-light.png" alt="Project tasks grouped by status, with owners and due dates" width="100%">
+    </picture>
+    </td>
+  </tr>
+</table>
+
+<details>
+  <summary>Desktop settings</summary>
+
+  <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/readme/desktop/settings-dark.png">
+      <img src="docs/readme/desktop/settings-light.png" alt="General settings with theme, text size and panel position" width="100%">
+    </picture>
+</details>
+
+### Windows preview
+
+Open the waveform near the clock. **Share** and the live preview use the same source picker.
+Right-click the icon to mute your recording track. **Settings** includes text size, custom
+presets, the voice library, assistants and note destinations. **Today** shows your local board.
+
+[Install the unsigned x64 preview](docs/windows.md) and download the local speech models.
+Whisper Tiny provides captions. Optional Parakeet v3 makes a second pass after the call.
+**Generate note** shares transcript text, marked moments and typed points with the selected
+assistant. Check [Windows setup and privacy](docs/windows.md#what-leaves-the-pc) before recording.
+
+### Stable Mac app
+
+Open the stable app from the menu bar.
+When it detects a call it can offer to record.
 
 Recordings, screenshots, transcripts and drafts are stored locally **before** approval. Approval saves the
 note to your chosen destination and adds the tasks you selected to the board.
-
-<p align="center">
-  <img src="docs/readme/recording.gif" alt="The panel during a call: live captions, a marked moment, a point for the note" width="460">
-</p>
 
 - **Record from your Mac.** Capture your microphone and call audio on separate tracks without a bot joining.
   Choose a window, an app, a display or audio only. A display can include unrelated windows and notifications.
@@ -104,44 +153,13 @@ flowchart LR
 3. **Draft.** When enabled, Claude Code or Codex reads the transcript and prepares a draft.
 4. **Approve.** Review the draft, tick the tasks to keep and save to Obsidian, a folder or Notion.
 
-## A look around
-
-<table>
-  <tr>
-    <td width="50%" valign="top" align="center">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/readme/draft-dark.png">
-        <img src="docs/readme/draft-light.png" alt="The note's draft, with the chosen folder and the tasks found in the call">
-      </picture>
-      <br><sub><b>The note's draft:</b> where it goes and why, the tasks found in the call</sub>
-    </td>
-    <td width="50%" valign="top" align="center">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/readme/people-dark.png">
-        <img src="docs/readme/people-light.png" alt="The people recognized by their voice">
-      </picture>
-      <br><sub><b>People & voices:</b> who it recognizes, and the voices still to name</sub>
-      <br><br>
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/readme/today-dark.png">
-        <img src="docs/readme/today-light.png" alt="The Today section of the panel">
-      </picture>
-      <br><sub><b>Today:</b> late tasks, today's, and the ones you're waiting for</sub>
-    </td>
-  </tr>
-</table>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/board-dark.png">
-    <img src="docs/readme/board-light.png" alt="The task board with its columns" width="100%">
-  </picture>
-  <br><sub><b>The task board</b>, also as a widget on the desktop</sub>
-</p>
-
----
-
 ## Install
+
+**Windows x64** · [Download Desktop 1.0.1 preview](https://github.com/frabatx/notchscribe/releases/download/v1.1.3/Notchscribe-Desktop-1.0.1-win-x64-Setup.exe)
+· [SHA-256](https://github.com/frabatx/notchscribe/releases/download/v1.1.3/Notchscribe-Desktop-1.0.1-win-x64-Setup.exe.sha256)
+· [Windows installation and updates](docs/windows.md)
+
+### Mac
 
 **[Download notchscribe 1.1.3 for Mac](https://github.com/frabatx/notchscribe/releases/download/v1.1.3/notchscribe-1.1.3-arm64.dmg)**
 · [Release notes](https://github.com/frabatx/notchscribe/releases/tag/v1.1.3)
@@ -171,10 +189,6 @@ The setup guide includes an optional [example call](docs/demo.md#try-it-in-the-a
 assistant account. If you have more than one Claude account,
 [select a launcher for this Mac](docs/guide.md#use-a-separate-claude-code-profile) before requesting a draft.
 
-<p align="center">
-  <img src="docs/readme/guide.gif" alt="The steps of the setup guide" width="720">
-</p>
-
 ### Updates
 
 **Using 1.1.2 or earlier?** [Install 1.1.3 manually](docs/guide.md#updating-and-uninstalling) once.
@@ -196,6 +210,9 @@ The [step-by-step guide](docs/guide.md#installation-step-by-step) covers setup a
 
 ## Learn more
 
+- [Windows guide](docs/windows.md) · [Windows source for 1.0.1](https://github.com/frabatx/notchscribe/tree/f6c1af118b07c3ad4064ee3fb9fb69beddf4b5e2) · [Desktop development branch](https://github.com/frabatx/notchscribe/tree/feat/desktop-port)
+- [Find a past call](docs/meeting-archive.md) in Obsidian, Markdown or Notion and check what each skill can read.
+
 - **[Guide](docs/guide.md):** installation step by step, a call from start to finish, the task board and the evening
   check, voices, Claude during the call, where your files are.
 - **[FAQ](docs/faq.md):** cost, consent, permissions, names missing, transcribing a video you already have, bringing in
@@ -204,6 +221,9 @@ The [step-by-step guide](docs/guide.md#installation-step-by-step) covers setup a
 ---
 
 ## Your data
+
+The details below describe the stable Mac app. See [Windows data and assistant access](docs/windows.md#what-leaves-the-pc)
+for the preview.
 
 **Local files.** notchscribe stores audio, screenshots, transcripts and draft files in the recording
 folder. Speech processing runs on the Mac. With voice recognition enabled, it also stores voiceprints
@@ -285,16 +305,16 @@ names with hyphens between words, and name Swift files after the type they defin
 | `src/macos/speech` | transcription and speaker separation with [FluidAudio](https://github.com/FluidInference/FluidAudio), loaded only by the engine process |
 | [`src/desktop/app`](src/desktop/app) | shared Avalonia panel and native menu bar, tray and device adapters (preview) |
 | [`src/desktop/macos`](src/desktop/macos) | Mac menu bar, source picker and recording adapter for the shared panel |
-| `src/desktop/bridge` | local Swift transcript reader for the desktop preview |
+| `src/desktop/bridge` | local Swift commands for transcripts, meeting search, settings and the task board |
 | `tests/desktop` | panel, placement and Swift integration checks |
 | `src/macos/cli` | command-line arguments, native service selection and progress output |
 | `src/macos/widget` and `src/macos/widget-feed` | the desktop widget |
 | `tests/core`, `tests/macos` and `tests/plugin` | shared Swift tests, Mac integration tests and Python plugin tests |
-| `plugin` | notchscribe's skills for Claude Code and Codex (`note`, `tasks`) and the tasks hook |
+| `plugin` | notchscribe's skills for Claude Code and Codex (`meetings`, `note`, `tasks`) and the tasks hook |
 | `resources/example` | the fictional transcript and slide used in the setup guide and demo |
 | `scripts/build-app.sh` | builds and installs the app. Use `--stage-only` to verify a temporary bundle without installing it |
 | `scripts/check-project-map.py` | checks how well the project map matches notes in a given folder |
-| `scripts/render-showcase.sh` | redraws the pictures of this README, with made-up data |
+| `scripts/render-showcase.sh` | renders the stable Mac screenshots for the guide with fictional data |
 | `scripts/package-release.py` | builds the source ZIP, optional disk image, signed update feed and checksums from a clean Git tree |
 
 [AppModel.swift](src/macos/app/AppModel.swift) holds the state that the panel and menu bar observe.

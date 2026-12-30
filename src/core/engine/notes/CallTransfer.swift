@@ -201,7 +201,7 @@ public func obsidianMarkdown(_ markdown: String, at file: String, root: URL) -> 
 
 // MARK: - Reading a folder
 
-/// The calls of a notes folder: the notes with a transcript linked (`trascrizione` in the properties), with it and
+/// Notes with a linked transcript or an explicit meeting marker, together with the linked files and
 /// with their pictures. `plain`: the folder is plain Markdown (relative links), read back into Obsidian's style.
 /// `map` gives the project of the notes without one, from their folder.
 public func readCalls(from root: URL, plain: Bool, map: ProjectMap) -> [TransferCall] {
@@ -212,12 +212,16 @@ public func readCalls(from root: URL, plain: Bool, map: ProjectMap) -> [Transfer
     var calls: [TransferCall] = []
     for case let file as URL in files where file.pathExtension.lowercased() == "md" {
         guard let path = relativeFilePath(file, in: root), var text = try? String(contentsOf: file, encoding: .utf8),
-              text.hasPrefix("---"), text.range(of: #"(?m)^(transcript|trascrizione):"#, options: .regularExpression) != nil
+              text.hasPrefix("---"), text.range(of: #"(?m)^(transcript|trascrizione|notchscribe):"#, options: .regularExpression) != nil
         else { continue }
+        text = text.replacingOccurrences(of: "\r\n", with: "\n")
         // The disk may spell "à" in two ways; the notes spell it in one
         let relative = path.precomposedStringWithCanonicalMapping
         if plain { text = obsidianMarkdown(text, at: relative, root: root) }
         var (properties, body) = parseProperties(text)
+        guard properties.contains(where: { CallKey.transcript.names.contains($0.key) ||
+            ($0.key == "notchscribe" && ($0.value == .text(CallKey.meetingTag) || $0.value == .raw(CallKey.meetingTag)))
+        }) else { continue }
         // The pictures: found by name (or by path) in the folder, embedded by name
         var images: [TransferImage] = []
         let embed = try! NSRegularExpression(pattern: #"!\[\[([^\]\|#\n]+)(\|[^\]\n]*)?\]\]"#)
@@ -356,6 +360,9 @@ public func writeCall(
         }
         body = linkingTranscript(body, transcript: linked, language: language)
     }
+    if transcript == nil && !properties.contains(where: { $0.key == "notchscribe" }) {
+        properties.append(("notchscribe", .text(CallKey.meetingTag)))
+    }
     // The text as it was under its properties (from Notion: a blank line, as the app's notes have); the properties
     // written on their own, so a "---" line in the text is never taken for theirs
     let rest = call.folder.isEmpty && !body.hasPrefix("\n") ? "\n" + body : body
@@ -377,6 +384,7 @@ public func writeCall(
     }
     try fileManager.createDirectory(at: note.deletingLastPathComponent(), withIntermediateDirectories: true)
     try text.write(to: note, atomically: true, encoding: .utf8)
+    CallsBase.afterSave(in: root, plain: plain)
     return note
 }
 

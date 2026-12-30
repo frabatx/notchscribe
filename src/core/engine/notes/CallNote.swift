@@ -70,6 +70,7 @@ public struct CallNote: Sendable {
         }
         // Without a project of the map (the Inbox) the assistant's one stays
         var properties = noteCallProperties(facts, transcript: transcript?.url.deletingPathExtension().lastPathComponent)
+        if transcript == nil { properties.append(("notchscribe", .text(CallKey.meetingTag))) }
         properties.append((CallKey.status.rawValue, .text(CallKey.approved)))
         text = settingProperties(text, properties)
 
@@ -105,6 +106,7 @@ public struct CallNote: Sendable {
             try? fileManager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? fileManager.copyItem(at: source, to: destination)
         }
+        CallsBase.afterSave(in: folder, plain: plain)
         return (note, transcript?.url)
     }
 }

@@ -47,6 +47,7 @@ let usage = """
                            brings the calls (note, transcript, pictures) from one place to another, always as a copy;
                            the ones already brought are skipped. For Notion: NOTCHSCRIBE_NOTION_TOKEN, or the app
                            (Settings › Notes)
+      meetings             search local meeting notes using JSON on stdin (see the meetings skill)
       settings [--json]
                            who records and where recordings, notes, pictures and tasks are, as the app set them
       note FOLDER --note NOTE [--date YYYY-MM-DDTHH:MM] [--no-properties] [--vault V]
@@ -176,6 +177,15 @@ if command == "tasks" {
         print("Error: \(error.localizedDescription)")
         exit(1)
     }
+    exit(0)
+}
+if command == "meetings" {
+    let input = FileHandle.standardInput.readDataToEndOfFile()
+    guard rest.isEmpty, let data = try? MeetingSearch.response(input, settings: .load()) else {
+        FileHandle.standardError.write(Data("Check the query and local notes destination.\n".utf8))
+        exit(3)
+    }
+    FileHandle.standardOutput.write(data)
     exit(0)
 }
 if command == "settings" {

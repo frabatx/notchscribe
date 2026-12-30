@@ -80,6 +80,16 @@ struct SettingsCommand: Decodable {
             #endif
             return ["message": action == "storeKey" ? "Key verified and saved." : "Key verified."]
         }
+        if action == "callsBase" {
+            var directory: ObjCBool = false
+            guard shared.destination == .obsidian, let folder, !folder.isEmpty,
+                  URL(fileURLWithPath: folder).standardizedFileURL.path == shared.notes.standardizedFileURL.path,
+                  FileManager.default.fileExists(atPath: shared.notes.path, isDirectory: &directory), directory.boolValue else {
+                throw ProjectIssue("Save the Obsidian vault first, then reopen Notes.")
+            }
+            return ["message": try CallsBase.create(in: shared.notes)
+                ? "Created Calls.base in the vault." : "Calls.base already exists. Left unchanged."]
+        }
         let moving = action == "count" || action == "transfer"
         let needsNotion = !moving || source == "notion" || settings.destination == .notion
         var client: NotionClient?
@@ -102,6 +112,10 @@ struct SettingsCommand: Decodable {
                 var values: Result = ["message": name, "account": name]
                 for item in sources { values["db_" + item.id] = item.name }
                 return values
+            }
+            if action == "callViews", let database, !database.isEmpty {
+                let added = try await notion.createCallViews(in: database)
+                return ["message": added.isEmpty ? "The call views already exist." : "Created " + added.joined(separator: ", ") + "."]
             }
             if action == "schema" || action == "prepare", let database, !database.isEmpty {
                 let schema = try await notion.schema(of: database)

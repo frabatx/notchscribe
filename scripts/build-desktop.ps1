@@ -45,11 +45,12 @@ try {
     New-Item -ItemType Directory -Path $plugin | Out-Null
     Copy-Item plugin/.claude-plugin "$app/plugin/.claude-plugin" -Recurse -Force
     Copy-Item src/desktop/skills "$plugin/skills" -Recurse -Force
+    Copy-Item plugin/notchscribe/skills/meetings "$plugin/skills/meetings" -Recurse -Force
     foreach ($kind in '.claude-plugin', '.codex-plugin') {
         New-Item -ItemType Directory -Path "$plugin/$kind" | Out-Null
         $manifest = Get-Content "plugin/notchscribe/$kind/plugin.json" -Raw | ConvertFrom-Json
         $manifest.PSObject.Properties.Remove('hooks')
-        $manifest.description = 'Meeting notes and tasks for Notchscribe Desktop on Windows.'
+        $manifest.description = 'Meeting search, notes and tasks for Notchscribe Desktop on Windows.'
         $manifest | ConvertTo-Json -Depth 8 | Set-Content "$plugin/$kind/plugin.json" -Encoding utf8
     }
     $license = Join-Path $app 'Swift-LICENSE.txt'
@@ -58,7 +59,7 @@ try {
         throw 'Unexpected Swift license file'
     }
     foreach ($file in 'Notchscribe.Desktop.exe', 'notchscribe-desktop-core.exe', 'swiftCore.dll',
-        'plugin/notchscribe/skills/tasks/SKILL.md', 'plugin/notchscribe/skills/note/SKILL.md',
+        'plugin/notchscribe/skills/meetings/SKILL.md', 'plugin/notchscribe/skills/tasks/SKILL.md', 'plugin/notchscribe/skills/note/SKILL.md',
         'plugin/.claude-plugin/marketplace.json', 'coreclr.dll', 'sherpa-onnx-c-api.dll', 'onnxruntime.dll', 'tessdata/eng.traineddata') {
         if (-not (Test-Path -LiteralPath "$app/$file" -PathType Leaf)) { throw "Missing $file" }
     }

@@ -1,6 +1,6 @@
 # notchscribe FAQ
 
-Back to the [README](../README.md) · the [guide](guide.md)
+Back to the [README](../README.md) · the [guide](guide.md) · [Find past calls](meeting-archive.md)
 
 - [Does the desktop preview record real calls?](#does-the-desktop-preview-record-real-calls)
 - [Can I try it without recording anyone?](#can-i-try-it-without-recording-anyone)

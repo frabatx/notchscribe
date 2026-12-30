@@ -8,6 +8,7 @@ saves Mac recordings in `~/Movies/Notchscribe Desktop/` and transcribes them loc
 Open the note icon to read the transcript. **Generate note** shares spoken text, markers and typed
 points with the displayed assistant. Edit **Title**, then choose **Save to** and **Projects** to
 route the note to a vault, Markdown folder, configured Notion database or recording folder.
+For past calls, see [meeting search and archive views](meeting-archive.md).
 Use **+ New** to register a project when you save. [See the review steps](../src/desktop/app/README.md#review-on-mac).
 On Mac, open **People & voices** to play clips and name speakers from Desktop recordings.
 Voice recognition starts off for each call. **Today** edits the local task board on Mac and Windows.

@@ -132,7 +132,7 @@ public partial class SettingsWindow
 
     void Skills()
     {
-        Group("Notchscribe · " + AssistantTools.Version, Label("Meeting notes and tasks for your agent sessions.", true));
+        Group("Notchscribe · " + AssistantTools.Version, Label("Search past calls, draft notes and review tasks.", true));
         foreach (var kind in new[] { "claude", "codex" })
         {
             var state = Label("Check the installed version or install the bundled skills.", true);
@@ -176,15 +176,23 @@ public partial class SettingsWindow
         savedTarget = TransferTarget;
         var remote = Label("Notion loads project names when a draft opens. Only Save publishes a note.", true);
         remote.IsVisible = p.Destination == "notion";
+        var callsBase = Confirm("Create Calls.base", async () =>
+        {
+            if (!p.Saved || p.Destination != "obsidian" || savedTarget != TransferTarget)
+                throw new InvalidOperationException("Save your Obsidian vault first, then reopen Notes.");
+            Message.Text = (await Preferences.Command(new { action = "callsBase", folder = p.Vault }))["message"];
+        });
+        callsBase.IsVisible = p.Destination == "obsidian";
         var destination = Pick(Place(p.Destination), Destinations, v =>
         {
             p.Destination = Destination(v);
             remote.IsVisible = p.Destination == "notion";
+            callsBase.IsVisible = p.Destination == "obsidian";
         });
         Group("Default destination", Row("Save to", destination), remote,
             Folder("Notes folder", p.Vault, v => p.Vault = v),
             Row("No project", Input(p.Inbox, v => p.Inbox = v, "Meetings inbox")),
-            Row("Pictures", Input(p.Pictures, v => p.Pictures = v, "Attachments")));
+            Row("Pictures", Input(p.Pictures, v => p.Pictures = v, "Attachments")), callsBase);
         databaseLabel.Text = p.DatabaseName.Length > 0 ? p.DatabaseName : "Choose database…";
         var database = ChoiceButton(databaseLabel);
         database.Click += async (_, _) =>
@@ -198,7 +206,8 @@ public partial class SettingsWindow
             }))));
         };
         Group("Notion", Credential("notion"), Row("Database", database),
-            Line(ActionButton("Check properties", () => Schema("schema")), Confirm("Add missing properties", () => Schema("prepare"))));
+            Line(ActionButton("Check properties", () => Schema("schema")), Confirm("Add missing properties", () => Schema("prepare"))),
+            Confirm("Create call views", () => Schema("callViews")));
         var origin = Folder("Source folder", "", v => sourceFolder = v);
         Group("Bring in calls", Label("Copy into the saved destination. Save any destination changes first. Originals stay in place.", true),
             Row("From", Pick("Obsidian", Destinations, v =>

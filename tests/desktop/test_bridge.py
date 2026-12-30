@@ -71,6 +71,40 @@ class TranscriptTests(unittest.TestCase):
             self.assertTrue(any("Synthetic decision" in f.read_text(encoding="utf-8") for f in vault.rglob("*.md")))
             self.assertEqual(json.loads(file.read_text()), prefs)
 
+    def test_meeting_archive(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            vault = root / "Notes"
+            vault.mkdir()
+            env = dict(os.environ, NOTCHSCRIBE_DESKTOP_DATA=str(root))
+            prefs = root / "preferences.json"
+
+            def send(command, **request):
+                result = subprocess.run([executable, command], input=json.dumps(request).encode(),
+                                        capture_output=True, env=env, timeout=15, check=True)
+                return json.loads(result.stdout)
+
+            prefs.write_text(json.dumps(dict(vault=str(vault), destination="obsidian")))
+            self.assertIn("error", send("settings", action="callsBase", folder=str(root)))
+            self.assertIn("Created", send("settings", action="callsBase", folder=str(vault))["message"])
+            base = vault / "Calls.base"
+            self.assertIn("No project", base.read_text(encoding="utf-8"))
+            base.write_text("custom")
+            self.assertIn("unchanged", send("settings", action="callsBase", folder=str(vault))["message"])
+            self.assertEqual(base.read_text(), "custom")
+
+            transcripts = vault / "00_Transcriptions"
+            transcripts.mkdir()
+            (transcripts / "Sync.md").write_text("## Transcript\n\n**Lee** [02:03 → 02:05]\n: Caffè.\n", encoding="utf-8")
+            (vault / "Quick sync.md").write_text('---\ndate: 2026-03-08\nparticipants: [Lee]\ntranscript: "[[Sync]]"\n---\n# Quick sync')
+            self.assertEqual(send("meetings", query="caffè")["total"], 0)
+            result = send("meetings", query="CAFFE", transcripts=True, unassigned=True, person="Lee")
+            self.assertEqual(result["total"], 1)
+            self.assertEqual(result["results"][0]["quotes"], [{"time": 123, "speaker": "Lee", "text": "Caffè."}])
+            self.assertEqual(result["results"][0]["transcript"], "00_Transcriptions/Sync.md")
+            prefs.write_text(json.dumps(dict(vault=str(vault), destination="cartella")))
+            self.assertIn("error", send("settings", action="callsBase", folder=str(vault)))
+
     def test_board_persistence_and_stale_edits(self):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory) / "board"

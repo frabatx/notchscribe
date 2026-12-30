@@ -229,9 +229,10 @@ credentials, skills, a Notion schema or transferred notes take effect immediatel
 - **Assistant** selects a launcher and the Claude model. A dedicated Mac profile stays pinned.
   The API option needs a Claude launcher and a verified Anthropic API key. Secrets use Keychain
   on Mac and the Windows credential vault on Windows. The Mac app shares its Keychain entries.
-- **Skills** checks, installs, updates or removes the bundled note and task skills in an agent.
+- **Skills** checks, installs, updates or removes the bundled `meetings`, `note` and `tasks` skills in an agent.
   On Windows first select the matching executable. The Windows skills use the installed Desktop
-  bridge and local transcript files. Mac agent tools use the existing Mac CLI and its settings.
+  bridge and local transcript files. On Mac, use the Desktop bridge for meeting search
+  and the original Mac CLI for the existing note and task tools.
 - **Voices** sets caption defaults and links to **People & voices**. Every recording requires
   a fresh confirmation before learning voices. The live controls still adjust the current call.
 - **Notes** sets defaults for new drafts. Choose Obsidian, Markdown or a connected Notion database.
@@ -239,6 +240,8 @@ credentials, skills, a Notion schema or transferred notes take effect immediatel
   opening a draft. You can override the destination in **Draft**. To copy older calls, save the
   destination first, reopen Notes, select the source, count calls and confirm the copy. Source
   files stay in place. The preview tracks completed copies in its own transfer register.
+  See [Find past calls](../../../docs/meeting-archive.md) to create the Obsidian Base or
+  Notion views, then ask an agent to verify decisions against the original transcript.
 - **Board** selects the Markdown task folder, opens Today and controls the optional task window
   and evening review. Both options start off.
 

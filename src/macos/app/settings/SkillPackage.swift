@@ -2,7 +2,7 @@ import ApplicationCore
 import EngineMac
 import Foundation
 
-/// The app's skills ("note" for the notes, "tasks" for the board), a plugin inside the app that Claude Code and
+/// The app's skills ("meetings" for search, "note" for drafts, "tasks" for the board), a plugin inside the app that Claude Code and
 /// Codex both read (Resources/plugin, a local marketplace). The app writes the notes with this copy, so app and skills
 /// never drift apart; the settings window installs it in the assistants for the user's own sessions.
 enum SkillPackage {

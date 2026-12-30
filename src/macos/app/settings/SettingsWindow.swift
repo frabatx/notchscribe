@@ -414,9 +414,8 @@ struct SkillSettings: View {
         Form {
             GuideLink(model: model, step: .skills)
             Section {
-                Note("notchscribe's skills teach the assistant to write a call's note (“note”) and to keep the task board "
-                    + "(“tasks”). To write the notes the app always uses the copy it has inside: installing them is for "
-                    + "your own sessions, when you ask Claude Code or Codex to work with your calls and tasks.")
+                Note("Use meetings to search saved calls, note to draft a call note and tasks to manage the board. "
+                    + "Install the skills for your own Claude Code or Codex sessions. The app uses its bundled copy for drafts.")
                 LabeledContent("Version in the app") { Text(SkillPackage.version ?? "not found").foregroundStyle(.secondary) }
             }
             SkillInstallSection()

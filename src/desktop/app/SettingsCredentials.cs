@@ -60,7 +60,8 @@ public partial class SettingsWindow
     async Task Schema(string action)
     {
         if (p.Database == "") throw new InvalidOperationException("Choose a database first.");
-        Message.Text = (await Preferences.Command(new { action, database = p.Database, token = Credentials.Read("notion") }))["message"];
+        Message.Text = (await Preferences.Command(new { action, database = p.Database, token = Credentials.Read("notion") },
+            action == "callViews" ? 180 : 45))["message"];
     }
 
     Control Credential(string kind)

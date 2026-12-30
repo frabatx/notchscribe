@@ -144,6 +144,15 @@ import Testing
         let (root, recording, notes, map) = try setUp()
         defer { try? FileManager.default.removeItem(at: root) }
         let saved = try note.save(from: recording, in: notes, map: map)
+        let base = notes.appendingPathComponent("Calls.base")
+        let yaml = try String(contentsOf: base, encoding: .utf8)
+        for field in ["All calls", "By project", "No project", "note.trascrizione", "note.transcript", "00_Transcriptions"] {
+            #expect(yaml.contains(field))
+        }
+        try "My own view".write(to: base, atomically: true, encoding: .utf8)
+        #expect(try CallsBase.create(in: notes) == false)
+        _ = try note.save(from: recording, in: notes, map: map)
+        #expect(try String(contentsOf: base, encoding: .utf8) == "My own view")
         let text = try String(contentsOf: saved.note, encoding: .utf8)
         #expect(text.contains("Come nella [[2026-11-10 - Prima]]."))
         #expect(text.contains("![[Alfa schema.jpg]]"))
@@ -157,6 +166,7 @@ import Testing
         let (root, recording, notes, map) = try setUp()
         defer { try? FileManager.default.removeItem(at: root) }
         let saved = try note.save(from: recording, in: notes, map: map, plain: true)
+        #expect(!FileManager.default.fileExists(atPath: notes.appendingPathComponent("Calls.base").path))
         let text = try String(contentsOf: saved.note, encoding: .utf8)
         #expect(!text.contains("[["))
         #expect(text.contains("Come nella [2026-11-10 - Prima](<2026-11-10 - Prima.md>)."))

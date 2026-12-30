@@ -52,6 +52,65 @@ final class FakeNotion: URLProtocol {
 }
 
 @Suite(.serialized) struct NotionClientTests {
+    @Test func callViewsOnlyAddMissingNamesOnTheSelectedDataSource() async throws {
+        URLProtocol.registerClass(FakeNotion.self)
+        defer { URLProtocol.unregisterClass(FakeNotion.self) }
+        let client = NotionClient(token: "sample")
+        FakeNotion.calls = []
+        FakeNotion.answers = [
+            "GET data_sources/calls": (200, ["parent": ["database_id": "workspace-db"], "properties": [
+                "Title": ["type": "title"], "Data": ["type": "date"],
+                "Progetto": ["id": "p1", "type": "relation", "relation": ["data_source_id": "projects"]]
+            ]]),
+            "GET views/dashboard": (200, ["name": "By project", "type": "dashboard"]),
+            "GET views/original": (200, ["data_source_id": "calls", "name": "ALL CALLS"]),
+            "POST views": (200, ["id": "added"]),
+        ]
+        FakeNotion.queued = ["GET views": [
+            (200, ["results": [["id": "original"], ["id": "dashboard"]], "next_cursor": "next+page", "has_more": true]),
+            (200, ["results": [["name": "No project", "data_source_id": "other"]]]),
+            (200, ["results": ["All calls", "By project", "No project"].map { ["name": $0, "data_source_id": "calls"] }])
+        ]]
+        let added = try await client.createCallViews(in: "calls")
+        #expect(added == ["By project", "No project"])
+        let again = try await client.createCallViews(in: "calls")
+        #expect(again.isEmpty)
+        let writes = FakeNotion.calls.filter { $0.method != "GET" }
+        #expect(writes.count == 2)
+        for write in writes {
+            #expect(write.method == "POST" && write.path == "views")
+            #expect(write.json["database_id"] as? String == "workspace-db")
+            #expect(write.json["data_source_id"] as? String == "calls")
+            #expect((write.json["sorts"] as? [[String: String]])?.first?["property"] == "Data")
+        }
+        let config = try #require(writes.first?.json["configuration"] as? [String: Any])
+        let group = try #require(config["group_by"] as? [String: Any])
+        #expect(group["property_id"] as? String == "p1")
+        #expect(group["type"] as? String == "relation")
+        let filter = try #require(writes.last?.json["filter"] as? [String: Any])
+        #expect(filter["property"] as? String == "Progetto")
+        #expect((filter["relation"] as? [String: Bool])?["is_empty"] == true)
+    }
+
+    @Test func callViewsRequireACompatibleProjectAndCompleteInventory() async throws {
+        URLProtocol.registerClass(FakeNotion.self)
+        defer { URLProtocol.unregisterClass(FakeNotion.self) }
+        FakeNotion.calls = []
+        FakeNotion.queued = [:]
+        let client = NotionClient(token: "sample")
+        for kind in ["number", "select"] {
+            FakeNotion.answers = [
+                "GET data_sources/calls": (200, ["parent": ["database_id": "db"], "properties": [
+                    "Title": ["type": "title"], "Project": ["id": "p", "type": kind]
+                ]]),
+                "GET views": (200, ["results": [], "has_more": true])
+            ]
+            await #expect(throws: NotionError.self) { try await client.createCallViews(in: "calls") }
+        }
+        #expect(FakeNotion.calls.allSatisfy { $0.method == "GET" })
+        #expect(FakeNotion.calls.filter { $0.path == "views" }.count == 1)
+    }
+
     @Test func desktopReviewsNotionTitleAndProjectWithoutWritingToVault() async throws {
         URLProtocol.registerClass(FakeNotion.self)
         defer { URLProtocol.unregisterClass(FakeNotion.self) }
