@@ -3,6 +3,8 @@
 Back to the [README](../README.md) · the [guide](guide.md) · [Find past calls](meeting-archive.md)
 
 - [Does the desktop preview record real calls?](#does-the-desktop-preview-record-real-calls)
+- [Is there a Windows version?](#is-there-a-windows-version)
+- [How do I find calls without a project?](#how-do-i-find-calls-without-a-project)
 - [Can I try it without recording anyone?](#can-i-try-it-without-recording-anyone)
 - [Where is the app after I open it?](#where-is-the-app-after-i-open-it)
 - [How much does it cost?](#how-much-does-it-cost)
@@ -32,6 +34,18 @@ for local transcription and [configure an assistant](../src/desktop/app/README.m
 if you want drafts. **Today** edits local Markdown tasks on both platforms. On Mac, **People & voices** shares the stable app’s voice library. Enabling recognition
 stores voiceprints locally for that call. Ask everyone first. The [desktop guide](../src/desktop/app/README.md#today-and-the-local-board)
 describes the optional assistant requests for tasks.
+
+### Is there a Windows version?
+
+Yes. The [same release](https://github.com/frabatx/notchscribe/releases/tag/v1.1.3) has a stable Mac DMG
+and a separate, unsigned Windows x64 preview. The [Windows guide](windows.md) covers setup, local
+transcription and assistant access. The Mac screenshots and shortcuts apply to the stable app.
+
+### How do I find calls without a project?
+
+Use the inbox in Obsidian or Markdown, or filter for an empty project in the Notion meetings database.
+Transcripts kept only in the recording folder stay on that device. See [Find past calls](meeting-archive.md)
+for the difference between searching meeting notes and checking a transcript.
 
 ### Can I try it without recording anyone?
 

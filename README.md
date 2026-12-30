@@ -291,6 +291,9 @@ transcription and recognizes the voices on the Mac.
 
 ## Under the hood
 
+This branch builds the stable Mac app. The [Desktop preview](https://github.com/frabatx/notchscribe/blob/f6c1af118b07c3ad4064ee3fb9fb69beddf4b5e2/src/desktop/app/README.md#how-it-fits-together)
+shares an Avalonia panel and Swift application logic across Windows and Mac, with native capture and speech adapters.
+
 Put reusable rules and workflows in `src/core`. When a feature needs an operating system service,
 define its interface in the core and supply the macOS implementation in `src/macos`.
 [Package.swift](Package.swift) maps these folders to Swift targets. Use lowercase English folder
