@@ -160,9 +160,13 @@ internal static class PreviewExport
                 Click(record.Media.Collapse);
                 Check(record.Media.PreviewBox.IsVisible, "show monitor");
                 Click(record.Discard); Check(left.CancelEdit() && record.InCall.IsVisible, "discard confirmation");
-                Click(record.Pin); Check(record.KeepOpen, "pin");
+                Click(left.Pin); Check(record.KeepOpen, "pin");
                 record.MustInclude.Text = "Review deadlines";
-                Click(record.MuteButton);
+                Click(left.MuteButton);
+                Check(left.LiveHeader.IsVisible && left.MicIcon.Kind == "mute" && left.Status.Icon == Indicator.Muted,
+                    "muted recording header stays above the scroll area");
+                await Layout();
+                Image(left, "muted-dark");
 
                 Check(left.Recording.Muted, "Mute");
                 left.Recording.Point.Text = "Send pricing";

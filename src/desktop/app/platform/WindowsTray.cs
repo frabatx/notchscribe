@@ -14,34 +14,31 @@ internal sealed class WindowsTray : IDisposable
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(nint hwnd);
 
     readonly TrayIcon tray;
-    readonly WindowIcon idle, recording;
+    readonly Dictionary<(Indicator, bool), WindowIcon> icons = [];
+    readonly NativeMenuItem showItem = new("Show preview");
+    readonly NativeMenuItem notifications = new("Notifications");
+    internal readonly NativeMenuItem Microphone = new("Mute microphone") { IsVisible = false };
     readonly Window panel;
     long dismissedAt = -1000;
     Point lastPoint;
 
-    internal WindowsTray(Window window, Action toggle, Action open, Action quit)
+    internal WindowsTray(Window window, Action toggle, Action open, Action quit, Action mute, Action notices)
     {
         panel = window;
         Win32Properties.SetWindowCornerPreference(window, Win32Properties.WindowCornerPreference.Round);
-        var showItem = new NativeMenuItem("Show preview");
         var quitItem = new NativeMenuItem("Quit preview");
         showItem.Click += (_, _) => open();
+        Microphone.Click += (_, _) => mute();
+        notifications.Click += (_, _) => notices();
         quitItem.Click += (_, _) => quit();
         using var stream = typeof(WindowsTray).Assembly.GetManifestResourceStream("Studio.ico")!;
-        idle = new WindowIcon(stream);
-        using var indicator = new RenderTargetBitmap(new PixelSize(32, 32));
-        using (var dc = indicator.CreateDrawingContext())
-        {
-            dc.DrawEllipse(new SolidColorBrush(Color.Parse("#EE253F")), new Pen(Brushes.White, 2),
-                new Avalonia.Point(16, 16), 14, 14);
-            dc.DrawRectangle(Brushes.White, null, new Rect(10, 10, 12, 12), 2, 2);
-        }
-        recording = new WindowIcon(indicator);
+        var idle = new WindowIcon(stream);
+        icons[(Indicator.Idle, false)] = idle;
         tray = new TrayIcon
         {
             Icon = idle,
             ToolTipText = "Notchscribe Desktop · Preview",
-            Menu = new NativeMenu { Items = { showItem, quitItem } },
+            Menu = new NativeMenu { Items = { showItem, Microphone, notifications, new NativeMenuItemSeparator(), quitItem } },
             IsVisible = true
         };
         tray.Clicked += (_, _) =>
@@ -58,10 +55,46 @@ internal sealed class WindowsTray : IDisposable
         TrayIcon.SetIcons(Application.Current!, new TrayIcons { tray });
     }
 
-    internal void Recording(bool active)
+    static WindowIcon Icon(Indicator state, bool badge)
     {
-        tray.Icon = active ? recording : idle;
-        tray.ToolTipText = active ? "Notchscribe Desktop · Recording" : "Notchscribe Desktop · Preview";
+        var (glyph, color) = state switch
+        {
+            Indicator.Recording => ("mic", "#D71B3C"),
+            Indicator.Muted => ("mute", "#A74C00"),
+            Indicator.Draft => ("note", "#995215"),
+            Indicator.Working => ("hourglass", "#2657BB"),
+            _ => ("bell", "#2957AF")
+        };
+        using var image = new RenderTargetBitmap(new PixelSize(32, 32));
+        using (var dc = image.CreateDrawingContext())
+        {
+            dc.DrawEllipse(Brush.Parse(color), new Pen(Brushes.White, 1.5), new Avalonia.Point(16, 16), 15, 15);
+            using (dc.PushTransform(Matrix.CreateTranslation(4, 4)))
+                dc.DrawGeometry(null, new Pen(Brushes.White, 2.5, lineCap: PenLineCap.Round,
+                    lineJoin: PenLineJoin.Round), Glyph.Shape(glyph));
+            if (badge) dc.DrawEllipse(Brushes.Crimson, new Pen(Brushes.White, 2), new Avalonia.Point(26, 6), 4, 4);
+        }
+        return new WindowIcon(image);
+    }
+
+    internal void Update(DesktopStatus status)
+    {
+        var key = (status.Icon, status.Unread > 0);
+        if (!icons.TryGetValue(key, out var image)) icons[key] = image = Icon(key.Item1, key.Item2);
+        tray.Icon = image;
+        var label = status.Icon switch
+        {
+            Indicator.Recording => "Recording · " + status.Time,
+            Indicator.Muted => "Mic off · " + status.Time,
+            Indicator.Draft => "Draft ready for review",
+            Indicator.Working => "Processing…",
+            _ => "Preview"
+        };
+        tray.ToolTipText = "Notchscribe Desktop · " + label + (status.Unread > 0 ? $" · {status.Unread} unread" : "");
+        showItem.Header = status.Live ? $"Open panel · {label}" : "Show preview";
+        Microphone.Header = status.MicAction;
+        Microphone.IsVisible = status.Live;
+        notifications.Header = status.Unread > 0 ? $"Notifications ({status.Unread})" : "Notifications";
     }
 
     internal void RememberDeactivation()

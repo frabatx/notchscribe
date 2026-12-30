@@ -6,26 +6,56 @@ private typealias Handler = @convention(c) (Int32) -> Void
 
 @MainActor private final class MenuBar: NSObject {
     static let shared = MenuBar()
-    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     var send: Handler?
     var anchor: NSPoint?
     weak var panel: NSWindow?
     let clicks = OutsideClickMonitor()
     var openedAt: TimeInterval?
 
-    func recording(_ active: Bool) {
-        let symbol = active ? "record.circle.fill" : "display.2"
-        let label = active ? "Recording · Click to stop or mark a moment" : "Notchscribe Desktop · Preview"
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
-        item.button?.image = image
-        item.button?.contentTintColor = active ? .systemRed : nil
-        item.button?.toolTip = label
+    // Keep in sync with Indicator in DesktopStatus.cs.
+    enum Icon: Int32 { case idle, working, draft, notice, recording, muted }
+    var icon: Icon = .idle
+    var unread = 0
+    var live: Bool { icon == .recording || icon == .muted }
+    var micAction: String { icon == .muted ? "Unmute microphone" : "Mute microphone" }
+
+    func update(_ next: Icon, time: String, unread: Int) {
+        guard let button = item.button else { return }
+        let changed = next != icon || button.image == nil
+        icon = next
+        self.unread = unread
+        let (symbol, tint, label): (String, NSColor?, String) = switch icon {
+        case .idle: ("waveform.circle", nil, "Notchscribe Desktop")
+        case .working: ("hourglass", nil, "Processing…")
+        case .draft: ("doc.text.fill", .systemOrange, "Draft ready for review")
+        case .notice: ("bell.badge", nil, "Notifications")
+        case .recording: ("mic.fill", .systemRed, "Recording")
+        case .muted: ("mic.slash.fill", .systemOrange, "Microphone muted")
+        }
+        if changed {
+            var image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
+            if let tint {
+                image = image?.withSymbolConfiguration(.init(paletteColors: [tint]))
+                image?.isTemplate = false
+            }
+            button.image = image
+        }
+        // The menu bar may be light over one display and dark over the other.
+        // Let AppKit paint the plain title independently of the microphone.
+        let badge = unread > 0 ? " •" : ""
+        button.title = live ? " " + time + badge : (icon == .idle || icon == .notice ? "" : badge)
+        let detail = unread > 0 ? " · \(unread) unread" : ""
+        button.toolTip = (live ? "\(micAction) in this recording · Click the time to open" : label) + detail
+        button.setAccessibilityLabel("notchscribe · " + label + (live ? " " + time : "") + detail)
     }
 
     func start(_ handler: Handler) {
         send = handler
         guard let button = item.button else { return }
-        recording(false)
+        button.imagePosition = .imageLeading
+        button.font = .monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
+        update(.idle, time: "", unread: 0)
         button.target = self
         button.action = #selector(click)
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -37,18 +67,32 @@ private typealias Handler = @convention(c) (Int32) -> Void
         anchor = event?.type == .leftMouseUp || event?.type == .rightMouseUp ? NSEvent.mouseLocation : nil
         if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
             let menu = NSMenu()
-            for (name, action) in [("Show preview", #selector(show)), ("Quit preview", #selector(quit))] {
+            if live { menu.addItem(withTitle: micAction, action: #selector(mute), keyEquivalent: "").target = self }
+            let notifications = unread == 0 ? "Notifications" : "Notifications (\(unread))"
+            for (name, action) in [("Show preview", #selector(show)), (notifications, #selector(notices)), ("Quit preview", #selector(quit))] {
                 menu.addItem(withTitle: name, action: action, keyEquivalent: "").target = self
             }
             item.menu = menu
             item.button?.performClick(nil)
             item.menu = nil
+        } else if live, let button = item.button, let event,
+                  event.type == .leftMouseUp, event.window === button.window {
+            activate(at: button.convert(event.locationInWindow, from: nil), in: button)
+        } else { send?(0) }
+    }
+
+    func activate(at point: NSPoint, in button: NSStatusBarButton) {
+        let image = button.cell?.imageRect(forBounds: button.bounds) ?? .zero
+        if live && !image.isEmpty && point.x <= image.maxX + 1 {
+            mute()
         } else {
             send?(0)
         }
     }
 
     @objc func show() { send?(1) }
+    @objc func mute() { send?(4) }
+    @objc func notices() { send?(5) }
     @objc func quit() { send?(2) }
 
     func attach(_ window: NSWindow) -> Int32 {
@@ -107,8 +151,9 @@ private typealias Handler = @convention(c) (Int32) -> Void
     }
 }
 
-@MainActor func setRecordingIndicator(_ active: Bool) {
-    MenuBar.shared.recording(active)
+@_cdecl("studio_status") @MainActor
+public func status(_ icon: Int32, _ time: UnsafePointer<CChar>, _ unread: Int32) {
+    MenuBar.shared.update(MenuBar.Icon(rawValue: icon) ?? .idle, time: String(cString: time), unread: Int(unread))
 }
 
 @_cdecl("studio_start") @MainActor
@@ -143,6 +188,20 @@ public func stop() {
 // Exercise the real status button without synthesising input in other applications.
 @_cdecl("studio_test_click") @MainActor
 public func testClick() { MenuBar.shared.item.button?.performClick(nil) }
+
+@_cdecl("studio_test_status") @MainActor
+public func testStatus(_ micClick: Int32) -> Int32 {
+    let bar = MenuBar.shared
+    guard let button = bar.item.button, button.image != nil, button.contentTintColor == nil else { return -1 }
+    if bar.live {
+        guard button.title.contains(":"), let image = button.cell?.imageRect(forBounds: button.bounds),
+              image.width > 0, image.maxX < button.bounds.maxX - 20 else { return -2 }
+        if micClick != 0 {
+            bar.activate(at: NSPoint(x: micClick == 1 ? image.midX : button.bounds.maxX - 8, y: button.bounds.midY), in: button)
+        }
+    }
+    return bar.icon.rawValue
+}
 
 // Events stay inside the preview's own NSWindow. No global input or permissions.
 @_cdecl("studio_test_input") @MainActor

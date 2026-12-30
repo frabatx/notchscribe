@@ -153,7 +153,6 @@ private struct Selection: Decodable {
         let owner = preset.recognizeVoices == true ? SharedSettings.load().name : "You"
         self.input = preset.captureInput
         let recorder = try await capture.start(in: root, at: Date(), preset: preset, recorderName: owner, open: open)
-        setRecordingIndicator(true)
         event("started", recorder.package.folder.path)
         handleEarlyStop()
     }
@@ -390,7 +389,6 @@ private struct Selection: Decodable {
 
     private func finish(_ state: String, _ message: String) {
         if lockFD >= 0 { Darwin.close(lockFD); lockFD = -1 }
-        setRecordingIndicator(false)
         event(state, message)
         session = nil
         capture = nil

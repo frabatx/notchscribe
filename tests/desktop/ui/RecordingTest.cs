@@ -78,7 +78,8 @@ internal static class RecordingTest
             await Task.Delay(1100);
             view.Point.Text = "Sample milestone";
             Click(view.MarkButton);
-            Click(view.MuteButton);
+            Check(Mac.studio_test_status(1) == (int)Indicator.Recording, "menu bar controls the recorder");
+            await Wait(() => view.Muted && host.Panel.MicIcon.Kind == "mute", "native mute updates the header");
             await Wait(() => view.MicLevel.Value == 0 && view.CallLevel.Value > 0, "mute keeps call audio");
             studio_test_outside();
             await Wait(() => !host.Window.IsVisible && view.IsCapturing, "hide without stopping");
@@ -87,16 +88,16 @@ internal static class RecordingTest
             if (recovery)
             {
                 MacRecordingDevice.TestInterruption(false);
-                await Wait(() => host.Window.IsVisible && view.SessionLabel.Text == "Reconnecting…",
+                await Wait(() => host.Window.IsVisible && host.Panel.SessionLabel.Text == "Reconnecting…",
                     "system interruption alerts even when hidden");
-                await Wait(() => view.IsCapturing && view.SessionLabel.Text == "Recording" && view.CallLevel.Value > 0,
+                await Wait(() => view.IsCapturing && host.Panel.SessionLabel.Text == "Mic off" && view.CallLevel.Value > 0,
                     "same meeting resumes");
                 Check(view.RecordingFolder == folder && view.Muted && view.MicLevel.Value == 0 &&
                     File.Exists(Path.Combine(folder, "parti.jsonl")), "resumed microphone remains muted");
             }
             else host.Open();
             await Wait(() => host.Window.IsVisible && media.HasFrame, "reopen recording");
-            Click(view.MuteButton);
+            Click(host.Panel.MuteButton);
             await Wait(() => view.MicLevel.Value > 0, "unmute");
             view.MustInclude.Text = "Local note only";
             view.Point.Text = "Final marker";
@@ -161,7 +162,7 @@ internal static class RecordingTest
             if (recovery)
             {
                 MacRecordingDevice.TestInterruption(false);
-                await Wait(() => view.SessionLabel.Text == "Reconnecting…", "can cancel a pending restart");
+                await Wait(() => host.Panel.SessionLabel.Text == "Reconnecting…", "can cancel a pending restart");
             }
             Click(view.Discard);
             Check(view.Question.IsVisible && view.IsCapturing, "discard needs confirmation");

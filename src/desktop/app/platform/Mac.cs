@@ -12,6 +12,9 @@ internal sealed class Mac : IDisposable
     [DllImport(Library)] static extern void studio_start(Handler callback);
     [DllImport(Library)] static extern int studio_attach(nint window);
     [DllImport(Library)] static extern void studio_appearance(int dark);
+    [DllImport(Library)] static extern void studio_status(int icon,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string time, int unread);
+    [DllImport(Library)] internal static extern int studio_test_status(int micClick);
     [DllImport(Library)] static extern void studio_metrics([Out] int[] area);
     [DllImport(Library)] static extern void studio_watch(int visible);
     [DllImport(Library)] static extern void studio_stop();
@@ -39,6 +42,7 @@ internal sealed class Mac : IDisposable
     }
 
     internal void SetAppearance(bool dark) => studio_appearance(dark ? 1 : 0);
+    internal void Update(DesktopStatus status) => studio_status((int)status.Icon, status.Time, status.Unread);
     internal void SetVisible(bool visible) => studio_watch(visible ? 1 : 0);
     public void Dispose() => studio_stop();
 }

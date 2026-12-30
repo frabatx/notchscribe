@@ -12,6 +12,7 @@ public partial class PanelView : UserControl
     public PanelView()
     {
         InitializeComponent();
+        AttachStatus();
         People.Changed += SyncNames;
         Board.Editing += () => Viewport.Offset = default;
         Reader.SetSize(Recording.CaptionSize);
@@ -155,7 +156,6 @@ public partial class PanelView : UserControl
     void Timestamps(object? sender, RoutedEventArgs e) => Recording.ShowTimestamps(ShowTimes.IsChecked == true);
     void ShowSettings(object? sender, RoutedEventArgs e) => Fold(Preferences);
     void More(object? sender, RoutedEventArgs e) => Fold(Options);
-    void ShowNotice(object? sender, RoutedEventArgs e) { NoticeCount.IsVisible = false; Fold(Notice); }
     void Fold(Border? open)
     {
         foreach (var box in new[] { Preferences, Options, Notice }) box.IsVisible = box == open && !box.IsVisible;

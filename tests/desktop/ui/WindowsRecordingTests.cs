@@ -428,13 +428,13 @@ internal static class WindowsRecordingTests
             var old = fake.Input!;
             recorder.Change("screen:1", "other");
             check(!old.Running && fake.Input!.Running, "live switch releases previous microphone");
-            Click(record.MuteButton);
+            Click(panel.MuteButton);
             var lost = fake.Output!;
             var folder = record.RecordingFolder!;
             lost.StopRecording();
-            await Until(() => record.SessionLabel.Text == "Reconnecting…");
+            await Until(() => panel.SessionLabel.Text == "Reconnecting…");
             check(alerts == 4 && !record.Media.IsEnabled && record.StopButton.IsEnabled, "immediate alert while Stop remains available");
-            await Until(() => lost.Running && record.SessionLabel.Text == "Recording");
+            await Until(() => lost.Running && panel.SessionLabel.Text == "Mic off");
             check(lost.Starts == 2 && fake.Output == lost && record.Muted && record.RecordingFolder == folder &&
                 File.Exists(Path.Combine(folder, "interruptions.jsonl")), "resume the same device, folder and mute state");
             record.Point.Text = "Demo";
@@ -451,7 +451,7 @@ internal static class WindowsRecordingTests
             string discarded = record.RecordingFolder!;
             var discardedInput = fake.Input!;
             discardedInput.StopRecording();
-            await Until(() => record.SessionLabel.Text == "Reconnecting…");
+            await Until(() => panel.SessionLabel.Text == "Reconnecting…");
             Click(record.ConfirmDiscard);
             await Until(() => !record.IsCapturing);
             check(Directory.Exists(discarded + ".recycled") && !Directory.Exists(discarded), "discard moves only the selected session");

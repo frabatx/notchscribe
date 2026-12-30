@@ -20,6 +20,7 @@ public partial class RecordView
     internal event Action<bool>? CaptureChanged;
     internal event Action<string, bool, string>? Completed;
     internal event Action? Attention;
+    internal event Action<string>? Notification;
     internal string? RecordingFolder { get; private set; }
 
     internal void AttachRecorder(IRecordingDevice recorder)
@@ -31,7 +32,6 @@ public partial class RecordView
         RecognizeText.Text = "Recognize voices on this device for this call";
         AllowVoices.Click += (_, _) => VoiceConsent.IsVisible = false;
         DeclineVoices.Click += (_, _) => Recognize.IsChecked = false;
-        SessionLabel.Text = "Recording";
         DiscardText.Text = OperatingSystem.IsWindows() ? "Move this recording to the Recycle Bin?" : "Move this recording to Trash?";
         StartAnyway.Click += (_, _) => StartRecording(acceptLowSpace: StartAnyway.IsVisible);
         CancelStart.Click += (_, _) => FinishRecording(false);
@@ -42,7 +42,7 @@ public partial class RecordView
         device.Levels += (mic, call) =>
         {
             if (!IsCapturing) return;
-            MicLevel.Value = mic;
+            MicLevel.Value = Muted ? 0 : mic;
             CallLevel.Value = call;
         };
         device.Captions += lines => { if (IsCapturing) { live = lines; DrawLines(); } };
@@ -72,6 +72,7 @@ public partial class RecordView
         if (free >= LowSpace || warned || recovering) return;
         warned = true;
         Feedback(SpaceWarning(free));
+        Notification?.Invoke(ResultText.Text!);
         Attention?.Invoke();
     }
 
@@ -124,7 +125,6 @@ public partial class RecordView
             case "started":
                 RecordingFolder = message;
                 phase = Phase.Recording;
-                SessionLabel.Text = "Recording";
                 Media.RecordingStarted();
                 CancelStart.IsVisible = false;
                 // The native stream can open just before the cancellation reaches it.
@@ -133,9 +133,9 @@ public partial class RecordView
                     ? "Audio is recording. Install speech models after Stop to transcribe." : "");
                 elapsed.Restart();
                 seconds = 0;
-                Elapsed.Text = Clock(0);
                 PresetRow.IsVisible = Setup.IsVisible = false;
-                AudioBars.IsVisible = TimerRow.IsVisible = InCall.IsVisible = true;
+                AudioBars.IsVisible = InCall.IsVisible = true;
+                StatusChanged?.Invoke();
                 DrawLines();
                 timer.Start();
                 return;
@@ -146,20 +146,22 @@ public partial class RecordView
                 return;
             case "warning":
                 Feedback(message);
+                Notification?.Invoke(message);
                 return;
             case "recovering" when phase == Phase.Recording:
             case "resumed" when phase == Phase.Recording:
                 recovering = state == "recovering";
-                SessionLabel.Text = recovering ? "Reconnecting…" : "Recording";
+                StatusChanged?.Invoke();
                 Media.IsEnabled = !recovering;
                 MicLevel.Value = CallLevel.Value = 0;
                 interruption = recovering ? "Recording stopped during recovery." : message;
                 Feedback(message);
+                Notification?.Invoke(message);
                 if (recovering) Attention?.Invoke();
                 return;
             case "interrupted" when phase == Phase.Recording:
                 interruption = message.Length > 0 ? message : "Recording interrupted.";
-                SessionLabel.Text = "Interrupted";
+                Notification?.Invoke(interruption);
                 Feedback(interruption);
                 Attention?.Invoke();
                 FinishRecording(false);
@@ -187,7 +189,11 @@ public partial class RecordView
                 if (state is "saved" or "partial" or "recoverable" && RecordingFolder != null)
                     Completed?.Invoke(RecordingFolder, state != "partial", state == "saved" ? interruption : message);
                 CaptureChanged?.Invoke(false);
-                if (state is "failed" or "partial" or "recoverable") Attention?.Invoke();
+                if (state is "failed" or "partial" or "recoverable")
+                {
+                    Notification?.Invoke(message);
+                    Attention?.Invoke();
+                }
                 return;
         }
     }
@@ -204,6 +210,7 @@ public partial class RecordView
         }
         if (phase != Phase.Recording) return;
         phase = Phase.Closing;
+        StatusChanged?.Invoke();
         Media.RecordingEnding();
         timer.Stop();
         if (!discard && !string.IsNullOrWhiteSpace(Point.Text)) Mark(null, null);

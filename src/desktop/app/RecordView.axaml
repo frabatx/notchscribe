@@ -7,14 +7,6 @@
     <Grid ColumnDefinitions="*,Auto"><TextBlock x:Name="PresetName" Text="Full screen" TextTrimming="CharacterEllipsis"/><local:Glyph Grid.Column="1" Kind="choice" Width="14" Height="14"/></Grid>
    </Button>
   </Grid>
-  <Grid x:Name="TimerRow" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="7" IsVisible="False">
-   <Ellipse Width="9" Height="9" Fill="#FC475D"/>
-   <TextBlock x:Name="Elapsed" Grid.Column="1" Text="00:00" FontWeight="SemiBold" FontSize="15"/>
-   <TextBlock x:Name="SessionLabel" Grid.Column="2" Classes="small" Text="Demo call"/>
-   <Button Grid.Column="3" x:Name="Pin" Click="Keep" Classes="mini" ToolTip.Tip="Keep the panel open when clicking another app">
-    <StackPanel Orientation="Horizontal" Spacing="5"><local:Glyph Kind="pin" Width="13" Height="13"/><TextBlock x:Name="PinLabel" Text="Keep open"/></StackPanel>
-   </Button>
-  </Grid>
   <Grid x:Name="Result" IsVisible="False" ColumnDefinitions="*,Auto" ColumnSpacing="7">
    <TextBlock x:Name="ResultText" Classes="small" TextWrapping="Wrap" LineHeight="15"/>
    <Button Grid.Column="1" x:Name="StartAnyway" Content="Record anyway" IsVisible="False" Classes="mini"/>
@@ -75,12 +67,9 @@
     <TextBox x:Name="Point" Grid.Column="1" MaxLength="120" PlaceholderText="Add a note to this moment…" KeyDown="MarkOnEnter"/>
    </Grid>
    <TextBox x:Name="MustInclude" PlaceholderText="Points the note must include…" MaxLength="200" TextWrapping="Wrap" MaxHeight="64"/>
-   <Grid x:Name="Actions" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="7">
-    <Button x:Name="MuteButton" Click="ToggleMute">
-     <StackPanel Orientation="Horizontal" Spacing="5"><local:Glyph x:Name="MicIcon" Kind="mic" Width="14" Height="14"/><TextBlock x:Name="MuteText" Text="Mute microphone"/></StackPanel>
-    </Button>
-    <Button x:Name="Discard" Grid.Column="2" Click="Confirm" Content="Discard"/>
-    <Button x:Name="StopButton" Grid.Column="3" Classes="stop" Click="Stop">
+   <Grid x:Name="Actions" ColumnDefinitions="Auto,*" ColumnSpacing="7">
+    <Button x:Name="Discard" Click="Confirm" Content="Discard"/>
+    <Button x:Name="StopButton" Grid.Column="1" Classes="stop" Click="Stop" HorizontalAlignment="Stretch">
      <StackPanel Orientation="Horizontal" Spacing="7"><Border Width="9" Height="9" Background="White" CornerRadius="2"/><TextBlock Text="Stop"/></StackPanel>
     </Button>
    </Grid>

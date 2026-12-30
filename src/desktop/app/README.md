@@ -6,10 +6,16 @@ board and Mac voice library are shared. Changes you confirm there are visible in
 
 ## Try it
 
-On macOS, click the two displays in the menu bar. On Windows, click the waveform in the notification
-area, including the hidden icons if needed. Click outside to hide the panel. During a call you can
-pin the captions with **Keep open**. The system can also keep the panel open while you choose a file,
-pick a screen or respond to a permission request. Right-click the icon and choose **Quit preview** to exit.
+On macOS, click the waveform in the menu bar. During recording, click the microphone to mute or
+unmute and click the elapsed time to show or hide the panel. On Windows, use the waveform in the
+notification area, including the hidden icons if needed. Hover for the timer or right-click for
+the microphone control. Muting affects only the track recorded by notchscribe.
+
+The panel keeps the timer, microphone and **Keep open** control above the scrolling transcript.
+Click outside to hide the panel unless you have pinned it or a system picker is open.
+The bell shows recent notifications for this session. Opening it clears the unread count.
+The menu bar and tray also indicate processing, drafts awaiting review and unread notifications.
+Right-click the icon and choose **Quit preview** to exit.
 
 - **Record → Open transcript…** opens a notchscribe Markdown transcript in memory. Try the
   [fictional meeting](../../../resources/example/transcript.md). Find a speaker or a phrase and use

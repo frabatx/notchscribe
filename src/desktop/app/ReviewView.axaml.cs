@@ -24,6 +24,9 @@ public partial class ReviewView : UserControl
     internal string CurrentFolder => current;
     internal bool EnabledForDevice => service != null;
     internal bool Busy => pending.Count > 0;
+    internal bool HasDraft => results.Values.Any(r => r.State is "draft" or "saveFailed");
+    internal event Action? StatusChanged;
+    internal event Action<string>? Notification;
     internal event Action? Idle;
     internal event Action<string>? OpenTranscript;
 
@@ -86,6 +89,7 @@ public partial class ReviewView : UserControl
         var state = action switch { "draft" => "writing", "approve" => "saving", _ => "transcribing" };
         if (state == "saving") edits[current] = Editor.Text ?? "";
         results[current] = (state, "");
+        StatusChanged?.Invoke();
         Render(state, "");
         service!.Send(action, current, text);
     }
@@ -126,6 +130,7 @@ public partial class ReviewView : UserControl
         if (state is "routes" or "taskChoices" or "planned" or "suggested" or "routeFailed")
         {
             ReceiveRoute(folder, state, message);
+            StatusChanged?.Invoke();
             if (finished && !Busy) Idle?.Invoke();
             return;
         }
@@ -138,6 +143,22 @@ public partial class ReviewView : UserControl
         results[folder] = (state, message);
         if (state == "approved") { edits.Remove(folder); routes.Remove(folder); }
         if (folder == current) Render(state, message);
+        if (finished)
+        {
+            var notice = state switch
+            {
+                "draft" => "Meeting note ready for review.",
+                "ready" => "Transcript ready to read.",
+                "approved" => "Meeting note saved.",
+                "saveFailed" => "Could not save the note. Review your draft.",
+                "draftFailed" => "Could not generate the note. Check the assistant.",
+                "transcriptFailed" => "Transcription failed. Open the recording to retry.",
+                "empty" => "No speech found in the recording.",
+                _ => null
+            };
+            if (notice != null) Notification?.Invoke(notice);
+        }
+        StatusChanged?.Invoke();
         if (finished && !Busy) Idle?.Invoke();
     }
 

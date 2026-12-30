@@ -158,6 +158,7 @@ internal static class ShellTests
             await Frame(OperatingSystem.IsWindows());
             var recordHeight = host.ContentHeight;
             Log("Transparency " + host.Window.ActualTransparencyLevel);
+            Check(!view.NoticeBadge.IsVisible && view.Status.Icon == Indicator.Idle, "no invented notifications");
             if (host.MenuBar != null)
             {
                 Check(view.PreviewGlass.IsEnabled, "glass available");
@@ -167,17 +168,28 @@ internal static class ShellTests
                 Mac.studio_test_click();
                 await Frame(false);
                 Click(view.Recording.StartButton);
-                Click(view.Recording.Pin);
+                await Task.Delay(200);
+                Check(Mac.studio_test_status(0) == (int)Indicator.Recording, "menu bar microphone and untinted timer");
+                Click(view.Pin);
                 studio_test_outside();
                 await Task.Delay(200);
                 Check(host.Window.IsVisible, "only an explicit pin keeps the panel open");
-                Click(view.Recording.Pin);
+                Click(view.Pin);
                 studio_test_outside();
                 await Task.Delay(200);
                 Check(!host.Window.IsVisible && view.Recording.InCall.IsVisible, "outside click after unpin hides and preserves the call");
-                Mac.studio_test_click();
+                var previous = view.Elapsed.Text;
+                Mac.studio_test_status(1);
+                await Task.Delay(1150);
+                Check(!host.Window.IsVisible && view.Recording.Muted && Mac.studio_test_status(0) == (int)Indicator.Muted &&
+                    view.Elapsed.Text != previous, "menu microphone click mutes, clock continues when hidden");
+                Mac.studio_test_status(2);
                 await Frame(false);
+                Check(view.Recording.Muted && view.LiveHeader.IsVisible, "timer opens panel without unmuting");
+                Click(view.MuteButton);
+                Check(Mac.studio_test_status(0) == (int)Indicator.Recording, "header unmutes menu microphone");
                 Click(view.Recording.StopButton);
+                Check(Mac.studio_test_status(0) == (int)Indicator.Idle, "stop clears timer");
                 Click(view.RecordTab);
                 await Frame(false);
                 var center = view.DraftTab.TranslatePoint(new Point(view.DraftTab.Bounds.Width / 2, view.DraftTab.Bounds.Height / 2), host.Window)!.Value;
@@ -189,6 +201,15 @@ internal static class ShellTests
             else
             {
                 Check(TrayIcon.GetIcons(Application.Current!)?.Count == 1, "tray registered");
+                var tray = TrayIcon.GetIcons(Application.Current!)!.Single();
+                var mic = tray.Menu!.Items.OfType<NativeMenuItem>().Single(i => i.Header == "Mute microphone");
+                Click(view.Recording.StartButton);
+                Check(mic.IsVisible && tray.ToolTipText!.Contains(view.Elapsed.Text!), "tray timer and microphone action");
+                Click(view.MuteButton);
+                Check(mic.Header == "Unmute microphone" && tray.ToolTipText!.Contains("Mic off"), "tray reflects mute");
+                Click(view.Recording.StopButton);
+                Click(view.RecordTab);
+                Check(!mic.IsVisible && !view.LiveHeader.IsVisible, "stop hides microphone action");
                 var other = new Window { Width = 120, Height = 80, ShowInTaskbar = false };
                 other.Show();
                 other.Activate();
@@ -252,7 +273,13 @@ internal static class ShellTests
             host.Open();
             await Task.Delay(350);
             Check(review.IsVisible && review.Offer.IsVisible && !view.Draft.IsVisible, "recording ready for explicit review");
+            Check(view.NoticeBadge.IsVisible && view.Status.Icon == Indicator.Notice, "transcript sets unread notification");
+            Click(view.Bell);
+            Check(view.Notice.IsVisible && !view.NoticeBadge.IsVisible && view.Status.Unread == 0 &&
+                view.NoticeText.Text!.Contains("Transcript ready"), "reading notifications clears the badge");
+            Click(view.Bell);
             Click(review.Generate);
+            Check(view.Status.Icon == Indicator.Working, "assistant progress in status icon");
             Check(review.Busy && !review.Offer.IsVisible, "one request per recording");
             service.EmitState("first", "draftFailed", "Offline");
             Check(!review.Busy && review.Offer.IsVisible, "retry without transcribing again");
@@ -260,6 +287,7 @@ internal static class ShellTests
             review.AddMeeting("second", true);
             service.EmitState("first", "draft", "# Older");
             Check(!review.Note.IsVisible && !review.Busy, "late draft stays with its recording");
+            Check(view.Status.Icon == Indicator.Draft, "pending draft stays visible in status icon");
             Click(review.Generate);
             service.EmitState("second", "draft", "# New");
             await Task.Delay(350);

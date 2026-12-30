@@ -50,7 +50,7 @@ internal sealed class PanelHost : IDisposable
         else if (OperatingSystem.IsWindows())
         {
             Panel.Sheet.Classes.Add("acrylic");
-            tray = new WindowsTray(Window, Toggle, Open, Quit);
+            tray = new WindowsTray(Window, Toggle, Open, Quit, Panel.Recording.ToggleMute, Notifications);
             Window.PropertyChanged += (_, e) =>
             {
                 if (e.Property == TopLevel.ActualTransparencyLevelProperty && Window.IsVisible)
@@ -59,6 +59,8 @@ internal sealed class PanelHost : IDisposable
         }
         else throw new PlatformNotSupportedException("This demo targets macOS and Windows.");
 
+        Panel.StatusChanged += UpdateIndicator;
+        UpdateIndicator(Panel.Status);
         if (desktop.Args is not ["--test-shell", _])
         {
             Panel.LiveBoard = desktop.Args is not ["--test-record", _];
@@ -85,7 +87,6 @@ internal sealed class PanelHost : IDisposable
             }
             Panel.Recording.CaptureChanged += active => {
                 Panel.DraftTab.IsEnabled = Panel.TodayTab.IsEnabled = Panel.PeopleTab.IsEnabled = !active;
-                tray?.Recording(active);
                 if (!active && quitAfterSave) Quit();
             };
             Panel.Recording.Attention += () => { if (!closing && !Window.IsVisible) Open(); };
@@ -137,6 +138,19 @@ internal sealed class PanelHost : IDisposable
         };
     }
 
+    void UpdateIndicator(DesktopStatus status)
+    {
+        if (closing) return;
+        MenuBar?.Update(status);
+        tray?.Update(status);
+    }
+
+    void Notifications()
+    {
+        Open();
+        Panel.ShowNotifications();
+    }
+
     void OnMacAction(int action)
     {
         // AppKit runs on the UI thread. Only dismiss the presentation that saw the click.
@@ -151,6 +165,8 @@ internal sealed class PanelHost : IDisposable
                 case 1: Open(); break;
                 case 2: Quit(); break;
                 case 3 when presentation == token && !Panel.KeepOpen: Hide(); break;
+                case 4: Panel.Recording.ToggleMute(); break;
+                case 5: Notifications(); break;
             }
         });
     }

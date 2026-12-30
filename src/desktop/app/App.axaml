@@ -5,12 +5,13 @@
     <ResourceDictionary>
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
-          <SolidColorBrush x:Key="Acrylic">#BDF5F7FF</SolidColorBrush>
-          <SolidColorBrush x:Key="Glass">#42F5F7FF</SolidColorBrush>
+          <SolidColorBrush x:Key="Acrylic">#A7F8FAFF</SolidColorBrush>
+          <SolidColorBrush x:Key="Glass">#20F8FAFF</SolidColorBrush>
           <SolidColorBrush x:Key="Surface">#F4F5FA</SolidColorBrush>
-          <SolidColorBrush x:Key="Card">#96FFFFFF</SolidColorBrush>
+          <SolidColorBrush x:Key="Card">#65FFFFFF</SolidColorBrush>
+          <SolidColorBrush x:Key="MutedMic">#814300</SolidColorBrush>
           <SolidColorBrush x:Key="Ink">#191B23</SolidColorBrush>
-          <SolidColorBrush x:Key="Second">#4F5360</SolidColorBrush>
+          <SolidColorBrush x:Key="Second">#353A48</SolidColorBrush>
           <SolidColorBrush x:Key="ControlFill">#170E1532</SolidColorBrush>
           <SolidColorBrush x:Key="Rail">#180E1532</SolidColorBrush>
           <SolidColorBrush x:Key="Line">#120C1429</SolidColorBrush>
@@ -21,10 +22,11 @@
           <SolidColorBrush x:Key="Rollover">#0E0A1A38</SolidColorBrush>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
-          <SolidColorBrush x:Key="Acrylic">#B91B1E26</SolidColorBrush>
-          <SolidColorBrush x:Key="Glass">#48141721</SolidColorBrush>
+          <SolidColorBrush x:Key="Acrylic">#A90D111C</SolidColorBrush>
+          <SolidColorBrush x:Key="Glass">#25101621</SolidColorBrush>
           <SolidColorBrush x:Key="Surface">#21222A</SolidColorBrush>
-          <SolidColorBrush x:Key="Card">#772E303D</SolidColorBrush>
+          <SolidColorBrush x:Key="Card">#502E303D</SolidColorBrush>
+          <SolidColorBrush x:Key="MutedMic">#FFCC70</SolidColorBrush>
           <SolidColorBrush x:Key="Ink">#F6F6FC</SolidColorBrush>
           <SolidColorBrush x:Key="Second">#DEDFE7</SolidColorBrush>
           <SolidColorBrush x:Key="ControlFill">#22FFFFFF</SolidColorBrush>

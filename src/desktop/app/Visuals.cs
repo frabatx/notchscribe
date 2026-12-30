@@ -16,6 +16,7 @@ public sealed class Glyph : TemplatedControl
         ["opaque"] = "M2 12L12 6.5L22 12L12 17.5L2 12Z",
         ["monitor"] = "M4 4H20Q22 4 22 6V16Q22 18 20 18H4Q2 18 2 16V6Q2 4 4 4Z M12 18V21 M8 21H16",
         ["bell"] = "M4 17H20L18 14V9A6 6 0 0 0 6 9V14L4 17Z M10 20Q12 23 14 20 M12 2V3",
+        ["hourglass"] = "M5 3H19L18 8L12 12L18 16L19 21H5L6 16L12 12L6 8Z",
         ["pin"] = "M15 3L21 9 M16 4L9 10L6 10L4 12L12 20L14 18L14 15L20 8 M8 16L3 21",
         ["up"] = "M5 15L12 8L19 15",
         ["choice"] = "M7 9L12 4L17 9 M7 15L12 20L17 15",
@@ -44,12 +45,13 @@ public sealed class Glyph : TemplatedControl
     public static readonly StyledProperty<string> KindProperty =
         AvaloniaProperty.Register<Glyph, string>(nameof(Kind), "wave");
     public string Kind { get => GetValue(KindProperty); set => SetValue(KindProperty, value); }
+    internal static StreamGeometry Shape(string name) => StreamGeometry.Parse(Paths[name]);
     static Glyph() => AffectsRender<Glyph>(KindProperty, ForegroundProperty);
     public Glyph() { Width = 16; Height = 16; VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center; }
     public override void Render(DrawingContext dc)
     {
         using var scale = dc.PushTransform(Matrix.CreateScale(Bounds.Width / 24, Bounds.Height / 24));
         var stroke = new Pen(Foreground, Kind == "wave" ? 2.5 : 2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
-        dc.DrawGeometry(null, stroke, StreamGeometry.Parse(Paths[Kind]));
+        dc.DrawGeometry(null, stroke, Shape(Kind));
     }
 }

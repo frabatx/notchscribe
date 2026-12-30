@@ -176,6 +176,7 @@ public partial class ReviewView
         var text = JsonSerializer.Serialize(choice, JsonSerializerOptions.Web);
         if (action == "approve") { Request(action, text); return; }
         if (!pending.Add(current)) return;
+        StatusChanged?.Invoke();
         edits[current] = choice.Markdown;
         Routing.IsEnabled = Editor.IsEnabled = Approve.IsEnabled = TaskSection.IsEnabled = false;
         Progress.IsVisible = true;

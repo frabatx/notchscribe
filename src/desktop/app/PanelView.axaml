@@ -6,21 +6,42 @@
    <Style Selector="Border#Sheet"><Setter Property="Background" Value="{DynamicResource Glass}"/></Style>
    <Style Selector="Border#Sheet.acrylic"><Setter Property="Background" Value="{DynamicResource Acrylic}"/></Style>
    <Style Selector="Border#Sheet.solid"><Setter Property="Background" Value="{DynamicResource Surface}"/></Style>
+   <Style Selector="Button#MuteButton"><Setter Property="Foreground" Value="{DynamicResource Signal}"/></Style>
+   <Style Selector="Button#MuteButton.muted"><Setter Property="Foreground" Value="{DynamicResource MutedMic}"/></Style>
  </UserControl.Styles>
  <Border x:Name="Sheet" CornerRadius="14" ClipToBounds="True" Padding="15,12,15,9">
   <Grid RowDefinitions="26,10,*,9,1,6,23">
-   <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="5">
-    <Border Background="{DynamicResource Rail}" CornerRadius="7" Padding="2">
+   <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
+    <Border x:Name="Tabs" Background="{DynamicResource Rail}" CornerRadius="7" Padding="2">
      <Grid ColumnDefinitions="1*,0.9*,1.4*" ColumnSpacing="1">
       <Button x:Name="RecordTab" Classes="flat tab chosen" Click="OpenRecording" Content="Record"/>
       <Button x:Name="TodayTab" Grid.Column="1" Classes="flat tab" Click="OpenToday" Content="Today"/>
       <Button x:Name="PeopleTab" Grid.Column="2" Classes="flat tab" Click="OpenPeople" Content="People &amp; voices"/>
      </Grid>
     </Border>
+    <Grid x:Name="LiveHeader" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="7" IsVisible="False">
+     <Button x:Name="MuteButton" Click="ToggleMicrophone" MinWidth="30" Padding="5,2">
+      <local:Glyph x:Name="MicIcon" Kind="mic" Width="17" Height="17"/>
+     </Button>
+     <TextBlock x:Name="Elapsed" Grid.Column="1" FontWeight="SemiBold" FontSize="15" Foreground="{DynamicResource Ink}"/>
+     <TextBlock x:Name="SessionLabel" Grid.Column="2" Classes="small" TextTrimming="CharacterEllipsis"/>
+     <Button Grid.Column="3" x:Name="Pin" Click="Keep" Classes="mini" ToolTip.Tip="Keep the panel open when clicking another app">
+      <StackPanel Orientation="Horizontal" Spacing="5"><local:Glyph Kind="pin" Width="13" Height="13"/><TextBlock x:Name="PinLabel" Text="Keep open"/></StackPanel>
+     </Button>
+    </Grid>
     <Button Grid.Column="1" x:Name="DraftTab" Classes="flat tab" Click="OpenDraft" ToolTip.Tip="Meeting draft" AutomationProperties.Name="Draft">
      <local:Glyph Kind="note" Width="16" Height="16"/>
     </Button>
-    <Button Grid.Column="2" x:Name="Dismiss" Classes="flat" Click="ClosePreview" ToolTip.Tip="Hide panel" AutomationProperties.Name="Hide panel"><local:Glyph Kind="close"/></Button>
+    <Button x:Name="Bell" Grid.Column="2" Classes="flat" Click="ShowNotice" ToolTip.Tip="Notifications and privacy" AutomationProperties.Name="Notifications and privacy">
+     <Grid Width="18" Height="18">
+      <local:Glyph Kind="bell"/>
+      <Border x:Name="NoticeBadge" Background="{DynamicResource Signal}" CornerRadius="6" MinWidth="12" Height="12" Margin="0,-3,-4,0"
+              HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="False">
+       <TextBlock x:Name="NoticeCount" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource Surface}"/>
+      </Border>
+     </Grid>
+    </Button>
+    <Button Grid.Column="3" x:Name="Dismiss" Classes="flat" Click="ClosePreview" ToolTip.Tip="Hide panel" AutomationProperties.Name="Hide panel"><local:Glyph Kind="close"/></Button>
    </Grid>
    <ScrollViewer Grid.Row="2" x:Name="Viewport" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <StackPanel x:Name="Body" VerticalAlignment="Top" Spacing="8">
@@ -58,7 +79,12 @@
       </StackPanel>
      </Border>
      <Border x:Name="Notice" IsVisible="False" Classes="card">
-       <TextBlock Classes="small" TextWrapping="Wrap" LineHeight="16" x:Name="PrivacyText" Text="The preview shows live video when you share a source. The microphone is used only during Test. Demo calls, voice labels and drafts are samples. Transcripts you open are read locally. Nothing is saved."/>
+       <StackPanel Spacing="6">
+        <TextBlock Classes="section" Text="Notifications"/>
+        <TextBlock x:Name="NoticeText" Text="No notifications yet." TextWrapping="Wrap" LineHeight="17"/>
+        <Border Classes="rule"/>
+        <TextBlock Classes="small" TextWrapping="Wrap" LineHeight="16" x:Name="PrivacyText" Text="The preview shows live video when you share a source. The microphone is used only during Test. Demo calls, voice labels and drafts are samples. Transcripts you open are read locally. Nothing is saved."/>
+       </StackPanel>
      </Border>
      <Border x:Name="Options" IsVisible="False" Classes="card">
        <Grid ColumnDefinitions="*,*" ColumnSpacing="7"><Button Click="OpenDraft" Content="Review draft" HorizontalAlignment="Stretch"/><Button Click="QuitPreview" Grid.Column="1" Content="Quit preview" HorizontalAlignment="Stretch"/></Grid>
@@ -66,17 +92,14 @@
     </StackPanel>
    </ScrollViewer>
    <Border Grid.Row="4" Classes="rule"/>
-   <Grid Grid.Row="6" ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="4">
+   <Grid Grid.Row="6" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
     <StackPanel Orientation="Horizontal" Spacing="6">
      <local:Glyph Kind="wave" Width="14" Height="14" Foreground="{DynamicResource Accent}"/>
      <TextBlock Text="notchscribe" FontSize="12" FontWeight="SemiBold"/>
      <TextBlock Text="Preview" Classes="small"/>
     </StackPanel>
-    <Button x:Name="Bell" Grid.Column="2" Classes="flat mini" Click="ShowNotice" ToolTip.Tip="Privacy" AutomationProperties.Name="Privacy information">
-     <StackPanel Orientation="Horizontal" Spacing="3"><local:Glyph Kind="bell" Width="14" Height="14"/><TextBlock x:Name="NoticeCount" Text="1" FontSize="10" Foreground="{DynamicResource Signal}"/></StackPanel>
-    </Button>
-    <Button x:Name="Settings" Grid.Column="3" Classes="flat mini" Click="ShowSettings" Content="Settings…" Foreground="{DynamicResource Accent}"/>
-    <Button Grid.Column="4" Classes="flat mini" Click="More" AutomationProperties.Name="More"><local:Glyph Kind="more"/></Button>
+    <Button x:Name="Settings" Grid.Column="1" Classes="flat mini" Click="ShowSettings" Content="Settings…" Foreground="{DynamicResource Accent}"/>
+    <Button Grid.Column="2" Classes="flat mini" Click="More" AutomationProperties.Name="More"><local:Glyph Kind="more"/></Button>
    </Grid>
   </Grid>
  </Border>

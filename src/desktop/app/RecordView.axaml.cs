@@ -15,11 +15,22 @@ public partial class RecordView : UserControl
     readonly List<string> markers = [];
     readonly HashSet<int> mutedLines = [];
     int seconds, last = 6;
-    bool pinned, times, freeze;
+    bool times, freeze;
     string[] names = ["Giulia Bianchi", "Marco Verdi"];
     internal bool Muted { get; private set; }
+    internal bool Pinned { get; set; }
+    internal bool Live => phase == Phase.Recording || (device == null && InCall.IsVisible);
+    internal string SessionLabel => phase switch
+    {
+        Phase.Closing => "Finishing…",
+        _ when recovering => "Reconnecting…",
+        _ when Muted => "Mic off",
+        _ => device == null ? "Demo call" : "Recording"
+    };
+    internal string TimeLabel => Clock(seconds);
+    internal event Action? StatusChanged;
     internal int CaptionSize { get; private set; } = 12;
-    internal bool KeepOpen => Starting || Media.Busy || (IsVisible && InCall.IsVisible && pinned);
+    internal bool KeepOpen => Starting || Media.Busy || (IsVisible && InCall.IsVisible && Pinned);
     internal string LastPoint { get; private set; } = "04:12   Share the revised release plan today.";
     internal event Action? Stopped;
     internal event Action<int>? FontChanged;
@@ -55,11 +66,12 @@ public partial class RecordView : UserControl
             if (device != null)
             {
                 seconds = (int)elapsed.Elapsed.TotalSeconds;
-                Elapsed.Text = Clock(seconds);
+                StatusChanged?.Invoke();
                 if (seconds >= nextDiskCheck) CheckRecordingSpace();
                 return;
             }
-            Elapsed.Text = Clock(++seconds);
+            seconds++;
+            StatusChanged?.Invoke();
             if (seconds % 5 == 0 && last < Sample.Length - 1) { last++; if (Muted && Sample[last].Speaker == 2) mutedLines.Add(last); DrawLines(); }
         };
     }
@@ -67,7 +79,7 @@ public partial class RecordView : UserControl
     internal void Freeze() { freeze = true; timer.Stop(); }
     internal void Activate(bool active) => Media.SetActive(active);
     internal void SetNames(string[] value) { names = value; DrawLines(); }
-    static string Clock(int n) => $"{n / 60:00}:{n % 60:00}";
+    static string Clock(int n) => n < 3600 ? $"{n / 60:00}:{n % 60:00}" : $"{n / 3600}:{n / 60 % 60:00}:{n % 60:00}";
     void Recognition(object? sender, RoutedEventArgs e)
     {
         if (device != null) VoiceConsent.IsVisible = Recognize.IsChecked == true;
@@ -220,24 +232,19 @@ public partial class RecordView : UserControl
         if (device != null) { StartRecording(); return; }
         Media.StopTest();
         mutedLines.Clear(); markers.Clear(); MarkText.Text = "Mark moment"; last = 6; seconds = 30;
-        Elapsed.Text = Clock(seconds);
         PresetRow.IsVisible = Setup.IsVisible = false;
-        TimerRow.IsVisible = InCall.IsVisible = true;
+        InCall.IsVisible = true;
+        StatusChanged?.Invoke();
         DrawLines();
         if (!freeze) timer.Start();
     }
-    void Keep(object? sender, RoutedEventArgs e)
+    internal void ToggleMute()
     {
-        pinned = !pinned;
-        Pin.Classes.Set("main", pinned); PinLabel.Text = pinned ? "Pinned" : "Keep open";
-    }
-    void ToggleMute(object? sender, RoutedEventArgs e)
-    {
+        if (!Live) return;
         Muted = !Muted;
         if (phase == Phase.Recording) device?.SetMuted(Muted);
-        MuteText.Text = Muted ? "Unmute" : "Mute microphone";
-        MicIcon.Kind = Muted ? "mute" : "mic";
-        if (Muted) Media.StopTest();
+        if (Muted) { Media.StopTest(); MicLevel.Value = 0; }
+        StatusChanged?.Invoke();
     }
     void Mark(object? sender, RoutedEventArgs? e)
     {
@@ -269,9 +276,9 @@ public partial class RecordView : UserControl
     void End()
     {
         timer.Stop(); Media.StopTest(); CancelQuestion();
-        if (Muted) ToggleMute(null, new RoutedEventArgs());
-        if (pinned) Keep(null, new RoutedEventArgs());
-        TimerRow.IsVisible = InCall.IsVisible = FontTools.IsVisible = false;
+        Muted = Pinned = recovering = false;
+        InCall.IsVisible = FontTools.IsVisible = false;
+        StatusChanged?.Invoke();
         PresetRow.IsVisible = Setup.IsVisible = true;
         Point.Text = MustInclude.Text = "";
         markers.Clear();
