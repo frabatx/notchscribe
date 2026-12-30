@@ -279,6 +279,9 @@ public partial class BoardView : UserControl
         foreach (var location in task?.Links ?? [])
             if (Uri.TryCreate(location, UriKind.Absolute, out var uri) && uri.Scheme == "https")
                 Link("Open " + uri.Host, location, uri);
+        int count = References.Children.Count;
+        ReferenceCount.IsVisible = References.IsVisible = count > 0;
+        ReferenceCount.Text = count == 1 ? "1 reference" : $"{count} references";
         Editing?.Invoke();
         TaskTitle.Focus();
     }

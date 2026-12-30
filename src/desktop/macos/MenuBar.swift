@@ -267,6 +267,11 @@ public func testFrame(_ output: UnsafeMutablePointer<Int32>) {
 }
 
 // Exercise only the test window's local event handling, without posting any system input.
+@_cdecl("studio_reduce_motion") @MainActor
+public func reduceMotion() -> Int32 {
+    NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 1 : 0
+}
+
 @_cdecl("studio_test_drag") @MainActor
 public func testDrag(_ ptr: UnsafeRawPointer, _ x: Double, _ y: Double, _ endX: Double, _ endY: Double) {
     let owner = Unmanaged<AnyObject>.fromOpaque(ptr).takeUnretainedValue()

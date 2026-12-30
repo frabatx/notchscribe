@@ -50,7 +50,7 @@ internal static class TaskCards
         return due;
     }
 
-    internal static Button Ticket(Data data, Item task, DateTime today)
+    internal static Control Face(Data data, Item task, DateTime today)
     {
         bool done = task.Status == "Done";
         var title = Text(task.Title, 12.5, done ? "Second" : "Ink", true);
@@ -59,18 +59,9 @@ internal static class TaskCards
         if (done) title.TextDecorations = TextDecorations.Strikethrough;
         var project = Text(task.Labels.Length > 0 ? Projects(data, task) : "No project", 10.5);
         var tag = Row(Icon("folder", "Accent", 13), project, true);
-        var body = new StackPanel { Spacing = 8 };
-        body.Children.Add(Row(tag, Text(task.Id, 10)));
+        var body = new StackPanel { Spacing = 7 };
+        body.Children.Add(task.Priority == "high" ? Row(tag, Text("High", 10, "MutedMic", true)) : tag);
         body.Children.Add(title);
-        var references = task.Notes.Length + task.Links.Length;
-        var info = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
-        if (task.Priority == "high") info.Children.Add(Text("High", 10.5, "MutedMic", true));
-        if (references > 0)
-        {
-            info.Children.Add(Icon("note", "Accent", 12));
-            info.Children.Add(Text(references == 1 ? "1 reference" : $"{references} references", 10.5));
-        }
-        if (info.Children.Count > 0) body.Children.Add(info);
         var names = People(data, task);
         var initials = Text(System.Globalization.StringInfo.GetNextTextElement(names).ToUpperInvariant(), 10, "SelectionInk", true);
         initials.HorizontalAlignment = HorizontalAlignment.Center;
@@ -78,9 +69,15 @@ internal static class TaskCards
         avatar.Bind(Border.BackgroundProperty, avatar.GetResourceObservable("SelectionFill"));
         var owner = Row(avatar, Text(names, 10.5), true);
         body.Children.Add(Row(owner, Due(task, today)));
-        var button = new Button { Content = body, Tag = task };
+        return body;
+    }
+
+    internal static Button Ticket(Data data, Item task, DateTime today)
+    {
+        var names = People(data, task);
+        var button = new Button { Content = Face(data, task, today), Tag = task };
         button.Classes.Add("ticket");
-        AutomationProperties.SetName(button, $"{task.Id} · {task.Title} · {names} · {task.Status} · {task.Due}");
+        AutomationProperties.SetName(button, $"{task.Title} · {names} · {task.Status} · {task.Due}");
         ToolTip.SetTip(button, new TextBlock { Text = task.Title + "\n" + names, MaxWidth = 350, TextWrapping = TextWrapping.Wrap });
         return button;
     }

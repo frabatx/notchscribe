@@ -183,7 +183,7 @@ internal sealed partial class PanelHost
     async void ScheduledActions()
     {
         if (closing || Blocked || PreferencesWindow != null) return;
-        if (WidgetWindow != null || BoardWindow != null)
+        if ((WidgetWindow != null || BoardWindow != null) && BoardWindow?.Moving != true)
             await Panel.Board.Session.Refresh();
         if (closing || Blocked || PreferencesWindow != null) return;
         if (preferences.Evening && Panel.Board.CanCheck)

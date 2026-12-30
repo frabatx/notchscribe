@@ -15,7 +15,7 @@ internal sealed partial class PanelHost
         Hide();
         if (BoardWindow == null)
         {
-            BoardWindow = new KanbanWindow(Panel.Board.Session);
+            BoardWindow = new KanbanWindow(Panel.Board.Session, new KanbanOrder(real ? KanbanOrder.FileFor(preferences.Tasks) : null));
             BoardWindow.Closed += (_, _) => BoardWindow = null;
             BoardWindow.WidgetRequested += () => ShowWidget(true);
             BoardWindow.Show();

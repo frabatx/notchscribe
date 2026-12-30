@@ -1,11 +1,8 @@
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Layout;
 using static Notchscribe.Desktop.BoardTasks;
 using static Notchscribe.Desktop.BoardView;
-using static Notchscribe.Desktop.TaskCards;
 
 namespace Notchscribe.Desktop;
 
@@ -13,18 +10,21 @@ public partial class KanbanWindow : Window
 {
     const int Batch = 24;
     readonly BoardSession session;
+    readonly KanbanOrder order;
     readonly Lane[] lanes;
     string? project, person;
     bool saving;
     internal BoardView Editor { get; }
     internal bool Editing => Overlay.IsVisible;
+    internal bool Moving => drag != null || saving;
     internal event Action? WidgetRequested;
 
     public KanbanWindow() : this(new()) { }
 
-    internal KanbanWindow(BoardSession session)
+    internal KanbanWindow(BoardSession session, KanbanOrder? order = null)
     {
         this.session = session;
+        this.order = order ?? new();
         InitializeComponent();
         Editor = new(session);
         EditorScroll.Content = Editor;
@@ -116,6 +116,7 @@ public partial class KanbanWindow : Window
 
     void Draw(Data? snapshot)
     {
+        if (saving) return;
         if (drag != null) CancelDrag();
         Message(snapshot?.Error);
         Add.IsEnabled = Project.IsEnabled = Person.IsEnabled = snapshot is { Error: null };
@@ -125,89 +126,52 @@ public partial class KanbanWindow : Window
         PersonName.Text = person == null ? "Everyone" : person == snapshot.Owner ? "You" : person;
         Clear.IsVisible = project != null || person != null || query != "";
         var today = DateTime.Today;
-        var matches = snapshot.Tasks.Where(t => (project == null || t.Labels.Contains(project)) &&
-            (person == null || t.Assignees.Contains(person)) && Matches(snapshot, t, query));
-        var tasks = Ordered(matches, Day(today)).ToLookup(t => t.Status);
-        int total = tasks.Sum(g => g.Count()), done = tasks["Done"].Count();
+        var tasks = Ordered(snapshot.Tasks, Day(today)).ToLookup(t => t.Status);
+        int total = 0, done = 0;
+        foreach (var lane in lanes)
+        {
+            var visible = order.Apply(lane.Status, tasks[lane.Status]).Where(t =>
+                (project == null || t.Labels.Contains(project)) && (person == null || t.Assignees.Contains(person))
+                && Matches(snapshot, t, query)).ToArray();
+            total += visible.Length;
+            if (lane.Status == "Done") done = visible.Length;
+            lane.Draw(snapshot, visible, today);
+        }
         Summary.Text = $"{total - done} open · {done} done";
         Progress.Maximum = Math.Max(1, total);
         Progress.Value = done;
-        foreach (var lane in lanes)
-            lane.Draw(snapshot, tasks[lane.Status].ToArray(), today);
     }
 
-    internal async Task Move(Item task, string target)
+    internal async Task Move(Item task, string target, int? slot = null)
     {
-        if (saving || Editing || task.Status == target || !Columns.Contains(target)) return;
+        if (saving || Editing || !Columns.Contains(target) || session.Current is not { } current) return;
+        var lane = lanes.Single(l => l.Status == target);
+        bool same = task.Status == target;
+        bool unchanged = same && (slot == null || slot == lane.IndexOf(task));
+        if (unchanged && lifted == null) return;
+        var (before, after) = lane.Neighbors(task, slot);
         saving = true;
-        Page.IsEnabled = false;
+        Page.IsHitTestVisible = false;
+        string? error = null;
         try
         {
-            var result = await session.Move(task, target);
-            if (result.Error != null) Message(result.Error);
+            var landing = Settle(lane);
+            var result = same ? current : await session.Move(task, target);
+            await landing;
+            error = result.Error;
+            if (error == null && !unchanged && slot is int position)
+            {
+                lane.Include(position);
+                if (!order.Place(result, target, task.Id, before, after))
+                    error = "Card order will reset when you reopen the board.";
+            }
         }
-        finally { saving = false; Page.IsEnabled = true; }
-    }
-
-    sealed class Lane
-    {
-        readonly KanbanWindow window;
-        internal readonly string Status;
-        internal readonly Border Root = new() { BorderThickness = new(0.5),
-            CornerRadius = new(9), Padding = new(3) };
-        readonly StackPanel cards = new() { Spacing = 8, Margin = new(0, 0, 0, 6) };
-        readonly ScrollViewer scroll = new() { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
-        readonly TextBlock count = Text("");
-        readonly Button add = new() { Content = Icon("plus", "Second") };
-        int limit = Batch;
-
-        internal Lane(string status, string color, KanbanWindow window)
+        finally
         {
-            Status = status;
-            this.window = window;
-            var dot = new Border { Width = 10, Height = 10, CornerRadius = new(5), BorderThickness = new(1.5) };
-            dot.Bind(Border.BorderBrushProperty, dot.GetResourceObservable(color));
-            if (status != "To Do") dot.Bind(Border.BackgroundProperty, dot.GetResourceObservable(color));
-            add.Classes.Add("flat");
-            AutomationProperties.SetName(add, "Add task to " + status);
-            add.Click += (_, _) => window.Edit(null, status);
-            var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7,
-                Children = { dot, Text(status, 12.5, "Ink", true), count } };
-            var bar = new Grid { ColumnDefinitions = new("*,Auto"), Margin = new(3, 0, 1, 8), Children = { header, add } };
-            Grid.SetColumn(add, 1);
-            scroll.Content = cards;
-            Grid.SetRow(scroll, 1);
-            Root.Child = new Grid { RowDefinitions = new("Auto,*"), Children = { bar, scroll } };
-        }
-
-        internal void Reset() { limit = Batch; scroll.Offset = default; }
-
-        internal void Draw(Data data, Item[] tasks, DateTime today)
-        {
-            count.Text = tasks.Length.ToString();
-            add.IsEnabled = data.Error == null;
-            cards.Children.Clear();
-            if (tasks.Length == 0)
-            {
-                var empty = Text("No tasks");
-                empty.HorizontalAlignment = HorizontalAlignment.Center;
-                var placeholder = new Border { Child = empty, Padding = new(0, 24), BorderThickness = new(1), CornerRadius = new(7) };
-                placeholder.Bind(Border.BorderBrushProperty, placeholder.GetResourceObservable("Line"));
-                cards.Children.Add(placeholder);
-            }
-            foreach (var task in tasks.Take(limit))
-            {
-                var card = Ticket(data, task, today);
-                card.Click += (_, _) => window.Edit(task);
-                cards.Children.Add(card);
-            }
-            if (tasks.Length > limit)
-            {
-                var more = new Button { Content = $"Show more · {tasks.Length - limit} left", HorizontalAlignment = HorizontalAlignment.Stretch };
-                more.Classes.Add("flat");
-                more.Click += (_, _) => { limit += Batch; Draw(data, tasks, today); };
-                cards.Children.Add(more);
-            }
+            saving = false;
+            Page.IsHitTestVisible = true;
+            Draw(session.Current);
+            if (error != null) Message(error);
         }
     }
 }
