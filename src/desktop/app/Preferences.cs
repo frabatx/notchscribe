@@ -5,7 +5,7 @@ namespace Notchscribe.Desktop;
 
 internal sealed record RecordingPreset(string Name, string Source, bool Headphones, bool WriteNote, bool Voices);
 
-internal sealed class Preferences
+internal sealed partial class Preferences
 {
     internal static readonly string Root = OperatingSystem.IsMacOS()
         ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "Notchscribe Desktop")
@@ -54,6 +54,7 @@ internal sealed class Preferences
         var result = JsonSerializer.Deserialize<Preferences>(File.ReadAllBytes(path), JsonSerializerOptions.Web)
             ?? throw new InvalidDataException();
         result.Validate();
+        result.RememberProfiles();
         result.Saved = true;
         return result;
     }
@@ -72,10 +73,11 @@ internal sealed class Preferences
         Claude = info.GetValueOrDefault("claude", "");
         Codex = info.GetValueOrDefault("codex", "");
         Profile = info.GetValueOrDefault("profile", "");
-        if (Profile.Length > 0) Assistant = "claude";
+        if (Profile.Length > 0 && DraftProfile == "") Assistant = "claude";
         if (Saved)
         {
             RememberLauncher();
+            if (Providers.Count == 0) AssistantDiscovery.Discover(this, true);
             return;
         }
         RecorderName = info["name"];
@@ -102,6 +104,7 @@ internal sealed class Preferences
             Database = Environment.GetEnvironmentVariable("NOTCHSCRIBE_NOTION_DATA_SOURCE") ?? Database;
             DatabaseName = Environment.GetEnvironmentVariable("NOTCHSCRIBE_NOTION_NAME") ?? DatabaseName;
         }
+        AssistantDiscovery.Discover(this, true);
     }
 
     void RememberLauncher()
@@ -113,6 +116,11 @@ internal sealed class Preferences
 
     internal void Validate()
     {
+        if (Providers == null || Providers.Any(x => x == null || string.IsNullOrEmpty(x.Id) ||
+            x.Kind is not ("claude" or "codex" or "api") || x.Name == null || x.Command == null || x.ConfigFolder == null) ||
+            Providers.DistinctBy(x => x.Id).Count() != Providers.Count ||
+            (DraftProfile != "" && (Active?.Kind != Assistant || !ProviderProfile.Local(Executable))))
+            throw new InvalidDataException("Check your saved provider profiles.");
         if (PanelTextSize is < 11 or > 14 || Size is < 11 or > 16 || Captions is not ("Off" or "English" or "Italian") ||
             Theme is not ("System" or "Light" or "Dark") || Language is not ("it" or "en") ||
             Model is not ("sonnet" or "opus") || Assistant is not ("" or "automatic" or "claude" or "api" or "codex") ||

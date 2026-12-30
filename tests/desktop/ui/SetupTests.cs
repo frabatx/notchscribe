@@ -27,11 +27,15 @@ internal static class SetupTests
             File.WriteAllText(launcher, "Never executed");
             check(AssistantDiscovery.Find("codex", [".", "", root.FullName]) == launcher &&
                 AssistantDiscovery.Find("claude", [root.FullName]) == "", "Only suggest known local executables");
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(launcher, UnixFileMode.UserRead | UnixFileMode.UserExecute);
             int saved = 0;
             SettingsWindow Open()
             {
                 var sample = new Preferences { RecorderName = "Sam", Vault = vault.FullName, Tasks = root.FullName,
                     Recordings = root.FullName, Claude = launcher, Profile = "Dedicated profile", ClaudeLauncher = launcher };
+                var main = new ProviderProfile { Name = "Claude Work", Command = launcher };
+                sample.Providers.Add(main);
+                sample.ChooseProvider(main);
                 var window = new SettingsWindow(sample, _ => saved++, _ => { }, () => false)
                 { Width = 674, Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
                 window.Select(SettingsWindow.Pages.Length);
@@ -42,6 +46,42 @@ internal static class SetupTests
             var cancel = Open();
             Click(cancel.Cancel);
             check(!cancel.IsVisible && saved == 0, "Defer setup without committing");
+            var editor = Open();
+            editor.Select(2);
+            var first = editor.Draft.Active!;
+            var firstKey = first.Key;
+            editor.AddProvider("claude");
+            var other = editor.Draft.Providers.Last();
+            editor.UpdateLayout();
+            var fields = editor.GetVisualDescendants().OfType<TextBox>().Where(x => x.IsEffectivelyVisible).ToArray();
+            check(fields.Length == 3 && editor.Draft.Active == first, "Adding a profile leaves the active account alone");
+            fields[0].Text = "Personal";
+            fields[1].Text = launcher;
+            var missing = Path.Combine(root.FullName, "Missing folder");
+            fields[2].Text = missing;
+            Click(FindButton(editor, "Use for drafts"));
+            await Idle(editor);
+            check(editor.Draft.Active == first && editor.Message.Text?.Contains("folder") == true, "Missing folder cannot switch accounts");
+            var home = root.CreateSubdirectory("Second profile").FullName;
+            fields[2].Text = home;
+            Click(FindButton(editor, "Use for drafts"));
+            await Idle(editor);
+            check(editor.Draft.Active == other && editor.Draft.ConfigFolder == home && first.Key == firstKey,
+                "Same executable with separate config folders");
+            editor.EditProvider(first);
+            editor.UpdateLayout();
+            check(editor.Draft.Active == other && editor.Scroll.Extent.Width <= editor.Scroll.Viewport.Width + 1,
+                "Browsing keeps the selected provider at minimum width");
+            var prefs = Path.Combine(root.FullName, "preferences.json");
+            editor.Draft.PrepareProviders();
+            editor.Draft.Save(prefs);
+            var restored = Preferences.Load(prefs);
+            check(restored.Active?.Name == "Personal" && restored.Active.Folder == home &&
+                restored.Active.Command == launcher && restored.Providers.Count == 2, "Provider survives reload");
+            var env = new Dictionary<string, string?> { ["CODEX_HOME"] = "stale", ["CLAUDE_CONFIG_DIR"] = "stale" };
+            restored.Active!.ApplyEnvironment(env);
+            check(env["CLAUDE_CONFIG_DIR"] == home && !env.ContainsKey("CODEX_HOME"), "Scope CLI account environment");
+            Click(editor.Cancel);
             var wizard = Open();
             Click(wizard.Next);
             await Idle(wizard);

@@ -167,6 +167,31 @@ public func attach(_ ptr: UnsafeRawPointer) -> Int32 {
     return MenuBar.shared.attach(window)
 }
 
+// Only the translucent rail reveals the native material. The editor paints its own opaque surface.
+@_cdecl("studio_sidebar") @MainActor
+public func sidebar(_ ptr: UnsafeRawPointer, _ dark: Int32) -> Int32 {
+    let owner = Unmanaged<AnyObject>.fromOpaque(ptr).takeUnretainedValue()
+    guard let window = (owner as? NSWindow) ?? (owner as? NSView)?.window,
+          let view = window.contentView else { return 0 }
+    let glass: NSVisualEffectView
+    if let current = view as? NSVisualEffectView {
+        glass = current
+    } else {
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        glass = NSVisualEffectView(frame: view.bounds)
+        glass.material = .sidebar
+        glass.blendingMode = .behindWindow
+        glass.state = .active
+        view.autoresizingMask = [.width, .height]
+        window.contentView = glass
+        glass.addSubview(view)
+        view.frame = glass.bounds
+    }
+    glass.appearance = NSAppearance(named: dark == 1 ? .darkAqua : .aqua)
+    return 1
+}
+
 @_cdecl("studio_appearance") @MainActor
 public func appearance(_ dark: Int32) {
     guard let view = MenuBar.shared.panel?.contentView else { return }

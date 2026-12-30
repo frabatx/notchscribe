@@ -18,8 +18,13 @@ with tempfile.TemporaryDirectory(prefix="desktop review ") as scratch:
     env.pop("NOTCHSCRIBE_NOTION_DATA_SOURCE", None)
 
     for index, provider in enumerate(["claude", "codex"]):
+        account = root / ("Account " + provider)
+        account.mkdir()
+        (account / "test-profile").write_text(provider)
+        env["FIXTURE_EXPECT_ACCOUNT"] = provider
+        env["CLAUDE_CONFIG_DIR"] = env["CODEX_HOME"] = "stale"
         if sys.platform == "win32":
-            probe = dict(provider=provider, executable=str(fixture), plain=index == 1)
+            probe = dict(provider=provider, executable=str(fixture), configFolder=str(account), plain=index == 1)
             result = subprocess.run([bridge, "check-meetings"], input=json.dumps(probe).encode(),
                                     capture_output=True, env=env, check=True, timeout=30)
             assert "Found Orbit" in json.loads(result.stdout)["message"]
@@ -37,7 +42,7 @@ with tempfile.TemporaryDirectory(prefix="desktop review ") as scratch:
 
         def send(action, state, payload=None, **extra):
             request = dict(action=action, provider=provider, executable=str(fixture), session=folder.name,
-                           language="it", text=json.dumps(payload) if payload else "")
+                           language="it", configFolder=str(account), text=json.dumps(payload) if payload else "")
             request.update(extra)
             run = subprocess.run([bridge, "windows"], input=json.dumps(request).encode(), env=env,
                                  capture_output=True, check=True, timeout=30)
@@ -47,6 +52,7 @@ with tempfile.TemporaryDirectory(prefix="desktop review ") as scratch:
             return result["message"]
 
         send("load", "ready")
+        send("draft", "draftFailed", configFolder=str(root / "missing account"))
         send("draft", "draftFailed", executable=str(root / "missing.exe"))
         assert not (folder / "nota-bozza.md").exists()
         draft = send("draft", "draft")

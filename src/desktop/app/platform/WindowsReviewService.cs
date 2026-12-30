@@ -14,7 +14,7 @@ internal sealed class WindowsReviewService(WindowsPaths paths) : IReviewService
     {
         paths = paths with { Recordings = p.Recordings };
         Owner = string.IsNullOrWhiteSpace(p.RecorderName) ? "You" : p.RecorderName;
-        Assistant = new(p.Assistant, p.Executable, p.Language);
+        Assistant = new(p.Assistant, p.Executable, p.Language, p.ConfigFolder, p.ProviderName);
         Changed?.Invoke("", "provider", Assistant.Title);
     }
     internal WindowsAssistant Assistant { get; private set; } = WindowsAssistant.Load(paths);
@@ -70,7 +70,7 @@ internal sealed class WindowsReviewService(WindowsPaths paths) : IReviewService
             JsonSerializer.Deserialize<ReviewView.Choice>(text, JsonSerializerOptions.Web)?.Mode == "notion";
         bool api = Assistant.Provider == "api" && action is "draft" or "tasks" or "quickTask" or "checkTasks" or "suggest";
         string? credential = notion ? (api ? "both" : "notion") : api ? "api" : null;
-        return Run(new { action, session = Path.GetFileName(folder), text, Assistant.Provider, Assistant.Executable, Assistant.Language },
+        return Run(new { action, session = Path.GetFileName(folder), text, Assistant.Provider, Assistant.Executable, Assistant.Language, Assistant.ConfigFolder },
             1260, credential);
     }
 

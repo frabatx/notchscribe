@@ -37,14 +37,15 @@ internal sealed partial class PanelHost
 
     internal void Start()
     {
-        if (real && !File.Exists(Preferences.FileName) && !File.Exists(GuideSeen)) ShowSettings(true);
+        if (real && desktop.Args is ["--providers"]) ShowSettings(false, 2);
+        else if (real && !File.Exists(Preferences.FileName) && !File.Exists(GuideSeen)) ShowSettings(true);
         else Open();
     }
 
     static string GuideSeen => Path.Combine(Preferences.Root, "setup-shown");
     void ShowSettings() => ShowSettings(false);
 
-    async void ShowSettings(bool guide)
+    async void ShowSettings(bool guide, int page = 0)
     {
         if (PreferencesWindow is { } window) { window.Activate(); return; }
         if (opening || closing) return;
@@ -81,7 +82,7 @@ internal sealed partial class PanelHost
                 if (!navigated || !Window.IsVisible) Dispatcher.UIThread.Post(Open);
             };
             Hide();
-            if (guide) dialog.Select(SettingsWindow.Pages.Length);
+            dialog.Select(guide ? SettingsWindow.Pages.Length : page);
             dialog.Show();
             if (guide)
             {

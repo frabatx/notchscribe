@@ -7,6 +7,12 @@ package struct DesktopConfiguration: Decodable {
     package var assistant, model, database, databaseName: String?
     package var notionDisconnected: Bool?
     package var callsBase: String?
+    package var draftProfile, executable, providerName, configFolder: String?
+
+    package var launcher: DesktopLauncher? {
+        guard let draftProfile, !draftProfile.isEmpty else { return nil }
+        return DesktopLauncher(provider: assistant, executable: executable, configFolder: configFolder, name: providerName)
+    }
 
     package static var directory: URL {
         if let root = ProcessInfo.processInfo.environment["NOTCHSCRIBE_DESKTOP_DATA"], !root.isEmpty {
@@ -52,5 +58,39 @@ package struct DesktopConfiguration: Decodable {
             value.notionDataSource = database
             value.notionDataSourceName = databaseName
         }
+    }
+}
+
+// A named account is a single choice. Never re-run discovery when its path disappears.
+package struct DesktopLauncher: Sendable {
+    package let provider: String?
+    package let executable: URL?
+    package let configFolder: String?
+    package let name: String?
+
+    package init(provider: String?, executable: String?, configFolder: String?, name: String? = nil) {
+        self.provider = provider
+        self.configFolder = configFolder.flatMap { $0.isEmpty ? nil : $0 }
+        self.name = name
+        self.executable = executable.flatMap { path -> URL? in
+            guard (path as NSString).isAbsolutePath, !path.isEmpty else { return nil }
+            #if os(Windows)
+            guard path.lowercased().hasSuffix(".exe"), !path.hasPrefix(#"\\"#), !path.hasPrefix("//") else { return nil }
+            #endif
+            return URL(fileURLWithPath: path)
+        }
+    }
+
+    package func apply(to environment: inout [String: String]) throws {
+        for key in environment.keys where ["CODEX_HOME", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN"].contains(key.uppercased()) {
+            environment.removeValue(forKey: key)
+        }
+        guard let configFolder else { return }
+        var dir: ObjCBool = false
+        guard (configFolder as NSString).isAbsolutePath,
+              FileManager.default.fileExists(atPath: configFolder, isDirectory: &dir), dir.boolValue else {
+            throw ProjectIssue("The selected provider folder is unavailable.")
+        }
+        environment[provider == "codex" ? "CODEX_HOME" : "CLAUDE_CONFIG_DIR"] = configFolder
     }
 }

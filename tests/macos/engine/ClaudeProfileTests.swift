@@ -5,6 +5,37 @@ import Foundation
 import Testing
 
 @Suite struct ClaudeProfileTests {
+    @Test func desktopProfilesUseOnlyTheirSelectedFolder() async throws {
+        let space = TestWorkspace()
+        defer { space.remove() }
+        let folders = space.folders()
+        let files = FileManager.default
+        let wrapper = folders.home.appendingPathComponent("account tool")
+        try files.createDirectory(at: folders.home, withIntermediateDirectories: true)
+        let script = """
+            #!/bin/sh
+            printf '%s\\n' "$CLAUDE_CONFIG_DIR" "$CODEX_HOME"
+            """
+        try script.write(to: wrapper, atomically: true, encoding: .utf8)
+        try files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: wrapper.path)
+        for (kind, name) in [("claude", "One"), ("claude", "Two"), ("codex", "Third profile")] {
+            let folder = folders.home.appendingPathComponent(name)
+            try files.createDirectory(at: folder, withIntermediateDirectories: false)
+            let profile = DesktopLauncher(provider: kind, executable: wrapper.path, configFolder: folder.path, name: name)
+            let tools = MacTools(folders: folders, desktop: profile)
+            #expect(tools.claudeCommand.executable == (kind == "claude" ? wrapper : nil))
+            #expect(tools.codexURL == (kind == "codex" ? wrapper : nil))
+            let result = try await tools.execute(wrapper, arguments: [], in: folders.home, apiKey: nil,
+                timeout: 5, priority: .normal, onLine: { _ in })
+            #expect(result.lines.filter { !$0.isEmpty } == [folder.path])
+            try files.removeItem(at: folder)
+            await #expect(throws: ProjectIssue.self) {
+                try await tools.execute(wrapper, arguments: [], in: folders.home, apiKey: nil,
+                    timeout: 5, priority: .normal, onLine: { _ in })
+            }
+        }
+    }
+
     @Test func profileHandlesSignInQuestionsAndConnections() async throws {
         let space = TestWorkspace()
         defer { space.remove() }

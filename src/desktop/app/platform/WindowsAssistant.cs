@@ -4,9 +4,10 @@ namespace Notchscribe.Desktop;
 
 // Keep the launcher separate from the vault. A project or recording cannot
 // select the process that will receive a prompt.
-internal sealed record WindowsAssistant(string Provider = "", string Executable = "", string Language = "en")
+internal sealed record WindowsAssistant(string Provider = "", string Executable = "", string Language = "en",
+    string ConfigFolder = "", string ProviderName = "")
 {
-    internal string Title => Provider switch
+    internal string Title => ProviderName != "" ? ProviderName : Provider switch
     {
         "api" => "Claude API · " + Path.GetFileName(Executable),
         "claude" => "Claude Code · " + Path.GetFileName(Executable),

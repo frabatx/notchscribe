@@ -23,7 +23,7 @@ public partial class SettingsWindow
     readonly TextBlock summary = Label("", true);
     readonly StackPanel checks = new() { Spacing = 9 };
     readonly Dictionary<string, string> testResults = [];
-    static readonly string[] AgentKinds = ["claude", "codex"];
+
 
     void Setup()
     {
@@ -82,6 +82,11 @@ public partial class SettingsWindow
     async void Advance()
     {
         if (!Guided || working) return;
+        if (Guide[step].Page == 2)
+        {
+            try { p.PrepareProviders(); }
+            catch (Exception ex) { Error(ex); return; }
+        }
         if (Guide[step].Page == 5)
         {
             try
@@ -106,13 +111,13 @@ public partial class SettingsWindow
         string archive = p.Destination == "notion" ? p.DatabaseName : p.Vault;
         string view = p.Destination == "obsidian" ? "\nCall list · " + BaseTitle : "";
         summary.Text = $"{Place(p.Destination)} · {archive}{view}\nDrafts · {AssistantName}";
-        foreach (var (kind, fields) in agents)
-            if (fields.Result.Text is { Length: > 0 } status) summary.Text += $"\n{AgentName(kind)} · {status}";
+        foreach (var item in Accounts)
+            if (skillResults.TryGetValue(item.Key, out var status)) summary.Text += $"\n{item.Name} · {status}";
         checks.Children.Clear();
-        void Test(string kind, string title)
+        void Test(ProviderProfile? item, string title)
         {
-            string launcher = kind == "local" ? "" : AgentPath(kind);
-            string key = string.Join("\n", kind, launcher, p.Destination, p.Model);
+            string kind = item?.Kind ?? "local";
+            string key = string.Join("\n", item?.Key ?? kind, p.Destination, p.Model);
             var outcome = Label(testResults.GetValueOrDefault(key, ""), true);
             outcome.IsVisible = outcome.Text?.Length > 0;
             async Task Execute()
@@ -123,7 +128,7 @@ public partial class SettingsWindow
                 try
                 {
                     using var data = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(
-                        new { provider = kind, executable = launcher, plain = p.Destination == "cartella", model = p.Model }));
+                        new { provider = kind, executable = item?.Resolve(), configFolder = item?.Folder, plain = p.Destination == "cartella", model = p.Model }));
                     var response = await DesktopCore.RunAsync<Dictionary<string, string>>("check-meetings", data, timeoutSeconds: 180);
                     if (response.TryGetValue("error", out var error)) throw new InvalidOperationException(error);
                     outcome.Text = testResults[key] = response["message"];
@@ -133,12 +138,12 @@ public partial class SettingsWindow
             var button = kind == "local" ? ActionButton(title, Execute) : Confirm(title, Execute);
             checks.Children.Add(new StackPanel { Spacing = 3, Children = { button, outcome } });
         }
-        Test("local", "Test on this device");
-        var ready = AgentKinds.Where(kind => AgentPath(kind).Length > 0).ToArray();
+        Test(null, "Test on this device");
+        var ready = Accounts.ToArray();
         checks.Children.Add(Label(ready.Length > 0 ?
             "Each test sends two fictional prompts to the selected assistant and may use your plan. It checks retrieval and timestamps separately from skill installation." :
             "No launcher selected. You can still search the sample on this device.", true));
-        foreach (var kind in ready) Test(kind, "Test with " + AgentName(kind));
+        foreach (var item in ready) Test(item, "Test with " + item.Name);
         if (p.Destination == "notion")
             checks.Children.Add(Label("This sample stays out of Notion. Your agent needs its own read access to the calls database.", true));
     }

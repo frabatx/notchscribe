@@ -50,7 +50,7 @@ struct SettingsCommand: Decodable {
                 "model": settings.noteModelName]
             #if canImport(EngineMac)
             let command = tools.claudeCommand
-            values["assistant"] = command.usesProfile ? "claude" : settings.assistant ?? "automatic"
+            values["assistant"] = config.launcher?.provider ?? (command.usesProfile ? "claude" : settings.assistant ?? "automatic")
             values["profile"] = command.usesProfile ? command.title : ""
             values["claude"] = command.executable?.path ?? ""
             values["codex"] = tools.codexURL?.path ?? ""
@@ -58,12 +58,6 @@ struct SettingsCommand: Decodable {
             return values
         }
         #if canImport(EngineMac)
-        if action == "status" {
-            let processing = Processing(tools: tools, log: { _ in })
-            async let claude = processing.claudeStatus()
-            async let codex = processing.codexStatus()
-            return ["message": await claude + "\n" + (await codex)]
-        }
         if action == "forgetKey" || action == "disconnect" {
             try (action == "forgetKey" ? apiKey : notionKey).remove()
             return ["message": "Removed from Keychain."]

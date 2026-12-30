@@ -10,6 +10,7 @@ internal sealed class Mac : IDisposable
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     internal delegate void Handler(int action);
     [DllImport(Library)] static extern void studio_start(Handler callback);
+    [DllImport(Library)] internal static extern int studio_sidebar(nint window, int dark);
     [DllImport(Library)] static extern int studio_attach(nint window);
     [DllImport(Library)] static extern void studio_appearance(int dark);
     [DllImport(Library)] static extern void studio_status(int icon,

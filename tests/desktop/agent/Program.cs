@@ -9,6 +9,12 @@ bool codex = args.FirstOrDefault() == "exec";
 if (codex ? !args.Contains("read-only") || !args.Contains("--ephemeral") :
     !args.Contains("--strict-mcp-config") || !args.Contains("--no-session-persistence") ||
     !args.Contains("--tools=") || args.Contains("--tools")) return 2;
+if (Environment.GetEnvironmentVariable("FIXTURE_EXPECT_ACCOUNT") is { } account)
+{
+    var dir = Environment.GetEnvironmentVariable(codex ? "CODEX_HOME" : "CLAUDE_CONFIG_DIR");
+    var other = Environment.GetEnvironmentVariable(codex ? "CLAUDE_CONFIG_DIR" : "CODEX_HOME");
+    if (dir == null || other != null || File.ReadAllText(Path.Combine(dir, "test-profile")) != account) return 4;
+}
 string SampleAnswer()
 {
     using var data = JsonDocument.Parse(prompt.Substring(prompt.IndexOf('{')));

@@ -10,7 +10,7 @@ namespace Notchscribe.Desktop;
 
 public partial class SettingsWindow : Window
 {
-    internal static readonly string[] Pages = ["General", "Recording", "Assistant", "Skills", "Voices", "Notes", "Board"];
+    internal static readonly string[] Pages = ["General", "Recording", "Providers", "Skills", "Voices", "Notes", "Board"];
     readonly List<StackPanel> pages = [];
     readonly Preferences p;
     readonly Action<Preferences> apply;
@@ -27,6 +27,30 @@ public partial class SettingsWindow : Window
     {
         p = settings; apply = save; navigate = open; busy = blocked;
         InitializeComponent();
+        if (p.Glass)
+        {
+            TransparencyLevelHint = OperatingSystem.IsMacOS() ? [WindowTransparencyLevel.Transparent]
+                : [WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Blur, WindowTransparencyLevel.None];
+            Opened += (_, _) =>
+            {
+                if (OperatingSystem.IsMacOS() && TryGetPlatformHandle() is { Handle: not 0 } handle)
+                {
+                    bool dark = ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark;
+                    if (File.Exists(Path.Combine(AppContext.BaseDirectory, "libStudioMenu.dylib")) &&
+                        Mac.studio_sidebar(handle.Handle, dark ? 1 : 0) != 0)
+                    {
+                        SetGlass(true);
+                        ActualThemeVariantChanged += (_, _) => Mac.studio_sidebar(handle.Handle,
+                            ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark ? 1 : 0);
+                    }
+                }
+                else if (OperatingSystem.IsWindows()) SetWindowsGlass();
+            };
+            PropertyChanged += (_, e) =>
+            {
+                if (OperatingSystem.IsWindows() && e.Property == ActualTransparencyLevelProperty) SetWindowsGlass();
+            };
+        }
         void AddPage(string title, string icon, Action build, Dock dock = Dock.Top)
         {
             var row = new ListBoxItem { Content = Line(new Glyph { Kind = icon }, Label(title)) };
@@ -64,6 +88,15 @@ public partial class SettingsWindow : Window
         else ShowPage(Index);
     }
 
+    void SetWindowsGlass() => SetGlass(ActualTransparencyLevel == WindowTransparencyLevel.AcrylicBlur ||
+        ActualTransparencyLevel == WindowTransparencyLevel.Blur);
+
+    void SetGlass(bool active)
+    {
+        Backdrop.Classes.Set("glass", active);
+        Sidebar.Classes.Set("glass", active);
+    }
+
     bool Guided => Index == Pages.Length;
     internal void Select(int index)
     {
@@ -85,6 +118,7 @@ public partial class SettingsWindow : Window
         {
             if (busy()) throw new InvalidOperationException("Finish recording or processing before saving.");
             ValidateArchive();
+            p.PrepareProviders();
             p.Validate();
             apply(p);
             Close();

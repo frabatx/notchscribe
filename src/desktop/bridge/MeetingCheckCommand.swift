@@ -9,7 +9,7 @@ import EngineMac
 /// shared engine and can never point at a real vault or Notion database.
 struct MeetingCheckCommand: Decodable {
     let provider: String
-    let executable: String?
+    let executable, configFolder: String?
     let plain: Bool
     let model: String?
 
@@ -19,13 +19,13 @@ struct MeetingCheckCommand: Decodable {
             throw ProjectIssue("Select an installed assistant first.")
         }
         #if canImport(EngineMac)
-        let tools = MacTools()
-        let command = tools.claudeCommand
-        let actual = provider == "claude" ? command.executable : tools.codexURL
-        guard actual?.path == executable else { throw ProjectIssue("Launcher changed. Reopen Settings.") }
-        let processing = Processing(tools: MacTools(pinnedCommand: command), log: { _ in })
+        let launcher = DesktopLauncher(provider: provider, executable: executable, configFolder: configFolder)
+        guard let url = launcher.executable, FileManager.default.isExecutableFile(atPath: url.path) else {
+            throw ProjectIssue("Choose an installed launcher first.")
+        }
+        let processing = Processing(tools: MacTools(desktop: launcher), log: { _ in })
         #else
-        let selected = WindowsNotes(data: DesktopConfiguration.directory, provider: provider, executable: executable, language: nil)
+        let selected = WindowsNotes(data: DesktopConfiguration.directory, provider: provider, executable: executable, language: nil, configFolder: configFolder)
         guard selected.tools.executable != nil else { throw ProjectIssue("Choose the signed-in executable.") }
         let processing = selected.processing
         #endif

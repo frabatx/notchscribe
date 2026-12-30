@@ -30,7 +30,7 @@ struct WindowsReview: Decodable {
         let mic: Bool
     }
     let duration: Double?
-    let text, provider, executable, language: String?
+    let text, provider, executable, language, configFolder: String?
 
     struct Turn: Decodable {
         let start, duration: Double
@@ -72,7 +72,7 @@ struct WindowsReview: Decodable {
               ["draft", "load", "routes", "plan", "approve", "tasks", "suggest", "quickTask", "checkTasks"].contains(request.action)
         else { throw Failure.invalid }
         let notes = WindowsNotes(data: URL(fileURLWithPath: data, isDirectory: true), provider: request.provider,
-                                 executable: request.executable, language: request.language)
+                                 executable: request.executable, language: request.language, configFolder: request.configFolder)
         let event = await notes.handle(request.action, folder: here, folders: allowed, text: request.text ?? "")
         return try JSONEncoder().encode(event)
     }

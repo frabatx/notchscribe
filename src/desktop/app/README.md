@@ -117,10 +117,10 @@ Use headphones to keep the microphone from picking up the call a second time.
 
 ## Review on Windows
 
-1. Choose English or Italian in **Settings → General**. In **Assistant**, select a trusted, signed-in
+1. Choose English or Italian in **Settings → General**. In **Providers**, select a trusted, signed-in
    Claude Code or Codex CLI executable (`.exe`). For a separate Claude profile, select its own
-   executable launcher. The preview remembers that exact file and never switches accounts or
-   providers if the launcher fails. Batch and PowerShell scripts are unsupported. Choose **Off**
+   executable launcher or set its config folder. Click **Use for drafts**. The preview remembers that exact file and never switches accounts or
+   providers if the launcher fails. Batch and PowerShell scripts are unsupported. Choose **Turn off**
    to disconnect the assistant. The choice is stored in local app data outside the vault.
 2. Open the document icon, select a completed recording and check the displayed assistant.
    **Generate note** sends spoken text, marked moments and typed points to the chosen CLI over
@@ -215,9 +215,10 @@ keep their preferences. Reopen the guide from **Settings → Setup guide** at an
    review the existing call list, select another Base or turn creation off. For Notion,
    connect your integration and select the database. You can check its properties and
    explicitly confirm creating missing views. See [Find past calls](../../../docs/meeting-archive.md).
-3. Review the assistant launchers. Mac keeps a dedicated Claude profile pinned. Windows
-   suggests local executables and waits for you to choose one. Verify the path, or browse to
-   the trusted profile launcher. The assistant used to draft notes is a separate choice.
+3. Review the detected accounts. Open a row to inspect it. Use **Add provider** for another
+   Claude Code or Codex account. Pick **Use for drafts** to change the account for notes and tasks.
+   The current Mac profile stays selected until you change it. Windows starts with drafts off
+   unless an account has already been selected.
 4. Select the assistants that should receive the three skills. **Install selected** asks for
    confirmation, installs the bundled plugin and checks each installation. You can continue
    without installing anything. Start a new assistant session after installing.
@@ -252,7 +253,13 @@ credentials, skills, a Notion schema or transferred notes take effect immediatel
   You still review the note before saving. Optional call-end detection watches other apps using
   the microphone. After a sustained call and a gap, choose **Keep recording** within ten seconds
   to cancel the stop.
-- **Assistant** selects a launcher and the Claude model. A dedicated Mac profile stays pinned.
+- **Providers** manages separate accounts and the Claude model. Enter a trusted executable in
+  **Command** or select it with the file picker. Set **Config folder** by typing an existing
+  directory or choosing it. Two profiles can use the same executable with different folders.
+  Claude uses `CLAUDE_CONFIG_DIR` and Codex uses `CODEX_HOME`. A wrapper can set its own directory.
+  Leave the folder blank to use the launcher's default. **Check sign-in** checks just the open
+  account. Saving a profile change updates Desktop only. A missing selected command or folder
+  stops the request. Removing a profile keeps its files and installed skills.
   The API option needs a Claude launcher and a verified Anthropic API key. Secrets use Keychain
   on Mac and the Windows credential vault on Windows. The Mac app shares its Keychain entries.
 - **Skills** checks, installs, updates or removes the bundled `meetings`, `note` and `tasks` skills in an agent.

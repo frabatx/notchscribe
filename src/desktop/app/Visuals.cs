@@ -10,6 +10,8 @@ public sealed class Glyph : TemplatedControl
 {
     static readonly Dictionary<string, string> Paths = new()
     {
+        ["terminal"] = "M3 5H21V19H3Z M7 9L10 12L7 15 M13 15H17",
+        ["rays"] = "M12 2V22 M2 12H22 M7 3L17 21 M3 7L21 17 M3 17L21 7 M7 21L17 3",
         ["corner"] = "M5 4H19Q21 4 21 6V18Q21 20 19 20H5Q3 20 3 18V6Q3 4 5 4Z M10 15H16V9 M16 15L10 9",
         ["upper"] = "M5 4H19Q21 4 21 6V18Q21 20 19 20H5Q3 20 3 18V6Q3 4 5 4Z M8 12L12 8L16 12 M12 8V16",
         ["layers"] = "M2 8L12 2.5L22 8L12 13.5L2 8Z M2 12L12 17.5L22 12 M2 16L12 21.5L22 16",

@@ -9,8 +9,10 @@ package struct MacTools: ToolRunner {
     private let profileFile: URL
 
     private let pinnedCommand: ClaudeCommand?
+    private let desktop: DesktopLauncher?
 
-    package init(folders: UserFolders = .current, pinnedCommand: ClaudeCommand? = nil) {
+    package init(folders: UserFolders = .current, pinnedCommand: ClaudeCommand? = nil, desktop: DesktopLauncher? = nil) {
+        self.desktop = desktop
         self.pinnedCommand = pinnedCommand
         home = folders.home
         profileFile = folders.support.appendingPathComponent("claude-profile")
@@ -27,6 +29,7 @@ package struct MacTools: ToolRunner {
     /// The newest Codex on this Mac: an old copy left in the terminal can't use the newest models, while the model in
     /// ~/.codex/config.toml is shared by all the copies.
     package var codexURL: URL? {
+        if let desktop { return desktop.provider == "codex" ? desktop.executable : nil }
         let found = codexCandidates.filter { FileManager.default.isExecutableFile(atPath: $0) }
         guard found.count > 1 else { return found.first.map { URL(fileURLWithPath: $0) } }
         return AssistantModels.newest(found.map { ($0, Self.codexVersion(at: $0)) }).map { URL(fileURLWithPath: $0) }
@@ -81,6 +84,14 @@ package struct MacTools: ToolRunner {
     package var engineCommandURL: URL { home.appendingPathComponent(".local/bin/notchscribe-engine") }
 
     package var claudeCommand: ClaudeCommand {
+        if let desktop {
+            switch desktop.provider {
+            case "api": return .standard(desktop.executable)
+            case "claude":
+                return .profile(name: desktop.name ?? desktop.executable?.lastPathComponent ?? "Claude", executable: desktop.executable)
+            default: return .standard(nil)
+            }
+        }
         if let pinnedCommand { return pinnedCommand }
         let files = FileManager.default
         do {
@@ -108,7 +119,8 @@ package struct MacTools: ToolRunner {
 
     /// The model in ~/.codex/config.toml, for costi.json.
     package var codexModel: String? {
-        let config = (try? String(contentsOf: home.appendingPathComponent(".codex/config.toml"), encoding: .utf8)) ?? ""
+        let directory = desktop?.configFolder.map { URL(fileURLWithPath: $0) } ?? home.appendingPathComponent(".codex")
+        let config = (try? String(contentsOf: directory.appendingPathComponent("config.toml"), encoding: .utf8)) ?? ""
         guard let match = config.range(of: #"(?m)^model\s*=\s*"([^"]+)""#, options: .regularExpression) else { return nil }
         return config[match].split(separator: "\"").dropFirst().first.map(String.init)
     }
@@ -146,6 +158,10 @@ package struct MacTools: ToolRunner {
         let folders = (bundledEngineFolder.map { [$0.path] } ?? [])
             + ["/opt/homebrew/bin", home.appendingPathComponent(".local/bin").path, "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
         environment["PATH"] = folders.joined(separator: ":")
+        if let desktop, desktop.executable == executable {
+            environment.removeValue(forKey: "OPENAI_API_KEY")
+            try desktop.apply(to: &environment)
+        }
         process.environment = environment
         // Pass long or private prompts via stdin, outside the process argument list.
         let handle = try input.map { try FileHandle(forReadingFrom: $0) }

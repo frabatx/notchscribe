@@ -15,34 +15,34 @@ import EngineMac
     }
     var isRecording: Bool { active != nil }
     private(set) var settings = Settings.defaults
-    private let command: ClaudeCommand
+    private var command: ClaudeCommand = .invalidProfile
     private var provider = ""
     private var routing = Set<URL>()
     private let people = DesktopPeople()
-    private lazy var processing = Processing(tools: MacTools(pinnedCommand: command), log: { _ in })
+    private var processing = Processing(tools: MacTools(), log: { _ in })
     private let secret = KeychainSecret(service: "it.frabatx.notchscribe.anthropic", account: "api-key",
                                         label: "notchscribe — Anthropic API key")
     private lazy var worker = RecordingWorkflow(processing: processing, secret: secret, notifications: self, mode: .review)
 
-    private init() {
-        let launcher = MacTools().claudeCommand
-        command = launcher
-        reload()
-    }
+    private init() { reload() }
 
     private func reload() {
-        let launcher = command
+        let config = DesktopConfiguration.load()
+        let launcher = MacTools(desktop: config.launcher).claudeCommand
+        command = launcher
+        processing = Processing(tools: MacTools(pinnedCommand: command, desktop: config.launcher), log: { _ in })
+        worker = RecordingWorkflow(processing: processing, secret: secret, notifications: self, mode: .review)
         var preferences = Settings.defaults
         if let data = try? Data(contentsOf: UserFolders.current.settings),
            let values = try? JSONDecoder().decode(Settings.self, from: data) {
             preferences = values
         }
         preferences.noteLanguage = NoteLanguage.load().rawValue
-        DesktopConfiguration.load().apply(to: &preferences)
+        config.apply(to: &preferences)
         if launcher.usesProfile { preferences.assistant = Assistant.claude.rawValue }
         settings = preferences
         let choice = preferences.assistant.flatMap(Assistant.init(rawValue:))
-        provider = choice == .claude ? launcher.title : choice?.name ?? "Automatic"
+        provider = config.launcher?.name ?? (choice == .claude ? launcher.title : choice?.name ?? "Automatic")
     }
 
     private func send(_ state: String, _ folder: URL, _ message: String = "") {

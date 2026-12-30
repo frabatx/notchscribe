@@ -15,6 +15,7 @@
           <SolidColorBrush x:Key="Ink">#191B23</SolidColorBrush>
           <SolidColorBrush x:Key="Second">#353A48</SolidColorBrush>
           <SolidColorBrush x:Key="ControlFill">#170E1532</SolidColorBrush>
+          <SolidColorBrush x:Key="SidebarGlass">#83F1F4FC</SolidColorBrush>
           <SolidColorBrush x:Key="Rail">#180E1532</SolidColorBrush>
           <SolidColorBrush x:Key="Line">#120C1429</SolidColorBrush>
           <SolidColorBrush x:Key="Selected">White</SolidColorBrush>
@@ -34,6 +35,7 @@
           <SolidColorBrush x:Key="Ink">#F6F6FC</SolidColorBrush>
           <SolidColorBrush x:Key="Second">#DEDFE7</SolidColorBrush>
           <SolidColorBrush x:Key="ControlFill">#22FFFFFF</SolidColorBrush>
+          <SolidColorBrush x:Key="SidebarGlass">#57212234</SolidColorBrush>
           <SolidColorBrush x:Key="Rail">#240A0B1C</SolidColorBrush>
           <SolidColorBrush x:Key="Line">#16FFFFFF</SolidColorBrush>
           <SolidColorBrush x:Key="Selected">#4BFFFFFF</SolidColorBrush>

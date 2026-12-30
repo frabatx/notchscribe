@@ -22,8 +22,9 @@ internal static class AssistantTools
         }
     }
 
-    static async Task<string> Run(string launcher, params string[] arguments)
+    static async Task<string> Run(ProviderProfile profile, params string[] arguments)
     {
+        var launcher = profile.Resolve();
         if (!Path.IsPathFullyQualified(launcher) || !File.Exists(launcher))
             throw new InvalidOperationException("Launcher missing. Check the selected assistant.");
         var start = new ProcessStartInfo(launcher)
@@ -33,7 +34,8 @@ internal static class AssistantTools
         };
         foreach (var arg in arguments) start.ArgumentList.Add(arg);
         foreach (string key in start.Environment.Keys.Where(k => k.StartsWith("NOTCHSCRIBE_", StringComparison.OrdinalIgnoreCase) ||
-            k is "ANTHROPIC_API_KEY" or "ANTHROPIC_AUTH_TOKEN" or "OPENAI_API_KEY").ToArray()) start.Environment.Remove(key);
+            k is "ANTHROPIC_API_KEY" or "ANTHROPIC_AUTH_TOKEN" or "OPENAI_API_KEY" or "CLAUDE_CODE_OAUTH_TOKEN").ToArray()) start.Environment.Remove(key);
+        profile.ApplyEnvironment(start.Environment);
         if (OperatingSystem.IsMacOS())
             start.Environment["PATH"] = Path.GetDirectoryName(launcher) + ":/opt/homebrew/bin:/usr/local/bin:" + start.Environment["PATH"];
         using var task = Process.Start(start) ?? throw new InvalidOperationException("Launcher unavailable.");
@@ -50,21 +52,31 @@ internal static class AssistantTools
         finally { if (!task.HasExited) task.Kill(true); }
     }
 
-    internal static async Task<string> Status(Preferences p)
+    internal static async Task<string> Status(ProviderProfile profile)
     {
-        await Run(p.Executable, p.Assistant == "codex" ? "login" : "auth", "status");
-        return "Signed in.";
+        if (profile.Kind == "codex")
+        {
+            await Run(profile, "login", "status");
+            return "Signed in";
+        }
+        var result = await Run(profile, "auth", "status");
+        using var json = JsonDocument.Parse(result);
+        var root = json.RootElement;
+        if (!root.TryGetProperty("loggedIn", out var login) || login.ValueKind != JsonValueKind.True)
+            return "Signed out";
+        return root.TryGetProperty("email", out var address) && address.GetString() is { Length: > 0 } email
+            ? "Signed in · " + email : "Signed in";
     }
 
-    internal static async Task<string> Skills(Preferences p, string kind, string action)
+    internal static async Task<string> Skills(ProviderProfile profile, string action)
     {
-        bool codex = kind == "codex";
-        string launcher = AssistantDiscovery.Selected(p, kind);
+        bool codex = profile.Kind == "codex";
+        _ = profile.Resolve();
         if (action == "check")
         {
             if (codex)
             {
-                var home = Environment.GetEnvironmentVariable("CODEX_HOME") ??
+                var home = profile.Folder.Length > 0 ? profile.Folder :
                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex");
                 var config = Path.Combine(home, "config.toml");
                 bool enabled = false;
@@ -92,7 +104,7 @@ internal static class AssistantTools
                 return File.Exists(Path.Combine(latest, "skills", "meetings", "SKILL.md"))
                     ? status : status + " · update for meeting search";
             }
-            using var plugins = JsonDocument.Parse(await Run(launcher, "plugin", "list", "--json"));
+            using var plugins = JsonDocument.Parse(await Run(profile, "plugin", "list", "--json"));
             foreach (var item in plugins.RootElement.EnumerateArray())
                 if (item.GetProperty("id").GetString() == Id &&
                     (!item.TryGetProperty("enabled", out var on) || on.GetBoolean()))
@@ -101,12 +113,12 @@ internal static class AssistantTools
         }
         async Task Unregister()
         {
-            try { await Run(launcher, "plugin", "marketplace", "remove", "notchscribe"); }
+            try { await Run(profile, "plugin", "marketplace", "remove", "notchscribe"); }
             catch (InvalidOperationException) { /* The marketplace may not be registered yet. */ }
         }
         if (action == "remove")
         {
-            await Run(launcher, "plugin", codex ? "remove" : "uninstall", Id);
+            await Run(profile, "plugin", codex ? "remove" : "uninstall", Id);
             await Unregister();
             return "Removed.";
         }
@@ -114,14 +126,14 @@ internal static class AssistantTools
         if (Version == "Package unavailable" || !new[] { "meetings", "note", "tasks" }.All(name =>
             File.Exists(Path.Combine(Marketplace, "notchscribe", "skills", name, "SKILL.md")))) throw new InvalidOperationException("The bundled package is incomplete.");
         await Unregister();
-        await Run(launcher, "plugin", "marketplace", "add", Marketplace);
-        await Run(launcher, "plugin", codex ? "add" : "install", Id);
+        await Run(profile, "plugin", "marketplace", "add", Marketplace);
+        await Run(profile, "plugin", codex ? "add" : "install", Id);
         if (!codex)
         {
-            await Run(launcher, "plugin", "update", Id);
-            await Run(launcher, "plugin", "enable", Id);
+            await Run(profile, "plugin", "update", Id);
+            await Run(profile, "plugin", "enable", Id);
         }
-        var installed = await Skills(p, kind, "check");
+        var installed = await Skills(profile, "check");
         if (installed != "Installed · " + Version) throw new InvalidOperationException("Could not verify the installed skill version. Check the launcher and try again.");
         return installed;
     }

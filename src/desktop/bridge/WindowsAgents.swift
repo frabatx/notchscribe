@@ -5,8 +5,9 @@ import EngineCore
 /// Only an executable selected in desktop preferences may run. A missing profile
 /// is an error, never a reason to search PATH or switch accounts.
 struct WindowsAgent: ToolRunner, SecretStore {
-    let provider: String?
-    let executable: URL?
+    let launcher: DesktopLauncher
+    var provider: String? { launcher.provider }
+    var executable: URL? { launcher.executable }
     var claudeCommand: ClaudeCommand {
         if provider == "api" { return .standard(executable) }
         guard provider == "claude", let executable else { return .invalidProfile }
@@ -39,11 +40,13 @@ struct WindowsAgent: ToolRunner, SecretStore {
             args.replaceSubrange(index...(index + 1), with: ["--tools="])
         }
         process.arguments = args
-        process.environment = ProcessInfo.processInfo.environment.filter {
+        var environment = ProcessInfo.processInfo.environment.filter {
             let key = $0.key.uppercased()
             return !key.hasPrefix("NOTCHSCRIBE_") && !["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY"].contains(key)
         }
-        if let apiKey { process.environment?["ANTHROPIC_API_KEY"] = apiKey }
+        try launcher.apply(to: &environment)
+        if let apiKey { environment["ANTHROPIC_API_KEY"] = apiKey }
+        process.environment = environment
         let stdin = try input.map { try FileHandle(forReadingFrom: $0) }
         defer { try? stdin?.close() }
         process.standardInput = stdin
@@ -73,16 +76,9 @@ struct WindowsNotes {
     let processing: Processing
     private let files = FileManager.default
 
-    init(data: URL, provider: String?, executable: String?, language: String?) {
+    init(data: URL, provider: String?, executable: String?, language: String?, configFolder: String? = nil) {
         let env = ProcessInfo.processInfo.environment
-        let path = executable.flatMap { value -> URL? in
-            guard (value as NSString).isAbsolutePath, !value.isEmpty else { return nil }
-            #if os(Windows)
-            guard value.lowercased().hasSuffix(".exe") else { return nil }
-            #endif
-            return URL(fileURLWithPath: value)
-        }
-        tools = WindowsAgent(provider: provider, executable: path)
+        tools = WindowsAgent(launcher: DesktopLauncher(provider: provider, executable: executable, configFolder: configFolder))
         processing = Processing(tools: tools, log: { _ in })
         history = data.appendingPathComponent("review.json")
         let shared = SharedSettings.load()

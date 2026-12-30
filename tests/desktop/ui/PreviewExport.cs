@@ -263,12 +263,21 @@ internal static class PreviewExport
                     Inbox = "Inbox", Pictures = "Attachments", Captions = "Italian", Assistant = "automatic",
                     Presets = [new("Weekly sync", "Audio only", true, false, false)]
                 };
+                sampleSettings.Providers = [
+                    new() { Name = "Claude Work", Command = "~/.local/bin/claude-work" },
+                    new() { Name = "Claude Personal", Command = "/opt/homebrew/bin/claude", ConfigFolder = "~/.claude" },
+                    new() { Name = "Codex", Kind = "codex", Command = "~/.local/bin/codex" }];
+                sampleSettings.DraftProfile = sampleSettings.Providers[0].Id;
                 var settings = new SettingsWindow(sampleSettings, _ => { }, _ => { }, () => false)
                 {
                     Opacity = 0, ShowActivated = false, ShowInTaskbar = false, RequestedThemeVariant = ThemeVariant.Dark,
                     WindowDecorations = WindowDecorations.None
                 };
                 settings.Show();
+                await Layout();
+                if (OperatingSystem.IsMacOS() && File.Exists(Path.Combine(AppContext.BaseDirectory, "libStudioMenu.dylib")))
+                    Check(settings.Sidebar.Classes.Contains("glass") && settings.Backdrop.Background is ISolidColorBrush { Color.A: 0 },
+                        "Native sidebar material behind a transparent rail");
                 for (int i = 0; i < SettingsWindow.Pages.Length; i++)
                 {
                     settings.Select(i);
