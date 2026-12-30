@@ -11,7 +11,10 @@ route the note to a vault, Markdown folder, configured Notion database or record
 Use **+ New** to register a project when you save. [See the review steps](../src/desktop/app/README.md#review-on-mac).
 On Mac, open **People & voices** to play clips and name speakers from Desktop recordings.
 Voice recognition starts off for each call. **Today** edits the local task board on Mac and Windows.
-Use **Review tasks…** in a Mac draft to choose additions and closures before saving.
+Use **Review tasks…** to choose additions and closures before saving.
+On Windows, [install the preview](../src/desktop/app/README.md#install-the-windows-preview),
+[download the speech models](../src/desktop/app/README.md#record-on-windows) and
+[set up the optional assistant](../src/desktop/app/README.md#review-on-windows).
 
 - [Installation, step by step](#installation-step-by-step)
 - [Your first call](#your-first-call)

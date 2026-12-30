@@ -1,6 +1,7 @@
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Notchscribe.Desktop;
 
@@ -12,24 +13,41 @@ internal static class DesktopUpdates
     static async Task<(string Name, Uri Url, string Hash)?> Latest()
     {
         using var releases = JsonDocument.Parse(await Client.GetByteArrayAsync($"https://api.github.com/repos/{Repo}/releases"));
-        var suffix = OperatingSystem.IsMacOS() ? "-mac-arm64.dmg" : "-win-x64-Setup.exe";
-        foreach (var release in releases.RootElement.EnumerateArray())
+        return SelectUpdate(releases.RootElement, typeof(DesktopUpdates).Assembly.GetName().Version!, OperatingSystem.IsMacOS());
+    }
+
+    // A shared release can contain builds with independent versions. Compare the Desktop
+    // asset version, never the stable Mac tag. Keep accepting dedicated Desktop releases.
+    internal static (string Name, Uri Url, string Hash)? SelectUpdate(JsonElement releases, Version installed, bool mac)
+    {
+        const string prefix = "Notchscribe-Desktop-";
+        var suffix = mac ? "-mac-arm64.dmg" : "-win-x64-Setup.exe";
+        var newest = installed;
+        (string Tag, string Name, string? Digest)? latest = null;
+        foreach (var release in releases.EnumerateArray())
         {
-            string tag = release.GetProperty("tag_name").GetString()!;
-            if (!tag.StartsWith("desktop-v") || !Version.TryParse(tag[9..], out var version) ||
-                release.GetProperty("draft").GetBoolean()) continue;
-            if (version <= typeof(DesktopUpdates).Assembly.GetName().Version) continue;
+            if (release.GetProperty("draft").GetBoolean()) continue;
+            var tag = release.GetProperty("tag_name").GetString()!;
+            var match = Regex.Match(tag, @"\A(desktop-)?v([0-9]+\.[0-9]+\.[0-9]+)\z");
+            if (!match.Success) continue;
             foreach (var asset in release.GetProperty("assets").EnumerateArray())
             {
                 var name = asset.GetProperty("name").GetString()!;
-                if (name != $"Notchscribe-Desktop-{tag[9..]}{suffix}") continue;
-                if (!asset.TryGetProperty("digest", out var digest) || digest.GetString() is not { Length: 71 } hash ||
-                    !hash.StartsWith("sha256:")) throw new InvalidOperationException("Release checksum unavailable.");
-                return (name, new Uri($"https://github.com/{Repo}/releases/download/{tag}/{name}"), hash[7..]);
+                if (!name.StartsWith(prefix, StringComparison.Ordinal) || !name.EndsWith(suffix, StringComparison.Ordinal)) continue;
+                var number = name[prefix.Length..^suffix.Length];
+                if (match.Groups[1].Success && number != match.Groups[2].Value) continue;
+                if (!Version.TryParse(number, out var version) || version.Build < 0 || version.Revision >= 0 ||
+                    number != version.ToString() || version <= newest) continue;
+                newest = version;
+                latest = (tag, name, asset.TryGetProperty("digest", out var digest) ? digest.GetString() : null);
             }
         }
-        return null;
+        if (latest is not { } found) return null;
+        if (found.Digest is not { } hash || !Regex.IsMatch(hash, @"\Asha256:[0-9a-fA-F]{64}\z"))
+            throw new InvalidOperationException("Release checksum unavailable.");
+        return (found.Name, new Uri($"https://github.com/{Repo}/releases/download/{found.Tag}/{found.Name}"), hash[7..]);
     }
+
     internal static async Task<string> Check() => await Latest() is { } asset ?
         "Update available · " + asset.Name : "No newer Desktop release for this device.";
     internal static async Task<string> Download()

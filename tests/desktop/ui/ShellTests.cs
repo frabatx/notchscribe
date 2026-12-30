@@ -87,6 +87,37 @@ internal static class ShellTests
     internal static MemoryStream Sample() => new(System.Text.Encoding.UTF8.GetBytes(
         "## Transcript\r\n**Tu** [00:01]\r\n: Ready?\r\n**Guest** [1:02:03]\r\n: Sì.\r\n"));
 
+    internal static void Updates()
+    {
+        var hash = new string('a', 64);
+        string Windows(string version) => $"Notchscribe-Desktop-{version}-win-x64-Setup.exe";
+        object Release(string tag, string name, bool draft = false, string? digest = null) =>
+            new { tag_name = tag, draft, assets = new[] { new { name, digest = digest ?? "sha256:" + hash } } };
+        var releases = JsonSerializer.SerializeToElement(new[]
+        {
+            Release("v1.1.4", "notchscribe-1.1.4-arm64.dmg"),
+            Release("v1.1.3", Windows("1.0.1")),
+            Release("v1.1.2", Windows("1.0.2"), draft: true),
+            Release("desktop-v1.0.2", Windows("1.0.9")),
+            Release("unrelated", Windows("3.0.0")),
+            Release("desktop-v1.0.0", Windows("1.0.0"))
+        });
+        var old = new Version(1, 0, 0, 0);
+        var update = DesktopUpdates.SelectUpdate(releases, old, false);
+        if (update is not { } hit || hit.Name != Windows("1.0.1") || hit.Hash != hash ||
+            hit.Url.AbsolutePath != $"/frabatx/notchscribe/releases/download/v1.1.3/{hit.Name}" ||
+            DesktopUpdates.SelectUpdate(releases, new Version(1, 0, 1, 0), false) != null ||
+            DesktopUpdates.SelectUpdate(releases, old, true) != null)
+            throw new Exception("Shared release mixed platforms or versions");
+        var dedicated = JsonSerializer.SerializeToElement(new[] { Release("desktop-v1.0.2", Windows("1.0.2")) });
+        if (DesktopUpdates.SelectUpdate(dedicated, old, false)?.Name != Windows("1.0.2"))
+            throw new Exception("Desktop release missing");
+        var invalid = JsonSerializer.SerializeToElement(new[] { Release("v1.1.3", Windows("1.0.1"), digest: "sha256:bad") });
+        try { DesktopUpdates.SelectUpdate(invalid, old, false); }
+        catch (InvalidOperationException) { return; }
+        throw new Exception("Invalid release checksum accepted");
+    }
+
     internal static void Placement()
     {
         int count = 0;

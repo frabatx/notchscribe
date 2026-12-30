@@ -18,8 +18,8 @@ Back to the [README](../README.md) · the [guide](guide.md)
 
 ### Does the desktop preview record real calls?
 
-Yes, on Mac. **Record** starts local capture in Notchscribe Desktop. Clicking outside hides
-the panel while the recording continues. Click the red menu bar icon to reopen it, then choose
+Yes, on Mac and Windows. **Record** starts local capture in Notchscribe Desktop. Clicking outside hides
+the panel while the recording continues. Click the red icon in the Mac menu bar or Windows notification area, then choose
 **Stop**. The [desktop preview](../src/desktop/app/README.md) transcribes the audio locally and
 opens the review panel. **Generate note** is optional. It shares the spoken transcript, markers and
 typed points with the named assistant. The folder button reveals the recording. In a draft, **Save to**
@@ -27,12 +27,13 @@ chooses the destination. **Projects** lists existing routes. **+ New** prepares 
 **Suggest…** explains which details a separate assistant request would share. Saving to Notion sends
 the approved note and transcript to the configured database. **Show note** reveals the saved file or
 opens its Notion page.
-The **Demo call** button on Windows still uses fictional data. **Today** edits real Markdown tasks on
-both platforms. On Mac, **People & voices** shares the stable app’s voice library. Enabling recognition
+On Windows, [download the speech models](../src/desktop/app/README.md#record-on-windows)
+for local transcription and [configure an assistant](../src/desktop/app/README.md#review-on-windows)
+if you want drafts. **Today** edits local Markdown tasks on both platforms. On Mac, **People & voices** shares the stable app’s voice library. Enabling recognition
 stores voiceprints locally for that call. Ask everyone first. The [desktop guide](../src/desktop/app/README.md#today-and-the-local-board)
 describes the optional assistant requests for tasks.
 
-## Can I try it without recording anyone?
+### Can I try it without recording anyone?
 
 Yes. The [walkthrough](demo.md) uses fictional data and needs no account. In the app, **Setup guide → Try it**
 uses a bundled transcript and slide with your actual assistant account. Choose an empty Markdown folder

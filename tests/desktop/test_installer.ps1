@@ -40,6 +40,8 @@ foreach ($operation in 'Install', 'Reinstall') {
     if (Get-ChildItem -LiteralPath $app -File -Recurse | Where-Object { $_.Name -in 'Fixture.exe','Fixture.dll' -or $_.Extension -eq '.pdb' }) {
         throw 'Test or debug files included in the installer'
     }
+    & $exe --test-updates | Out-Host
+    if ($LASTEXITCODE) { throw 'Installed update selection failed' }
     & $exe --test-transcript | Out-Host
     if ($LASTEXITCODE) { throw 'Installed transcript reader failed' }
 }

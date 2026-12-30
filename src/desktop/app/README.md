@@ -53,6 +53,8 @@ missing, install them and retry. A failed discard never starts automatic transcr
 
 ## Install the Windows preview
 
+Find the Windows installer and its SHA-256 file in the
+[shared GitHub release](https://github.com/frabatx/notchscribe/releases/tag/v1.1.3).
 The x64 preview needs Windows 10 version 2004 (build 19041) or later. The installer is unsigned.
 Use a build you trust and compare the result of
 `Get-FileHash .\Notchscribe-Desktop-1.0.1-win-x64-Setup.exe -Algorithm SHA256` with the supplied SHA-256
@@ -68,7 +70,7 @@ assistant settings and any earlier portable build in place.
 
 ## Record on Windows
 
-[Build the x64 preview](#build-from-the-repository-root). Ask everyone before recording.
+[Install the x64 preview](#install-the-windows-preview). Ask everyone before recording.
 Use headphones to keep the microphone from picking up the call a second time.
 
 1. Select the source from **Share** or click the preview. Visual modes save
@@ -213,8 +215,9 @@ credentials, skills, a Notion schema or transferred notes take effect immediatel
 - **General** sets the recorder name, notes language, theme, glass and panel position.
   **Panel → Text size** adjusts labels and fields from 11 to 14 pt (default 12 pt).
   Captions and transcript text have their own size in **Voices**. Check
-  for updates manually or once daily. The preview checks GitHub for matching `desktop-v` releases,
-  verifies a downloaded installer's SHA-256 digest and leaves installation to you. The stable
+  for updates manually or once daily. The preview checks GitHub for its own platform and installer
+  version in shared `v` or dedicated `desktop-v` releases. It verifies the SHA-256 digest
+  and leaves installation to you. The stable
   Mac Sparkle feed and temporary development builds are separate.
 - **Recording** selects a recordings folder. Changing folders switches the list and keeps
   existing files in place. Saved presets appear in **Record → Share**. They combine a capture source, headphones, voice prompts

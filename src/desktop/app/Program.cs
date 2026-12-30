@@ -23,6 +23,7 @@ internal static class Program
             return 0;
         }
         if (args is ["--test-transcript"]) { ShellTests.Transcript().GetAwaiter().GetResult(); return 0; }
+        if (args is ["--test-updates"]) { ShellTests.Updates(); return 0; }
         if (args is ["--test-placement"]) { ShellTests.Placement(); return 0; }
         var builder = AppBuilder.Configure<App>().UsePlatformDetect()
             .With(new Avalonia.Media.FontManagerOptions

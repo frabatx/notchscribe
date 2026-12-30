@@ -4,19 +4,20 @@
 
 <p align="center">
   <b>Turn a call into a project note and a list of tasks.</b><br>
-  Record from the Mac menu bar, transcribe locally and review a draft from Claude Code or Codex.
+  Record from the Mac menu bar or the Windows notification area. Transcribe locally and review a draft from Claude Code or Codex.
 </p>
 
 <p align="center">
   <img alt="macOS 26 or later" src="https://img.shields.io/badge/macOS-26%2B-black?logo=apple">
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple%20Silicon-M1%20or%20later-555">
   <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white">
-  <img alt="Transcription on your Mac" src="https://img.shields.io/badge/transcription-on%20your%20Mac-2ea44f">
-  <img alt="Version 1.1.3" src="https://img.shields.io/badge/version-1.1.3-6f42c1">
+  <img alt="Mac stable 1.1.3" src="https://img.shields.io/badge/Mac_stable-1.1.3-6f42c1">
+  <img alt="Windows x64 preview 1.0.1" src="https://img.shields.io/badge/Windows_x64-preview_1.0.1-476582">
 </p>
 
 <p align="center">
   <a href="#install"><b>Download for Mac</b></a> ·
+  <a href="src/desktop/app/README.md#install-the-windows-preview"><b>Windows preview</b></a> ·
   <a href="docs/demo.md">See the demo</a> ·
   <a href="#what-it-does">What it does</a> ·
   <a href="#how-it-works">How it works</a> ·
