@@ -113,6 +113,43 @@ private final class ExampleHost: RecordingWorkspace, NotificationService {
 
 @MainActor
 @Suite struct WorkflowTests {
+    @Test func sampleSearchRejectsGuessesAndExternalPaths() async throws {
+        for request in [#"{"root":"/outside"}"#, #"{"query":"no match"}"#,
+                        #"{"project":"Orbit","query":"launch","transcripts":true}"#] {
+            var turns = 0
+            await #expect(throws: ProjectIssue.self) {
+                try await MeetingCheck.run(plain: false) { prompt in
+                    turns += 1
+                    #expect(!prompt.contains(NSHomeDirectory()))
+                    if turns == 1 { return request }
+                    return #"{"code":"guessed","seconds":0}"#
+                }
+            }
+            #expect(turns == (request.contains("Orbit") ? 2 : 1))
+        }
+    }
+
+    @Test func setupProbeChecksTheSelectedTranscriptAndTimestamp() async throws {
+        for plain in [true, false] {
+            let result = try await MeetingCheck.run(plain: plain) { prompt in
+                if prompt.hasPrefix("Meeting search exercise.") {
+                    return #"{"project":"Orbit","query":"launch","transcripts":true}"#
+                }
+                #expect(!prompt.contains("POSTPONED"))
+                let data = Data(try #require(prompt.split(separator: "\n").last).utf8)
+                let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+                let match = try #require((object["results"] as? [[String: Any]])?.first)
+                let quote = try #require((match["quotes"] as? [[String: Any]])?.first)
+                let text = try #require(quote["text"] as? String)
+                let code = try #require(text.dropLast().split(separator: " ").last)
+                let seconds = try #require(quote["time"] as? Int)
+                let answer = #"{"code":"\#(code)","seconds":\#(seconds)}"#
+                return plain ? answer : "```json\n\(answer)\n```"
+            }
+            #expect(result.hasPrefix("Found Orbit"))
+        }
+    }
+
     @Test func registeredProjectsReachTheNextDraftWithBothAssistants() async throws {
         let space = TestWorkspace()
         defer { space.remove() }

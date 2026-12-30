@@ -9,7 +9,16 @@ bool codex = args.FirstOrDefault() == "exec";
 if (codex ? !args.Contains("read-only") || !args.Contains("--ephemeral") :
     !args.Contains("--strict-mcp-config") || !args.Contains("--no-session-persistence") ||
     !args.Contains("--tools=") || args.Contains("--tools")) return 2;
-var answer = prompt.StartsWith("Suggest a filing") ? """{"path":"Atlas/Notes","why":"Project keyword."}""" :
+string SampleAnswer()
+{
+    using var data = JsonDocument.Parse(prompt.Substring(prompt.IndexOf('{')));
+    var quote = data.RootElement.GetProperty("results")[0].GetProperty("quotes")[0];
+    string code = quote.GetProperty("text").GetString()!.TrimEnd('.').Split(' ').Last();
+    return JsonSerializer.Serialize(new { code, seconds = quote.GetProperty("time").GetInt32() });
+}
+var answer = prompt.StartsWith("Meeting search exercise.") ? """{"project":"Orbit","query":"launch","transcripts":true}""" :
+    prompt.StartsWith("Meeting search result.") ? SampleAnswer() :
+    prompt.StartsWith("Suggest a filing") ? """{"path":"Atlas/Notes","why":"Project keyword."}""" :
     prompt.Contains("Open tasks in this project") ? """{"tasks":[{"title":"Send details","person":"You"}],"closes":[]}""" :
     prompt.Contains("Example sentence") && prompt.Contains("Example marker") && prompt.Contains("Example point")
         ? "# Atlas review\n\n## Decisions\n\nCheck the draft." : "";

@@ -322,7 +322,7 @@ public func transferCalls(
     from source: TransferPlace, to destination: TransferPlace, client: NotionClient?, map: ProjectMap,
     attachments: String, inbox: String, recorder: String, register registerURL: URL = TransferRegister.defaultURL,
     dryRun: Bool = false, limit: Int? = nil, only: String? = nil, folders: FolderChoices = FolderChoices(),
-    language: NoteLanguage = .english, progress: @Sendable (TransferProgress) async -> Void
+    language: NoteLanguage = .english, createBase: Bool = true, progress: @Sendable (TransferProgress) async -> Void
 ) async throws -> TransferProgress {
     let route = "\(source.key)→\(destination.key)"
     var register = TransferRegister.load(from: registerURL)
@@ -360,7 +360,7 @@ public func transferCalls(
             case .folder(let url, let plain):
                 written = try writeCall(
                     call, to: url, plain: plain, attachments: attachments, inbox: inbox, map: map, folders: folders,
-                    language: language).path
+                    language: language, createBase: createBase && state.done == 0).path
             case .notion(let id):
                 guard let client else { throw NotionError(status: 401, code: "", message: "") }
                 let page = try await writeCallToNotion(

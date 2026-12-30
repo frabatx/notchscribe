@@ -295,7 +295,7 @@ public func noteFileName(_ title: String) -> String {
 /// never over an existing file. `plain`: plain Markdown with relative links. Returns the note's file.
 public func writeCall(
     _ call: TransferCall, to root: URL, plain: Bool, attachments: String, inbox: String, map: ProjectMap,
-    folders: FolderChoices = FolderChoices(), language: NoteLanguage = .english
+    folders: FolderChoices = FolderChoices(), language: NoteLanguage = .english, createBase: Bool = true
 ) throws -> URL {
     let fileManager = FileManager.default
     let project = call.text(CallKey.project.rawValue)
@@ -384,7 +384,7 @@ public func writeCall(
     }
     try fileManager.createDirectory(at: note.deletingLastPathComponent(), withIntermediateDirectories: true)
     try text.write(to: note, atomically: true, encoding: .utf8)
-    CallsBase.afterSave(in: root, plain: plain)
+    if createBase { CallsBase.afterSave(in: root, plain: plain) }
     return note
 }
 

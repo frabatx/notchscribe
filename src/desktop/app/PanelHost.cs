@@ -219,7 +219,8 @@ internal sealed partial class PanelHost : IDisposable
 
     async void ShowPanel(bool userInitiated)
     {
-        if (closing) return;
+        if (closing || opening) return;
+        if (PreferencesWindow?.InSetup == true) { PreferencesWindow.Activate(); return; }
         var token = ++presentation;
         pending = true;
         Target = AnchorNow();

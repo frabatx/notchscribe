@@ -45,7 +45,8 @@ public struct CallNote: Sendable {
     /// who spoke, meeting), and the note is marked approved. `plain`: written as plain Markdown, with relative links
     /// instead of Obsidian's `[[…]]`. Returns where the note and the transcript went.
     public func save(
-        from recording: MeetingPackage, in folder: URL, map: ProjectMap, plain: Bool = false, language: NoteLanguage = .english
+        from recording: MeetingPackage, in folder: URL, map: ProjectMap, plain: Bool = false, language: NoteLanguage = .english,
+        createBase: Bool = true
     ) throws -> (note: URL, transcript: URL?) {
         let fileManager = FileManager.default
         let candidate = folder.appendingPathComponent(target)
@@ -106,7 +107,7 @@ public struct CallNote: Sendable {
             try? fileManager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? fileManager.copyItem(at: source, to: destination)
         }
-        CallsBase.afterSave(in: folder, plain: plain)
+        if createBase { CallsBase.afterSave(in: folder, plain: plain) }
         return (note, transcript?.url)
     }
 }

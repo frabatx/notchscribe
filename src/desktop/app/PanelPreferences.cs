@@ -35,7 +35,16 @@ internal sealed partial class PanelHost
         PreferencesWindow?.Close();
     }
 
-    async void ShowSettings()
+    internal void Start()
+    {
+        if (real && !File.Exists(Preferences.FileName) && !File.Exists(GuideSeen)) ShowSettings(true);
+        else Open();
+    }
+
+    static string GuideSeen => Path.Combine(Preferences.Root, "setup-shown");
+    void ShowSettings() => ShowSettings(false);
+
+    async void ShowSettings(bool guide)
     {
         if (PreferencesWindow is { } window) { window.Activate(); return; }
         if (opening || closing) return;
@@ -72,7 +81,13 @@ internal sealed partial class PanelHost
                 if (!navigated || !Window.IsVisible) Dispatcher.UIThread.Post(Open);
             };
             Hide();
+            if (guide) dialog.Select(SettingsWindow.Pages.Length);
             dialog.Show();
+            if (guide)
+            {
+                try { File.WriteAllText(GuideSeen, ""); }
+                catch (Exception) { Preferences.Log("Could not remember setup dismissal"); }
+            }
             dialog.Activate();
         }
         catch (Exception ex)
@@ -80,7 +95,7 @@ internal sealed partial class PanelHost
             PreferencesWindow = null;
             if (real) Preferences.Log("Cannot open settings · " + ex.GetType().Name);
             Panel.Notify("Cannot open settings. Check the Desktop configuration and app installation.");
-            if (!closing) { Open(); Panel.ShowNotifications(); }
+            if (!closing) { opening = false; Open(); Panel.ShowNotifications(); }
         }
         finally { opening = false; }
     }

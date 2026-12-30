@@ -29,7 +29,8 @@ extension Processing {
         return draft
     }
 
-    func reviewAnswer(_ prompt: String, settings: Settings, secret: any SecretStore) async throws -> String {
+    package func reviewAnswer(_ prompt: String, settings: Settings, secret: any SecretStore,
+                              timeout: TimeInterval = 600, allowRetry: Bool = true) async throws -> String {
         let files = FileManager.default
         let folder = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try files.createDirectory(at: folder, withIntermediateDirectories: false,
@@ -49,11 +50,11 @@ extension Processing {
                         "--safe-mode", "--tools", "", "--strict-mcp-config", "--no-session-persistence",
                         "--system-prompt", "Review meeting notes and tasks using only the supplied evidence. Follow the requested output format."]
             let json = try await runClaude(executable, arguments: args, in: folder, model: model,
-                                           apiKey: key, timeout: 600, input: input)
+                                           apiKey: key, timeout: timeout, input: input, allowRetry: allowRetry)
             answer = json["result"] as? String ?? ""
         case .codex:
             answer = try await runCodex("-", in: folder, writable: false, effort: "medium",
-                                        timeout: 600, input: input).answer
+                                        timeout: timeout, input: input, allowRetry: allowRetry).answer
         }
         try Task.checkCancellation()
         let text = answer.trimmingCharacters(in: .whitespacesAndNewlines)

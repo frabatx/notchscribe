@@ -57,6 +57,31 @@ public enum CallsBase {
 
     """
 
+    /// Discover by filename only. Do not follow links or read private view definitions.
+    public static func choices(in vault: URL) throws -> [String] {
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey]
+        guard (try? vault.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true,
+              let urls = FileManager.default.enumerator(at: vault, includingPropertiesForKeys: Array(keys),
+                  options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { throw CocoaError(.fileReadNoPermission) }
+        var paths = [String]()
+        for case let file as URL in urls where file.pathExtension.lowercased() == "base" {
+            guard let flags = try? file.resourceValues(forKeys: keys),
+                  flags.isRegularFile == true, flags.isSymbolicLink != true,
+                  let relative = relativeFilePath(file, in: vault) else { continue }
+            paths.append(relative)
+        }
+        return paths.sorted()
+    }
+
+    public static func suggested(in paths: [String]) -> String? {
+        if paths.contains(filename) { return filename }
+        return paths.first { path in
+            let name = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
+            let words = name.lowercased().split { !$0.isLetter }
+            return !Set(words).isDisjoint(with: ["call", "calls", "meeting", "meetings", "chiamate", "riunione", "riunioni"])
+        }
+    }
+
     /// Never replace a custom Base, including when two saves finish together.
     @discardableResult
     public static func create(in vault: URL) throws -> Bool {
@@ -70,6 +95,8 @@ public enum CallsBase {
 
     /// The note is already saved. A read-only vault root must not cause a second save.
     static func afterSave(in root: URL, plain: Bool) {
-        if !plain { _ = try? create(in: root) }
+        guard !plain, !FileManager.default.fileExists(atPath: root.appendingPathComponent(filename).path),
+              let paths = try? choices(in: root), suggested(in: paths) == nil else { return }
+        _ = try? create(in: root)
     }
 }

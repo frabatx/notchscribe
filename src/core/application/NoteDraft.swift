@@ -294,9 +294,9 @@ package struct NoteDraft: Equatable {
     /// Writes the note, its transcript and its screenshots into the notes folder (or the project's own `root`): see
     /// `CallNote.save`. `plain`: as plain Markdown, with relative links.
     package func save(
-        package: MeetingPackage, notes: URL, map: ProjectMap, plain: Bool = false, language: NoteLanguage = .english
+        package: MeetingPackage, notes: URL, map: ProjectMap, plain: Bool = false, language: NoteLanguage = .english, createBase: Bool = true
     ) throws -> (note: URL, transcript: URL?) {
-        try callNote.save(from: package, in: root ?? notes, map: map, plain: plain, language: language)
+        try callNote.save(from: package, in: root ?? notes, map: map, plain: plain, language: language, createBase: createBase)
     }
 }
 

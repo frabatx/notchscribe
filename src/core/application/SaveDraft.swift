@@ -32,7 +32,8 @@ extension NoteDraft {
             .filter { !FileManager.default.fileExists(atPath: $0.path) }
         let saved = try save(
             package: package, notes: settings.notesFolder, map: projectMap,
-            plain: settings.destination.isPlain, language: settings.notesLanguage)
+            plain: settings.destination.isPlain, language: settings.notesLanguage,
+            createBase: (settings.callsBase ?? "auto") == "auto")
         return (saved.note, saved.transcript,
                 newImages.filter { FileManager.default.fileExists(atPath: $0.path) },
                 newFolders.filter { FileManager.default.fileExists(atPath: $0.path) })

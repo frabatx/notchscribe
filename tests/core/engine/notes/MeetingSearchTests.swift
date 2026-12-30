@@ -17,6 +17,27 @@ import Testing
         try text.write(to: file, atomically: true, encoding: .utf8)
     }
 
+    @Test func existingCallListsAndOptOutArePreserved() throws {
+        let space = TestWorkspace()
+        defer { space.remove() }
+        let root = space.root.appendingPathComponent("Notes")
+        let meeting = try space.meeting()
+        let map = ProjectMap(projects: [])
+        let note = CallNote(markdown: "# Demo", target: "Inbox/Demo.md", images: [])
+        try write("books", in: root, at: "Books.base")
+        try write("ignore", in: root, at: ".hidden/Meetings.base")
+        _ = try note.save(from: meeting, in: root, map: map, createBase: false)
+        #expect(try CallsBase.choices(in: root) == ["Books.base"])
+        let existing = "Work/00 - Call.base"
+        try write("custom filters", in: root, at: existing)
+        #expect(try CallsBase.suggested(in: CallsBase.choices(in: root)) == existing)
+        _ = try note.save(from: meeting, in: root, map: map)
+        #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("Calls.base").path))
+        #expect(try String(contentsOf: root.appendingPathComponent(existing), encoding: .utf8) == "custom filters")
+        #expect(CallsBase.suggested(in: ["Calendars.base", "Area/Riunioni.base"]) == "Area/Riunioni.base")
+        #expect(CallsBase.suggested(in: ["Recall.base", "Dashboard.base"]) == nil)
+    }
+
     @Test func legacyCallsAndTimestampedQuotes() throws {
         let space = TestWorkspace()
         defer { space.remove() }

@@ -205,6 +205,32 @@ markers, note points and finalized live captions. Screenshots are sampled every 
 If the audio is unreadable or parts could not be joined, check the warning and use **Open folder**
 to inspect the files. A silent call track is normal when only the microphone picks up speech.
 
+## First launch on Mac and Windows
+
+The Desktop development build opens **Setup guide** on first launch. Existing installations
+keep their preferences. Reopen the guide from **Settings → Setup guide** at any time.
+
+1. Choose your name, note language, recordings folder and captions. This starts no recording.
+2. Choose **Obsidian**, **Markdown folder** or **Notion** for approved notes. For Obsidian,
+   review the existing call list, select another Base or turn creation off. For Notion,
+   connect your integration and select the database. You can check its properties and
+   explicitly confirm creating missing views. See [Find past calls](../../../docs/meeting-archive.md).
+3. Review the assistant launchers. Mac keeps a dedicated Claude profile pinned. Windows
+   suggests local executables and waits for you to choose one. Verify the path, or browse to
+   the trusted profile launcher. The assistant used to draft notes is a separate choice.
+4. Select the assistants that should receive the three skills. **Install selected** asks for
+   confirmation, installs the bundled plugin and checks each installation. You can continue
+   without installing anything. Start a new assistant session after installing.
+5. Try a sample lookup, then choose **Finish**. The device test searches fictional notes
+   and linked transcripts in a temporary directory. Each optional assistant test uses two
+   CLI requests, first to generate a search and then to cite the random code and timestamp.
+   Confirm only if you want to use that assistant's plan. The test checks the assistant
+   and search engine together. It cannot certify plugin activation in another session or
+   the agent's own Notion permissions.
+
+**Set up later** discards field edits. Creating a folder, installing skills, saving credentials
+and changing a Notion database are separate confirmed actions that take effect immediately.
+
 ## Desktop settings
 
 Open **Settings…** in the footer or from the menu bar or tray icon's context menu. With the

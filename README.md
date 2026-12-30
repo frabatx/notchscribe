@@ -25,7 +25,7 @@
 
 > [!NOTE]
 > **Development branch.** The downloads above are the published builds. This branch also
-> includes the [shared Desktop app](src/desktop/app/README.md), the Obsidian call list,
+> includes the [Mac and Windows setup guide](src/desktop/app/README.md#first-launch-on-mac-and-windows), the Obsidian call list,
 > optional Notion views and the [meetings skill](docs/meeting-archive.md#ask-about-a-past-call).
 > These archive features require a new build.
 

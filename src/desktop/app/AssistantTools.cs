@@ -59,8 +59,7 @@ internal static class AssistantTools
     internal static async Task<string> Skills(Preferences p, string kind, string action)
     {
         bool codex = kind == "codex";
-        string launcher = OperatingSystem.IsMacOS() ? (codex ? p.Codex : p.Claude) :
-            (p.Assistant == kind || (!codex && p.Assistant == "api")) ? p.Executable : "";
+        string launcher = AssistantDiscovery.Selected(p, kind);
         if (action == "check")
         {
             if (codex)
@@ -88,7 +87,10 @@ internal static class AssistantTools
                     .Where(d => File.Exists(Path.Combine(d, "skills", "note", "SKILL.md")) &&
                                 File.Exists(Path.Combine(d, "skills", "tasks", "SKILL.md")))
                     .OrderByDescending(Directory.GetLastWriteTimeUtc).FirstOrDefault() : null;
-                return latest == null ? "Not installed or disabled." : "Installed · " + Path.GetFileName(latest);
+                if (latest == null) return "Not installed or disabled.";
+                var status = "Installed · " + Path.GetFileName(latest);
+                return File.Exists(Path.Combine(latest, "skills", "meetings", "SKILL.md"))
+                    ? status : status + " · update for meeting search";
             }
             using var plugins = JsonDocument.Parse(await Run(launcher, "plugin", "list", "--json"));
             foreach (var item in plugins.RootElement.EnumerateArray())
@@ -109,7 +111,8 @@ internal static class AssistantTools
             return "Removed.";
         }
         if (!Directory.Exists(Marketplace)) throw new InvalidOperationException("This build has no bundled skills.");
-        if (Version == "Package unavailable") throw new InvalidOperationException("The bundled package is incomplete.");
+        if (Version == "Package unavailable" || !new[] { "meetings", "note", "tasks" }.All(name =>
+            File.Exists(Path.Combine(Marketplace, "notchscribe", "skills", name, "SKILL.md")))) throw new InvalidOperationException("The bundled package is incomplete.");
         await Unregister();
         await Run(launcher, "plugin", "marketplace", "add", Marketplace);
         await Run(launcher, "plugin", codex ? "add" : "install", Id);
@@ -118,6 +121,8 @@ internal static class AssistantTools
             await Run(launcher, "plugin", "update", Id);
             await Run(launcher, "plugin", "enable", Id);
         }
-        return await Skills(p, kind, "check");
+        var installed = await Skills(p, kind, "check");
+        if (installed != "Installed · " + Version) throw new InvalidOperationException("Could not verify the installed skill version. Check the launcher and try again.");
+        return installed;
     }
 }

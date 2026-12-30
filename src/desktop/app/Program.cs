@@ -77,7 +77,7 @@ public partial class App : Application
                     else if (desktop.Args is ["--test-record", var folder] && OperatingSystem.IsMacOS())
                         RecordingTest.Run(desktop, host, folder);
                     else
-                        host.Open();
+                        host.Start();
                 });
             }
         }

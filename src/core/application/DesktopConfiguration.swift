@@ -6,6 +6,7 @@ package struct DesktopConfiguration: Decodable {
     package var recorderName, language, recordings, tasks, vault, destination, inbox, pictures: String?
     package var assistant, model, database, databaseName: String?
     package var notionDisconnected: Bool?
+    package var callsBase: String?
 
     package static var directory: URL {
         if let root = ProcessInfo.processInfo.environment["NOTCHSCRIBE_DESKTOP_DATA"], !root.isEmpty {
@@ -39,6 +40,7 @@ package struct DesktopConfiguration: Decodable {
         value.recorderName = user.name
         value.tasksFolder = user.tasks.path
         value.vaultFolder = user.notes.path
+        value.callsBase = callsBase
         value.noteDestination = user.destination.rawValue
         value.inboxFolder = user.notesWithoutProject
         value.attachmentsFolder = user.images

@@ -43,10 +43,17 @@ New Desktop projects can use the layout shown for Atlas. Existing projects keep 
 folder structure. The project map helps choose where to save a note. Meeting history
 lives in the files themselves.
 
-On the first approved save to Obsidian, Notchscribe creates **Calls.base** at the
-vault root if it can write there. For existing notes, save your vault in **Settings →
-Notes**, reopen Notes, then choose **Create Calls.base**. Open the file in Obsidian
-with the Bases core plugin enabled. Existing files are left untouched.
+Open **Settings → Setup guide** or **Settings → Notes** in Desktop. In the vault,
+**Find Bases** lists existing Base filenames, including those in subfolders.
+**Automatic** recognizes names such as `Calls.base`, `00 - Call.base` and
+`Riunioni.base`. On the first approved save it creates `Calls.base` at the vault
+root only if it finds no matching call list. To create it sooner, save the vault,
+reopen Notes and choose **Create Calls.base**.
+
+Choose a specific existing Base to keep its filters or **No Base** to disable automatic
+creation in Desktop. Both choices keep existing files untouched. An existing Base shows
+only what its own filters include. Search reads the Markdown files independently. Open
+the Base in Obsidian with the Bases core plugin enabled.
 
 - **All calls** lists call notes by date with people, project and transcript.
 - **By project** groups the same notes by project.
@@ -79,7 +86,9 @@ Connecting Notion to Notchscribe for saving does not give the assistant this acc
 
 ## Ask about a past call
 
-In **Settings → Skills**, use **Install / update** for your assistant. Start a new
+In the [Desktop setup guide](../src/desktop/app/README.md#first-launch-on-mac-and-windows),
+choose your assistants and confirm **Install selected**. You can also use
+**Settings → Skills → Install / update** for one assistant. Start a new
 session with the [meetings skill](../plugin/notchscribe/skills/meetings/SKILL.md)
 from plugin 1.1.11. The **note** skill drafts a note from a recording and **tasks**
 works with the task board. The new **meetings** skill looks for evidence in saved calls.

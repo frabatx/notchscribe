@@ -33,9 +33,12 @@ internal sealed class Preferences
     public List<RecordingPreset> Presets { get; set; } = [];
     public string Assistant { get; set; } = "";
     public string Executable { get; set; } = "";
+    public string ClaudeLauncher { get; set; } = "";
+    public string CodexLauncher { get; set; } = "";
     public string Model { get; set; } = "sonnet";
     public string Vault { get; set; } = "";
     public string Destination { get; set; } = "obsidian";
+    public string CallsBase { get; set; } = "auto";
     public string Inbox { get; set; } = "";
     public string Pictures { get; set; } = "";
     public string Database { get; set; } = "";
@@ -70,7 +73,11 @@ internal sealed class Preferences
         Codex = info.GetValueOrDefault("codex", "");
         Profile = info.GetValueOrDefault("profile", "");
         if (Profile.Length > 0) Assistant = "claude";
-        if (Saved) return;
+        if (Saved)
+        {
+            RememberLauncher();
+            return;
+        }
         RecorderName = info["name"];
         Tasks = info["tasks"];
         Vault = info["vault"];
@@ -90,10 +97,18 @@ internal sealed class Preferences
             var launcher = WindowsAssistant.Load(WindowsPaths.Local());
             Assistant = launcher.Provider;
             Executable = launcher.Executable;
+            RememberLauncher();
             Language = launcher.Language;
             Database = Environment.GetEnvironmentVariable("NOTCHSCRIBE_NOTION_DATA_SOURCE") ?? Database;
             DatabaseName = Environment.GetEnvironmentVariable("NOTCHSCRIBE_NOTION_NAME") ?? DatabaseName;
         }
+    }
+
+    void RememberLauncher()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        if (Assistant == "codex" && CodexLauncher == "") CodexLauncher = Executable;
+        if (Assistant is "claude" or "api" && ClaudeLauncher == "") ClaudeLauncher = Executable;
     }
 
     internal void Validate()
@@ -114,6 +129,9 @@ internal sealed class Preferences
                 .Contains(p.Name, StringComparer.OrdinalIgnoreCase) || p.Source is not ("Full screen" or "Audio only" or "Application…" or "Window…" or "Teams call")) ||
             Presets.Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != Presets.Count)
             throw new InvalidDataException("Choose a unique name and a valid source for every preset.");
+        if (OperatingSystem.IsWindows() && new[] { ClaudeLauncher, CodexLauncher }.Any(path => path != "" &&
+            (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\") || !path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))))
+            throw new InvalidDataException("Choose a local assistant executable.");
         if (OperatingSystem.IsWindows() && Assistant == "" && (Evening || Presets.Any(x => x.WriteNote)))
             throw new InvalidDataException("Choose an assistant for automatic drafts or evening checks.");
         if (OperatingSystem.IsWindows() && Assistant != "" &&

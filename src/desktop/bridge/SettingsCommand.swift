@@ -26,6 +26,11 @@ struct SettingsCommand: Decodable {
     }
 
     private func perform() async throws -> Result {
+        if action == "findBases", let folder, !folder.isEmpty, (folder as NSString).isAbsolutePath {
+            let paths = try CallsBase.choices(in: URL(fileURLWithPath: folder, isDirectory: true))
+            return ["paths": String(decoding: try JSONEncoder().encode(paths), as: UTF8.self),
+                    "suggested": CallsBase.suggested(in: paths) ?? ""]
+        }
         let config = DesktopConfiguration.load()
         let shared = config.shared
         var settings = Settings.defaults
@@ -86,6 +91,9 @@ struct SettingsCommand: Decodable {
                   URL(fileURLWithPath: folder).standardizedFileURL.path == shared.notes.standardizedFileURL.path,
                   FileManager.default.fileExists(atPath: shared.notes.path, isDirectory: &directory), directory.boolValue else {
                 throw ProjectIssue("Save the Obsidian vault first, then reopen Notes.")
+            }
+            if CallsBase.suggested(in: try CallsBase.choices(in: shared.notes)) != nil {
+                return ["message": "Existing call list found. Left unchanged."]
             }
             return ["message": try CallsBase.create(in: shared.notes)
                 ? "Created Calls.base in the vault." : "Calls.base already exists. Left unchanged."]
@@ -151,7 +159,7 @@ struct SettingsCommand: Decodable {
             attachments: settings.noteAttachments, inbox: settings.noteInbox, recorder: settings.recorderName,
             register: DesktopConfiguration.directory.appendingPathComponent("transfers.json"),
             dryRun: action == "count", folders: FolderChoices.load(from: UserFolders.current.support.appendingPathComponent("cartelle-note.json")),
-            language: shared.language) { _ in }
+            language: shared.language, createBase: (settings.callsBase ?? "auto") == "auto") { _ in }
         return ["message": "\(result.total) found · \(result.done) copied · \(result.skipped) skipped · \(result.failed.count) failed",
                 "total": String(result.total)]
     }

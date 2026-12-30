@@ -18,6 +18,12 @@ with tempfile.TemporaryDirectory(prefix="desktop review ") as scratch:
     env.pop("NOTCHSCRIBE_NOTION_DATA_SOURCE", None)
 
     for index, provider in enumerate(["claude", "codex"]):
+        if sys.platform == "win32":
+            probe = dict(provider=provider, executable=str(fixture), plain=index == 1)
+            result = subprocess.run([bridge, "check-meetings"], input=json.dumps(probe).encode(),
+                                    capture_output=True, env=env, check=True, timeout=30)
+            assert "Found Orbit" in json.loads(result.stdout)["message"]
+            print("OK", provider, "blind sample search", flush=True)
         folder = videos / f"2026-03-0{index+1} 12-00-00"
         folder.mkdir(parents=True)
         (folder / "meeting.json").write_text(json.dumps(dict(title="Example", recorder="You",

@@ -289,11 +289,28 @@ internal static class PreviewExport
                     Check(settings.Scroll.Extent.Width <= settings.Scroll.Viewport.Width + 1, "Settings width");
                     Image((Control)settings.Content!, "settings-" + SettingsWindow.Pages[i].ToLowerInvariant());
                 }
+                settings.Select(SettingsWindow.Pages.Length);
+                for (int step = 0; step < 5; step++)
+                {
+                    settings.GoToStep(step);
+                    await Layout();
+                    settings.UpdateLayout();
+                    Check(settings.CurrentStep == step && settings.Steps.IsVisible &&
+                        settings.Previous.IsVisible == (step > 0) && settings.Next.IsVisible == (step < 4)
+                        && settings.Save.IsVisible == (step == 4), $"Setup step {step + 1}");
+                    Check(settings.Scroll.Extent.Width <= settings.Scroll.Viewport.Width + 1, "Setup width");
+                    Image((Control)settings.Content!, "guide-" + step);
+                }
+                Click(settings.Previous);
+                Check(settings.CurrentStep == 3 && !settings.Save.IsVisible, "Go back without saving");
+                Click(settings.Next);
+                Check(settings.CurrentStep == 4 && settings.Save.IsVisible, "Return to setup summary");
                 settings.RequestedThemeVariant = ThemeVariant.Light;
                 settings.Select(0);
                 await Layout();
                 Image((Control)settings.Content!, "settings-light");
                 settings.Close();
+                await SetupTests.Exercise(Check);
                 WindowsRecordingTests.AttachDevices(host, right.Recording, directory);
                 await Layout();
                 right.Height = Math.Ceiling(right.Bounds.Height - right.Viewport.Bounds.Height + right.Body.Bounds.Height);

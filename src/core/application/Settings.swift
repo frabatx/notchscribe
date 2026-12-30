@@ -92,6 +92,7 @@ package struct Settings: Codable {
     /// Where meeting packages are created (one folder per recording, as OBS recordings were)
     package var recordingsFolder: String
     package var vaultFolder: String
+    package var callsBase: String?
     /// What the notes are saved as: "obsidian" (a vault), "cartella" (plain Markdown) or "notion"; nil means Obsidian
     package var noteDestination: String?
     /// The Notion database the notes go in (its data source's id) and its name, to show it. The integration's

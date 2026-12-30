@@ -85,7 +85,22 @@ class TranscriptTests(unittest.TestCase):
                 return json.loads(result.stdout)
 
             prefs.write_text(json.dumps(dict(vault=str(vault), destination="obsidian")))
+            for plain in [True, False]:
+                result = subprocess.run([executable, "check-meetings"],
+                                        input=json.dumps(dict(provider="local", plain=plain)).encode(),
+                                        capture_output=True, env=env, check=True, timeout=15)
+                self.assertIn("Found Orbit", json.loads(result.stdout)["message"])
+            self.assertEqual(list(vault.iterdir()), [])
+            (vault / "Team").mkdir()
+            (vault / "Team" / "00 - Call.base").write_text("custom")
+            (vault / "Books.base").write_text("books")
+            choices = send("settings", action="findBases", folder=str(vault))
+            self.assertEqual(choices["suggested"], "Team/00 - Call.base")
+            self.assertEqual(len(json.loads(choices["paths"])), 2)
             self.assertIn("error", send("settings", action="callsBase", folder=str(root)))
+            self.assertIn("unchanged", send("settings", action="callsBase", folder=str(vault))["message"])
+            self.assertFalse((vault / "Calls.base").exists())
+            (vault / "Team" / "00 - Call.base").rename(vault / "Research.base")
             self.assertIn("Created", send("settings", action="callsBase", folder=str(vault))["message"])
             base = vault / "Calls.base"
             self.assertIn("No project", base.read_text(encoding="utf-8"))

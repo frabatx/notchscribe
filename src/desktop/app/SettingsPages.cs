@@ -1,7 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Layout;
-using Avalonia.Platform.Storage;
 using System.Diagnostics;
 
 namespace Notchscribe.Desktop;
@@ -33,13 +31,13 @@ public partial class SettingsWindow
         Glass = Toggle("Glass background", p.Glass, value => p.Glass = value);
         AtBottom = Toggle("Open at the bottom right", p.Bottom, value => p.Bottom = value);
         var appearance = Pick(p.Theme, ["System", "Light", "Dark"], value => p.Theme = value);
-        Group("Panel", Row("Appearance", appearance),
+        panelOptions = Group("Panel", Row("Appearance", appearance),
             Row("Text size", TextSize(p.PanelTextSize, 14, value => p.PanelTextSize = value)),
             Glass, AtBottom);
-        Group("Updates", Toggle("Check for desktop releases daily", p.CheckUpdates, value => p.CheckUpdates = value),
+        updateOptions = Group("Updates", Toggle("Check for desktop releases daily", p.CheckUpdates, value => p.CheckUpdates = value),
             Line(ActionButton("Check now", async () => Message.Text = await DesktopUpdates.Check()),
                 ActionButton("Download verified update", async () => Message.Text = await DesktopUpdates.Download())));
-        Group("Advanced", Line(ButtonFor("Settings folder", () => OpenPath(Preferences.Root)),
+        advanced = Group("Advanced", Line(ButtonFor("Settings folder", () => OpenPath(Preferences.Root)),
             ButtonFor("App log", () => OpenPath(Path.Combine(Preferences.Root, "desktop.log"))),
             Confirm("Reload settings", () =>
             {
@@ -86,7 +84,7 @@ public partial class SettingsWindow
             }
         }
         Show();
-        Group("Custom presets", Label("Choose a saved preset in Record → Share. Notes always need approval.", true), list,
+        customPresets = Group("Custom presets", Label("Choose a saved preset in Record → Share. Notes always need approval.", true), list,
             ButtonFor("+ New preset", () =>
             {
                 int n = 1;
@@ -96,60 +94,12 @@ public partial class SettingsWindow
             }));
     }
 
-    void Assistant()
-    {
-        if (OperatingSystem.IsMacOS())
-        {
-            var kinds = new Dictionary<string, string> { ["Automatic"] = "automatic", ["Claude Code"] = "claude",
-                ["Claude API"] = "api", ["Codex"] = "codex" };
-            Group("Meeting notes", Row("Assistant", p.Profile.Length > 0 ? Label(p.Profile) :
-                    Pick(kinds.FirstOrDefault(x => x.Value == p.Assistant).Key ?? "Automatic", kinds.Keys.ToArray(), v => p.Assistant = kinds[v])),
-                Label(p.Profile.Length > 0 ? "This Mac uses a dedicated launcher. No fallback." : "Automatic tries Claude first, then Codex.", true),
-                ActionButton("Check sign-in", async () => Message.Text = (await Preferences.Command(new { action = "status" }, 70))["message"]));
-        }
-        else
-        {
-            string Launcher() => new WindowsAssistant(p.Assistant, p.Executable, p.Language).Title;
-            var path = Label(Launcher() is { Length: > 0 } label ? label : "Off", true);
-            ToolTip.SetTip(path, p.Executable);
-            async Task Choose(string key)
-            {
-                var files = await StorageProvider.OpenFilePickerAsync(new() { Title = "Choose a trusted launcher",
-                    FileTypeFilter = [new FilePickerFileType("Windows executable") { Patterns = ["*.exe"] }] });
-                if (files.FirstOrDefault()?.TryGetLocalPath() is not { } selected) return;
-                if (!selected.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(selected))
-                    throw new InvalidDataException("Choose a local executable.");
-                p.Executable = selected; p.Assistant = key; path.Text = Launcher(); ToolTip.SetTip(path, selected);
-            }
-            Group("Signed-in launcher", Line(ActionButton("Claude Code…", () => Choose("claude")),
-                ActionButton("Codex…", () => Choose("codex")), ActionButton("Claude API…", () => Choose("api")),
-                ButtonFor("Off", () => { p.Assistant = p.Executable = ""; path.Text = "Off"; ToolTip.SetTip(path, null); })),
-                path, ActionButton("Check launcher", async () => Message.Text = await AssistantTools.Status(p)));
-        }
-        Group("Claude", Row("Note model", Pick(p.Model == "opus" ? "Opus" : "Sonnet", ["Sonnet", "Opus"], v => p.Model = v.ToLowerInvariant())));
-        if (p.Profile.Length == 0) Group("Anthropic API key", Credential("api"));
-    }
-
-    void Skills()
-    {
-        Group("Notchscribe · " + AssistantTools.Version, Label("Search past calls, draft notes and review tasks.", true));
-        foreach (var kind in new[] { "claude", "codex" })
-        {
-            var state = Label("Check the installed version or install the bundled skills.", true);
-            async Task Command(string operation) => state.Text = await AssistantTools.Skills(p, kind, operation);
-            Group(kind == "claude" ? (p.Profile.Length > 0 ? p.Profile : "Claude Code") : "Codex", state,
-                Line(ActionButton("Check", () => Command("check")), Confirm("Install / update", () => Command("install")),
-                    Confirm("Remove", () => Command("remove"))));
-        }
-        Group("Changes", Label("Confirmed actions apply immediately to the selected assistant.", true));
-    }
-
     void Voices()
     {
         Group("Live captions", Row("Language", Pick(p.Captions, ["Italian", "English", "Off"], v => p.Captions = v)),
             Row("Text size", TextSize(p.Size, 16, value => p.Size = value)),
             Toggle("Show timestamps", p.Times, v => p.Times = v));
-        Group("Voice library", Toggle("Ask to recognize voices for new calls", p.Voices, v => p.Voices = v),
+        voiceLibrary = Group("Voice library", Toggle("Ask to recognize voices for new calls", p.Voices, v => p.Voices = v),
             Label("Voiceprints stay on this device. Confirm permission for each call.", true),
             ButtonFor("Manage people & voices", () => navigate(3)));
     }
@@ -174,25 +124,7 @@ public partial class SettingsWindow
     void Notes()
     {
         savedTarget = TransferTarget;
-        var remote = Label("Notion loads project names when a draft opens. Only Save publishes a note.", true);
-        remote.IsVisible = p.Destination == "notion";
-        var callsBase = Confirm("Create Calls.base", async () =>
-        {
-            if (!p.Saved || p.Destination != "obsidian" || savedTarget != TransferTarget)
-                throw new InvalidOperationException("Save your Obsidian vault first, then reopen Notes.");
-            Message.Text = (await Preferences.Command(new { action = "callsBase", folder = p.Vault }))["message"];
-        });
-        callsBase.IsVisible = p.Destination == "obsidian";
-        var destination = Pick(Place(p.Destination), Destinations, v =>
-        {
-            p.Destination = Destination(v);
-            remote.IsVisible = p.Destination == "notion";
-            callsBase.IsVisible = p.Destination == "obsidian";
-        });
-        Group("Default destination", Row("Save to", destination), remote,
-            Folder("Notes folder", p.Vault, v => p.Vault = v),
-            Row("No project", Input(p.Inbox, v => p.Inbox = v, "Meetings inbox")),
-            Row("Pictures", Input(p.Pictures, v => p.Pictures = v, "Attachments")), callsBase);
+        ArchiveFields();
         databaseLabel.Text = p.DatabaseName.Length > 0 ? p.DatabaseName : "Choose database…";
         var database = ChoiceButton(databaseLabel);
         database.Click += async (_, _) =>
@@ -205,11 +137,12 @@ public partial class SettingsWindow
                 p.NotionDisconnected = false;
             }))));
         };
-        Group("Notion", Credential("notion"), Row("Database", database),
+        notionGroup = Group("Notion", Credential("notion"), Row("Database", database),
             Line(ActionButton("Check properties", () => Schema("schema")), Confirm("Add missing properties", () => Schema("prepare"))),
             Confirm("Create call views", () => Schema("callViews")));
+        UpdateArchive();
         var origin = Folder("Source folder", "", v => sourceFolder = v);
-        Group("Bring in calls", Label("Copy into the saved destination. Save any destination changes first. Originals stay in place.", true),
+        transferGroup = Group("Bring in calls", Label("Copy into the saved destination. Save any destination changes first. Originals stay in place.", true),
             Row("From", Pick("Obsidian", Destinations, v =>
             {
                 from = Destination(v);
@@ -228,15 +161,4 @@ public partial class SettingsWindow
             Label("Displays open tasks on this desktop.", true));
     }
 
-    void Setup()
-    {
-        Group("Set up Notchscribe", Label("Follow the steps or jump to one section. Save when you are ready.", true),
-            ButtonFor("1   Set your name and language", () => { guided = true; Select(0); }),
-            ButtonFor("2   Choose a recordings folder", () => { guided = true; Select(1); }),
-            ButtonFor("3   Check the assistant", () => { guided = true; Select(2); }),
-            ButtonFor("4   Set up the skills", () => { guided = true; Select(3); }),
-            ButtonFor("5   Choose captions and voices", () => { guided = true; Select(4); }),
-            ButtonFor("6   Choose a notes destination", () => { guided = true; Select(5); }),
-            ButtonFor("7   Connect your task board", () => { guided = true; Select(6); }));
-    }
 }

@@ -252,7 +252,7 @@ package final class Processing {
     /// Read-only, or writing only in `folder`. Returns its last message, the tokens it used and the model (nil: Codex's
     /// default). The model of config.toml is replaced when this copy of Codex can't use it, and a model refused by
     /// the server is replaced by the next one: a model that doesn't work never stops the work.
-    func runCodex(_ prompt: String, in folder: URL, writable: Bool, effort: String, timeout: TimeInterval, input: URL? = nil)
+    func runCodex(_ prompt: String, in folder: URL, writable: Bool, effort: String, timeout: TimeInterval, input: URL? = nil, allowRetry: Bool = true)
         async throws -> (answer: String, input: Int?, output: Int?, cached: Int?, model: String?)
     {
         guard let codex = tools.codexURL else { throw ProcessingError.missingTool("the codex command") }
@@ -289,7 +289,7 @@ package final class Processing {
             }
             let message = output.status == 15 ? "did not finish in \(Int(timeout)) seconds" : failure ?? output.lines.last ?? "code \(output.status)"
             // The model was refused: again with the best one this copy shows, at most twice
-            if output.status != 15, failed.count < 2, AssistantModels.isModelProblem(message) {
+            if allowRetry, output.status != 15, failed.count < 2, AssistantModels.isModelProblem(message) {
                 failed.insert(model ?? configured ?? "")
                 if let next = await codexModelToUse(codex, configured: configured, failed: failed), next != model {
                     log("Codex refused \(model ?? configured ?? "its default model"): trying again with \(next)")
@@ -411,7 +411,7 @@ package final class Processing {
 
     /// Retry a refused model once with Claude Code's default, keeping the caller's permissions.
     func runClaude(
-        _ claude: URL, arguments: [String], in folder: URL, model: String, apiKey: String?, timeout: TimeInterval? = nil, input: URL? = nil
+        _ claude: URL, arguments: [String], in folder: URL, model: String, apiKey: String?, timeout: TimeInterval? = nil, input: URL? = nil, allowRetry: Bool = true
     ) async throws -> [String: Any] {
         var args = arguments
         while true {
@@ -423,7 +423,7 @@ package final class Processing {
             let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
             if output.status == 0, let json, json["is_error"] as? Bool != true { return json }
             let message = (json?["result"] as? String) ?? output.lines.last ?? "code \(output.status)"
-            guard args.contains("--model"), AssistantModels.isModelProblem(message) else {
+            guard allowRetry, args.contains("--model"), AssistantModels.isModelProblem(message) else {
                 throw ProcessingError.failed("Claude", message)
             }
             log("Claude can't use the model \(model): trying again with Claude Code's default model")

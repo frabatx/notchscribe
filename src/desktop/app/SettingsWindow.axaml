@@ -4,6 +4,8 @@
  WindowStartupLocation="CenterScreen" Background="{DynamicResource Surface}" Foreground="{DynamicResource Ink}"
  FontSize="12.5">
  <Window.Styles>
+  <Style Selector="Border.step"><Setter Property="Background" Value="{DynamicResource ControlFill}"/></Style>
+  <Style Selector="Border.step.active"><Setter Property="Background" Value="{DynamicResource Accent}"/></Style>
   <Style Selector="Button"><Setter Property="FontSize" Value="11.5"/><Setter Property="MinHeight" Value="29"/></Style>
   <Style Selector="ListBoxItem">
    <Setter Property="Padding" Value="19,0"/>
@@ -72,16 +74,23 @@
    </ListBox>
   </Grid>
   <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto">
-   <TextBlock x:Name="Heading" Margin="24,17,24,16" FontSize="20.25" FontWeight="SemiBold" LetterSpacing="-0.4"/>
+   <StackPanel Margin="24,17,24,16" Spacing="8">
+    <Grid ColumnDefinitions="*,Auto">
+     <TextBlock x:Name="Heading" FontSize="20.25" FontWeight="SemiBold" LetterSpacing="-0.4"/>
+     <TextBlock x:Name="StepNumber" Grid.Column="1" Classes="caption" VerticalAlignment="Center"/>
+    </Grid>
+    <UniformGrid x:Name="Steps" Columns="5" IsVisible="False"/>
+    <TextBlock x:Name="StepHint" Classes="caption" IsVisible="False"/>
+   </StackPanel>
    <ScrollViewer Grid.Row="1" x:Name="Scroll" HorizontalScrollBarVisibility="Disabled">
     <StackPanel x:Name="Sections" Margin="24,0,24,12"/>
    </ScrollViewer>
    <Grid Grid.Row="2" Margin="24,0,24,16" RowDefinitions="Auto,13,Auto" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
     <Border Classes="rule" Grid.ColumnSpan="5"/>
     <TextBlock x:Name="Message" Grid.Row="2" Classes="caption" MaxHeight="64"/>
-    <Button x:Name="Previous" Grid.Row="2" Grid.Column="1" IsVisible="False" Content="Back"/>
-    <Button x:Name="Next" Grid.Row="2" Grid.Column="2" IsVisible="False" Content="Next"/>
-    <Button x:Name="Cancel" Grid.Row="2" Grid.Column="3" Content="Cancel" MinWidth="74"/>
+    <Button x:Name="Previous" Grid.Row="2" Grid.Column="3" IsVisible="False" Content="Back"/>
+    <Button x:Name="Next" Classes="main" MinWidth="84" Grid.Row="2" Grid.Column="4" IsVisible="False" Content="Next"/>
+    <Button x:Name="Cancel" Grid.Row="2" Grid.Column="2" Content="Cancel" MinWidth="74"/>
     <Button x:Name="Save" Grid.Row="2" Grid.Column="4" Content="Save" Classes="main" MinWidth="80"/>
    </Grid>
   </Grid>

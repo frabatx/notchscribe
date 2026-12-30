@@ -52,8 +52,8 @@ public partial class SettingsWindow : Window
         };
         Cancel.Click += (_, _) => Close();
         Save.Click += (_, _) => Commit();
-        Next.Click += (_, _) => Select(Index + 1);
-        Previous.Click += (_, _) => Select(Index - 1);
+        Next.Click += (_, _) => Advance();
+        Previous.Click += (_, _) => GoToStep(step - 1);
         KeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape && !working) Close();
@@ -64,7 +64,7 @@ public partial class SettingsWindow : Window
         else ShowPage(Index);
     }
 
-    bool guided;
+    bool Guided => Index == Pages.Length;
     internal void Select(int index)
     {
         if (!working) Navigation.SelectedIndex = index;
@@ -72,24 +72,19 @@ public partial class SettingsWindow : Window
 
     void ShowPage(int index)
     {
-        if (index == Pages.Length) guided = false;
-        Next.IsVisible = guided && index < Pages.Length - 1;
-        Previous.IsVisible = guided && index > 0;
-        Save.Content = guided && index == Pages.Length - 1 ? "Finish" : "Save";
-        Heading.Text = index == Pages.Length ? "Setup guide" : Pages[index];
-        for (int i = 0; i < pages.Count; i++) pages[i].IsVisible = index == i;
+        if (Guided) step = 0;
         Scroll.Offset = default;
         Message.Text = "";
+        Display(index);
     }
 
     void Commit()
     {
-        if (working) return;
+        if (working || (Guided && step != Guide.Length - 1)) return;
         try
         {
             if (busy()) throw new InvalidOperationException("Finish recording or processing before saving.");
-            if (p.Destination == "notion" && (p.NotionDisconnected || p.Database.Length == 0))
-                throw new InvalidDataException("Connect Notion and choose a database first.");
+            ValidateArchive();
             p.Validate();
             apply(p);
             Close();
@@ -148,13 +143,14 @@ public partial class SettingsWindow : Window
         row.Children.Add(field); Grid.SetColumn(action, 1); row.Children.Add(action);
         return row;
     }
-    void Group(string title, params Control[] children)
+    StackPanel Group(string title, params Control[] children)
     {
         var header = Label(title);
         header.Classes.Add("subheading");
         var group = new StackPanel { Spacing = 8, Children = { header } };
         foreach (var child in children) group.Children.Add(child);
         pages[^1].Children.Add(group);
+        return group;
     }
     static Button ButtonFor(string title, Action run)
     {
@@ -209,7 +205,7 @@ public partial class SettingsWindow : Window
             (name, (Action)(() => { label.Text = name; change(name); }))));
         return button;
     }
-    Control Folder(string name, string path, Action<string> assign)
+    Control Folder(string name, string path, Action<string> assign, Func<Task>? chosen = null)
     {
         var input = Input(path, assign);
         ToolTip.SetTip(input, path);
@@ -217,7 +213,10 @@ public partial class SettingsWindow : Window
         {
             var result = await StorageProvider.OpenFolderPickerAsync(new() { Title = name, AllowMultiple = false });
             if (result.FirstOrDefault()?.TryGetLocalPath() is { } folder)
-            { assign(folder); input.Text = folder; ToolTip.SetTip(input, folder); }
+            {
+                assign(folder); input.Text = folder; ToolTip.SetTip(input, folder);
+                if (chosen != null) await chosen();
+            }
         });
         return Row(name, Fill(input, choose));
     }
