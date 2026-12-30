@@ -49,6 +49,19 @@ When recording ends early, the preview queues local transcription of recoverable
 still requires **Generate note**. On Windows, **Off** keeps transcription manual. If models are
 missing, install them and retry. A failed discard never starts automatic transcription.
 
+## Install the Windows preview
+
+The x64 preview installer is unsigned. Use a build you trust and compare the result of
+`Get-FileHash .\Notchscribe-Preview-<revision>-win-x64-Setup.exe` with the supplied SHA-256
+before opening it. Finish any recordings, save drafts and choose **Quit preview** before updating.
+The installer offers English and Italian, includes .NET and Swift and runs for the current
+user without administrator rights. Launch **Notchscribe Desktop Preview** from Start.
+Speech models and the optional assistant CLI are separate.
+
+Run a newer installer to update. To remove the app, use **Settings → Apps → Installed apps**.
+Setup manages only its own program files and shortcut. It leaves recordings, notes, models,
+assistant settings and any earlier portable build in place.
+
 ## Record on Windows
 
 [Build the x64 preview](#build-from-the-repository-root). Ask everyone before recording.
@@ -287,6 +300,11 @@ It includes .NET and Swift. Keep the DLLs beside the executable and leave the sy
 Speech models are a separate download. This is an unsigned preview for testing.
 On the port branch, adding `[windows-preview]` to the head commit message requests a one-day
 Actions artifact. Its separate `tests` folder contains a fake assistant for isolated checks.
+
+To package the same build locally, install Inno Setup 6 and run
+`./scripts/package-windows.ps1 -Package <package-path>`. Only the `app` directory goes into the
+installer. Use `[windows-installer]` on the port branch for a one-day Actions artifact containing
+the installer and checksum after an install, reinstall and uninstall test.
 
 ## How it fits together
 

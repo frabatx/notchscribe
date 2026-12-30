@@ -12,6 +12,9 @@ internal static class Program
     public static int Main(string[] args)
     {
 #if WINDOWS
+        // The installer checks this handle before installing or uninstalling.
+        // Never ask Windows to terminate a recording or a draft editor.
+        using var presence = new Mutex(false, "Notchscribe.Desktop.Preview");
         if (args is ["--test-process-audio"]) { Task.Run(ProcessAudioTests.Run).GetAwaiter().GetResult(); return 0; }
 #endif
         if (args is ["--test-windows-recording"] or ["--test-windows-recording", _])

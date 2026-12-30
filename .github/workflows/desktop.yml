@@ -85,7 +85,7 @@ jobs:
           Get-Content .build/desktop/shell.log
           if (-not (Select-String -Quiet -Pattern '^PASS$' -Path .build/desktop/shell.log)) { throw 'Panel checks failed' }
       - name: Test a self-contained Windows preview
-        if: contains(github.event.head_commit.message, '[windows-preview]')
+        if: contains(github.event.head_commit.message, '[windows-preview]') || contains(github.event.head_commit.message, '[windows-installer]')
         id: preview
         run: |
           $package = ./scripts/build-desktop.ps1 -WithTestAgent
@@ -93,10 +93,30 @@ jobs:
           if ($LASTEXITCODE) { throw 'Packaged review check failed' }
           "path=$package" >> $env:GITHUB_OUTPUT
       - name: Keep the Windows test build for one day
-        if: steps.preview.outcome == 'success'
+        if: steps.preview.outcome == 'success' && contains(github.event.head_commit.message, '[windows-preview]')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: notchscribe-preview-win-x64
           path: ${{ steps.preview.outputs.path }}
           if-no-files-found: error
+          retention-days: 1
+      - name: Install, update and remove the Windows preview
+        if: steps.preview.outcome == 'success' && contains(github.event.head_commit.message, '[windows-installer]')
+        id: installer
+        timeout-minutes: 5
+        env:
+          PACKAGE: ${{ steps.preview.outputs.path }}
+          SETUP_RUNNER: ${{ runner.environment }}
+        run: |
+          $setup = ./scripts/package-windows.ps1 -Package $env:PACKAGE
+          ./tests/desktop/test_installer.ps1 -Setup $setup
+          "path=$(Split-Path -Parent $setup)" >> $env:GITHUB_OUTPUT
+      - name: Keep the tested installer and checksum for one day
+        if: steps.installer.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notchscribe-setup-win-x64
+          path: ${{ steps.installer.outputs.path }}
+          if-no-files-found: error
+          compression-level: 0
           retention-days: 1
