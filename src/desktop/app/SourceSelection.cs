@@ -101,7 +101,6 @@ public partial class MediaView
     {
         // Stop must also end screen access. Resume only on the next visit to Record.
         preview = PreviewState.Stopped;
-        zoomed = false;
         ActivePreset = null;
         if (OperatingSystem.IsMacOS()) native?.Send(Request.RetainGrant);
         source = screens.FirstOrDefault() ?? Missing;
@@ -139,7 +138,6 @@ public partial class MediaView
         mic = microphone;
         if (source != Missing) preferred = source.Identity;
         if (source.Kind == "screen") lastDisplay = preferred;
-        if (AudioOnly) zoomed = false;
         if (OperatingSystem.IsMacOS()) native?.Send(Request.RetainGrant, 0, source.id);
         if (!AudioOnly) preview = PreviewState.Expanded;
         RefreshText();

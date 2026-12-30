@@ -122,6 +122,7 @@ internal sealed partial class PanelHost
             "Light" => ThemeVariant.Light, "Dark" => ThemeVariant.Dark, _ => ThemeVariant.Default
         };
         bottom = preferences.Bottom;
+        Panel.SetTextSize(preferences.PanelTextSize);
         Panel.Recording.Configure(preferences);
         Panel.Recording.StopOnEnd = preferences.StopOnEnd;
         UpdateMaterial();

@@ -208,7 +208,9 @@ panel focused, use **⌘,** on Mac or **Ctrl+,** on Windows. The separate window
 guide. **Save** applies the changes. **Cancel** discards field edits. Confirmed changes to
 credentials, skills, a Notion schema or transferred notes take effect immediately.
 
-- **General** sets the recorder name, notes language, theme, glass and panel position. Check
+- **General** sets the recorder name, notes language, theme, glass and panel position.
+  **Panel → Text size** adjusts labels and fields from 11 to 14 pt (default 12 pt).
+  Captions and transcript text have their own size in **Voices**. Check
   for updates manually or once daily. The preview checks GitHub for matching `desktop-v` releases,
   verifies a downloaded installer's SHA-256 digest and leaves installation to you. The stable
   Mac Sparkle feed and temporary development builds are separate.

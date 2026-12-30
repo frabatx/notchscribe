@@ -396,11 +396,12 @@ internal static class WindowsRecordingTests
             {
                 Recordings = paths.Recordings, Vault = Path.Combine(root.FullName, "Notes"), Tasks = Path.Combine(root.FullName, "Tasks"),
                 Language = profile.Language, Assistant = profile.Provider, Executable = profile.Executable,
-                RecorderName = "Test Host", Captions = "English", Size = 14, Times = true, Profile = "never serialize",
+                RecorderName = "Test Host", Captions = "English", PanelTextSize = 11, Size = 14, Times = true, Profile = "never serialize",
                 Presets = [new("Private demo", "Audio only", true, true, true)]
             };
             prefs.Save(file);
             var saved = Preferences.Load(file);
+            check(saved.PanelTextSize == 11 && saved.Size == 14, "panel and caption sizes persisted separately");
             service.Apply(saved);
             check(saved.Presets.Single() == prefs.Presets.Single() && service.Assistant == profile && service.Owner == "Test Host" &&
                 !File.ReadAllText(file).Contains("never serialize"), "preferences and presets round trip without a private launcher label");

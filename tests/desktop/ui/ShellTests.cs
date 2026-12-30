@@ -250,14 +250,18 @@ internal static class ShellTests
             dialog.AtBottom.IsChecked = !OperatingSystem.IsWindows();
             dialog.Glass.IsChecked = false;
             dialog.Draft.Theme = "Light";
+            dialog.Draft.PanelTextSize = 11;
             Click(dialog.Save);
             await Frame(!OperatingSystem.IsWindows());
             Check(view.Sheet.Classes.Contains("solid") && view.ActualThemeVariant == ThemeVariant.Light, "appearance");
             Check(view.Draft.ProjectName.Text == "Glass studio", "draft kept after settings");
+            Check(view.FontSize == 11 && view.Draft.ProjectName.FontSize == 11, "apply panel size on save");
             Click(view.Settings);
             await Task.Delay(200);
             dialog = host.PreferencesWindow!;
             Check(dialog.NameField.Text == "Meeting host", "saved preferences survive reopening");
+            Check(dialog.Draft.PanelTextSize == 11, "saved panel size survives reopening");
+            dialog.Draft.PanelTextSize = 14;
             dialog.NameField.Text = "Cancelled edit";
             Click(dialog.Cancel);
             await Frame(!OperatingSystem.IsWindows());
@@ -265,6 +269,8 @@ internal static class ShellTests
             await Task.Delay(250);
             dialog = host.PreferencesWindow!;
             Check(dialog.NameField.Text == "Meeting host", "cancel discards unsaved edits");
+            Check(view.FontSize == 11 && dialog.Draft.PanelTextSize == 11, "cancel preserves panel size");
+            dialog.Draft.PanelTextSize = 12;
             dialog.Glass.IsChecked = true;
             Click(dialog.Save);
             await Frame(!OperatingSystem.IsWindows());

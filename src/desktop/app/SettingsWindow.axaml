@@ -74,7 +74,7 @@
   <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto">
    <TextBlock x:Name="Heading" Margin="24,17,24,16" FontSize="20.25" FontWeight="SemiBold" LetterSpacing="-0.4"/>
    <ScrollViewer Grid.Row="1" x:Name="Scroll" HorizontalScrollBarVisibility="Disabled">
-    <StackPanel x:Name="Sections" Margin="24,0,24,18"/>
+    <StackPanel x:Name="Sections" Margin="24,0,24,12"/>
    </ScrollViewer>
    <Grid Grid.Row="2" Margin="24,0,24,16" RowDefinitions="Auto,13,Auto" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
     <Border Classes="rule" Grid.ColumnSpan="5"/>

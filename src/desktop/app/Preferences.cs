@@ -17,6 +17,8 @@ internal sealed class Preferences
     public string RecorderName { get; set; } = "";
     public string Language { get; set; } = "en";
     public string Captions { get; set; } = "Italian";
+    internal const int DefaultPanelTextSize = 12;
+    public int PanelTextSize { get; set; } = DefaultPanelTextSize;
     public int Size { get; set; } = 12;
     public bool Times { get; set; }
     public bool Glass { get; set; } = true;
@@ -96,7 +98,7 @@ internal sealed class Preferences
 
     internal void Validate()
     {
-        if (Size is < 11 or > 16 || Captions is not ("Off" or "English" or "Italian") ||
+        if (PanelTextSize is < 11 or > 14 || Size is < 11 or > 16 || Captions is not ("Off" or "English" or "Italian") ||
             Theme is not ("System" or "Light" or "Dark") || Language is not ("it" or "en") ||
             Model is not ("sonnet" or "opus") || Assistant is not ("" or "automatic" or "claude" or "api" or "codex") ||
             Destination is not ("obsidian" or "cartella" or "notion"))

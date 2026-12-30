@@ -157,11 +157,15 @@ internal static class PreviewExport
                     var microphone = media.MicButton.TranslatePoint(default, left)!.Value;
                     var captions = left.Recording.LanguageButton.TranslatePoint(default, left)!.Value;
                     Check(share.X == microphone.X && share.X == captions.X, "aligned recording labels");
+                    Check(share.X - media.TranslatePoint(default, left)!.Value.X >= 100,
+                        "room between recording labels and fields");
                     if (!media.MicFeedback.IsVisible)
                         Check(Math.Abs((microphone.Y - share.Y) - (captions.Y - microphone.Y)) <= 1,
                             "even spacing between share, microphone and captions");
                 }
                 CheckDeviceRows();
+                Check(media.PreviewBox.Bounds.Height == 252 && media.SourceName.FontSize == 12 &&
+                    left.Recording.Language.FontSize == 12, "large monitor and 12 pt panel by default");
                 var idleWidth = media.MicButton.Bounds.Width;
                 Check(new Typeface(media.SourceName.FontFamily).GlyphTypeface.FamilyName == "Poppins" &&
                     new Typeface(media.TestButton.FontFamily).GlyphTypeface.FamilyName == "Poppins",
@@ -302,6 +306,22 @@ internal static class PreviewExport
                 right.FindAncestorOfType<ThemeVariantScope>()!.RequestedThemeVariant = ThemeVariant.Dark;
                 await Layout();
                 Image(right, "setup-dark");
+                int captionSize = right.Recording.CaptionSize;
+                foreach (int points in new[] { 11, 13, 14 })
+                {
+                    right.SetTextSize(points);
+                    await Layout();
+                    right.Height = Math.Ceiling(right.Bounds.Height - right.Viewport.Bounds.Height + right.Body.Bounds.Height);
+                    await Layout();
+                    var controls = right.Recording.Media;
+                    Check(controls.SourceName.FontSize == points && controls.MicName.FontSize == points &&
+                        right.Recording.Language.FontSize == points && controls.TestButton.FontSize == points &&
+                        right.Recording.CaptionSize == captionSize, $"independent {points} pt panel text");
+                    Check(controls.PreviewBox.Bounds.Height == 252 &&
+                        right.Viewport.Extent.Height <= right.Viewport.Viewport.Height + 1 &&
+                        right.Viewport.Extent.Width <= right.Viewport.Viewport.Width + 1, "fixed monitor and no overflow");
+                    Image(right, $"setup-{points}");
+                }
                 right.Recording.Media.Release();
                 right.Width = 400;
                 right.Height = 330;

@@ -72,15 +72,14 @@ internal static class MonitorTest
                 await Save("setup");
                 Click(panel.Recording.StartButton);
                 await Save("live");
-                Click(media.Enlarge);
-                await Save("large");
+                if (media.PreviewBox.Bounds.Height != 252) throw new Exception("Unexpected live preview height");
                 Click(media.Collapse);
                 await Task.Delay(350);
                 if (media.HasFrame) throw new Exception("Frame retained after closing");
                 Log("OK hidden source released");
                 Click(media.Collapse);
                 await WaitFrame(count);
-                Click(media.Enlarge);
+                if (media.PreviewBox.Bounds.Height != 252) throw new Exception("Preview height changed after reopening");
                 Application.Current!.RequestedThemeVariant = ThemeVariant.Light;
                 await Save("live-light");
                 Click(panel.Recording.StopButton);

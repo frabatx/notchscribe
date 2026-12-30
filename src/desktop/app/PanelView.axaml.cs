@@ -12,6 +12,7 @@ public partial class PanelView : UserControl
     public PanelView()
     {
         InitializeComponent();
+        SetTextSize(Preferences.DefaultPanelTextSize);
         AttachStatus();
         People.Changed += SyncNames;
         Board.Editing += () => Viewport.Offset = default;
@@ -26,6 +27,8 @@ public partial class PanelView : UserControl
         Draft.Saved += (tasks, project) => { Today.Receive(tasks, project); Select(2); };
 
     }
+
+    internal void SetTextSize(int points) => Resources["BodyFontSize"] = (double)points;
 
     int readerOrigin;
     internal bool LiveBoard { get; set; }

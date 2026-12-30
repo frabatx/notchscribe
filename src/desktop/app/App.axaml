@@ -3,6 +3,7 @@
              x:Class="Notchscribe.Desktop.App" Name="Notchscribe Desktop">
   <Application.Resources>
     <ResourceDictionary>
+      <x:Double x:Key="BodyFontSize">13</x:Double>
       <SolidColorBrush x:Key="ActionFill">#43658E</SolidColorBrush>
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
@@ -49,7 +50,7 @@
   <Application.Styles>
     <FluentTheme />
     <Style Selector="Button">
-      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}"/>
       <Setter Property="FontWeight" Value="Normal"/>
       <Setter Property="Padding" Value="9,3"/>
       <Setter Property="MinHeight" Value="25"/>
@@ -162,7 +163,7 @@
       <Setter Property="Background" Value="{DynamicResource Card}"/>
       <Setter Property="BorderBrush" Value="Transparent"/>
       <Setter Property="CornerRadius" Value="6"/>
-      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
       <Setter Property="MinHeight" Value="27"/>
       <Setter Property="Padding" Value="8,3"/>
@@ -171,7 +172,7 @@
       <Setter Property="Opacity" Value="1"/>
     </Style>
     <Style Selector="CheckBox">
-      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}"/>
       <Setter Property="MinHeight" Value="21"/>
       <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
       <Setter Property="Template">

@@ -18,6 +18,13 @@ public partial class SettingsWindow
     static string Destination(string name) => name switch { "Notion" => "notion", "Markdown folder" => "cartella", _ => "obsidian" };
     static string Place(string value) => value switch { "notion" => "Notion", "cartella" => "Markdown folder", _ => "Obsidian" };
 
+    static Button TextSize(int current, int maximum, Action<int> change)
+    {
+        const int minimum = 11;
+        var labels = Enumerable.Range(minimum, maximum - minimum + 1).Select(i => $"{i} pt").ToArray();
+        return Pick($"{current} pt", labels, label => change(minimum + Array.IndexOf(labels, label)));
+    }
+
     void General()
     {
         NameField = Input(p.RecorderName, value => p.RecorderName = value);
@@ -26,7 +33,9 @@ public partial class SettingsWindow
         Glass = Toggle("Glass background", p.Glass, value => p.Glass = value);
         AtBottom = Toggle("Open at the bottom right", p.Bottom, value => p.Bottom = value);
         var appearance = Pick(p.Theme, ["System", "Light", "Dark"], value => p.Theme = value);
-        Group("Panel", Row("Appearance", appearance), Glass, AtBottom);
+        Group("Panel", Row("Appearance", appearance),
+            Row("Text size", TextSize(p.PanelTextSize, 14, value => p.PanelTextSize = value)),
+            Glass, AtBottom);
         Group("Updates", Toggle("Check for desktop releases daily", p.CheckUpdates, value => p.CheckUpdates = value),
             Line(ActionButton("Check now", async () => Message.Text = await DesktopUpdates.Check()),
                 ActionButton("Download verified update", async () => Message.Text = await DesktopUpdates.Download())));
@@ -138,7 +147,7 @@ public partial class SettingsWindow
     void Voices()
     {
         Group("Live captions", Row("Language", Pick(p.Captions, ["Italian", "English", "Off"], v => p.Captions = v)),
-            Row("Text size", Pick(p.Size + " pt", Enumerable.Range(11, 6).Select(i => $"{i} pt").ToArray(), v => p.Size = int.Parse(v[..2]))),
+            Row("Text size", TextSize(p.Size, 16, value => p.Size = value)),
             Toggle("Show timestamps", p.Times, v => p.Times = v));
         Group("Voice library", Toggle("Ask to recognize voices for new calls", p.Voices, v => p.Voices = v),
             Label("Voiceprints stay on this device. Confirm permission for each call.", true),

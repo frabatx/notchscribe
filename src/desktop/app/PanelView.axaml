@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:local="using:Notchscribe.Desktop" x:Class="Notchscribe.Desktop.PanelView"
- FontSize="13" Foreground="{DynamicResource Ink}">
+ FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource Ink}">
  <UserControl.Styles>
    <Style Selector="Border#Sheet"><Setter Property="Background" Value="{DynamicResource Glass}"/></Style>
    <Style Selector="Border#Sheet.acrylic"><Setter Property="Background" Value="{DynamicResource Acrylic}"/></Style>

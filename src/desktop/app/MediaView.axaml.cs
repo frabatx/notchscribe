@@ -32,7 +32,7 @@ public partial class MediaView : UserControl
     enum PreviewState { Expanded, Hidden, Stopped }
     PreviewState preview = PreviewState.Expanded;
     bool Expanded => preview == PreviewState.Expanded;
-    bool open, active = true, zoomed, choosing, requestMic, testing, ready;
+    bool open, active = true, choosing, requestMic, testing, ready;
     int serial, videoId, micId;
     readonly DispatcherTimer testTimeout = new() { Interval = TimeSpan.FromSeconds(20) };
     readonly DispatcherTimer firstFrame = new() { Interval = TimeSpan.FromSeconds(9) };
@@ -129,10 +129,8 @@ public partial class MediaView : UserControl
             _ => "Entire screen and system audio."
         };
         ToolTip.SetTip(SourceButton, source.label + "\n" + capture);
-        PreviewBox.Height = AudioOnly ? 44 : zoomed ? 252 : 168;
+        PreviewBox.Height = AudioOnly ? 44 : 252;
         PreviewBox.IsVisible = Expanded;
-        Enlarge.IsVisible = Expanded && !AudioOnly && HasFrame;
-        Enlarge.Content = zoomed ? "Compact" : "Enlarge";
         PreviewText.Text = Expanded ? "Hide preview" : "Show preview";
         Chevron.Kind = Expanded ? "up" : "down";
     }
@@ -143,7 +141,6 @@ public partial class MediaView : UserControl
         Status.Text = message;
         StartPreview.IsVisible = action;
         ScreenIcon.IsVisible = !AudioOnly;
-        Enlarge.IsVisible = false;
     }
     void TogglePreview(object? sender, RoutedEventArgs e)
     {
@@ -151,7 +148,6 @@ public partial class MediaView : UserControl
         RefreshText();
         Restart();
     }
-    void Zoom(object? sender, RoutedEventArgs e) { zoomed = !zoomed; RefreshText(); }
 
     void StopPreview()
     {
@@ -166,7 +162,6 @@ public partial class MediaView : UserControl
         var old = Picture.Source as Bitmap;
         Picture.Source = null;
         old?.Dispose();
-        Enlarge.IsVisible = false;
     }
     void Restart()
     {
@@ -272,7 +267,7 @@ public partial class MediaView : UserControl
             var next = new Bitmap(stream);
             var old = Picture.Source as Bitmap;
             Picture.Source = next; old?.Dispose();
-            Empty.IsVisible = false; Enlarge.IsVisible = true; ChangePreview.IsVisible = true; FrameCount++;
+            Empty.IsVisible = false; ChangePreview.IsVisible = true; FrameCount++;
         }
         catch (Exception) { StopPreview(); EmptyState("Could not display this source.", !recording); }
     }

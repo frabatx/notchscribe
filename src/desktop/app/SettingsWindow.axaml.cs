@@ -33,7 +33,7 @@ public partial class SettingsWindow : Window
             AutomationProperties.SetName(row, title);
             DockPanel.SetDock(row, dock);
             Navigation.Items.Add(row);
-            var page = new StackPanel { Spacing = 21, IsVisible = false };
+            var page = new StackPanel { Spacing = 20, IsVisible = false };
             pages.Add(page);
             Sections.Children.Add(page);
             build();

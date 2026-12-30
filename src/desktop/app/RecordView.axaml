@@ -11,7 +11,7 @@
    <local:MediaView x:Name="Media"/>
    <Grid ColumnSpacing="7">
     <Grid.ColumnDefinitions>
-     <ColumnDefinition Width="Auto" SharedSizeGroup="RecordLabel"/>
+     <ColumnDefinition Width="Auto" MinWidth="94" SharedSizeGroup="RecordLabel"/>
      <ColumnDefinition Width="*"/>
      <ColumnDefinition Width="Auto" SharedSizeGroup="RecordAction"/>
     </Grid.ColumnDefinitions>

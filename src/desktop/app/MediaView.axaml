@@ -1,14 +1,13 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:local="using:Notchscribe.Desktop" x:Class="Notchscribe.Desktop.MediaView">
  <StackPanel Spacing="6">
-  <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="5">
+  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
    <TextBlock x:Name="MediaTitle" Text="Media" TextTrimming="CharacterEllipsis" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Second}"/>
-   <Button Grid.Column="1" x:Name="Enlarge" Classes="flat mini" IsVisible="False" Click="Zoom" Content="Enlarge"/>
-   <Button Grid.Column="2" x:Name="Collapse" Classes="flat mini" Click="TogglePreview">
+   <Button Grid.Column="1" x:Name="Collapse" Classes="flat mini" Click="TogglePreview">
     <StackPanel Orientation="Horizontal" Spacing="5"><local:Glyph x:Name="Chevron" Kind="up" Width="13" Height="13"/><TextBlock x:Name="PreviewText" Text="Hide preview"/></StackPanel>
    </Button>
   </Grid>
-  <Border x:Name="PreviewBox" Background="{DynamicResource Rail}" CornerRadius="5" ClipToBounds="True" Height="168" Padding="4">
+  <Border x:Name="PreviewBox" Background="{DynamicResource Rail}" CornerRadius="5" ClipToBounds="True" Padding="4">
    <Grid>
     <Image x:Name="Picture" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" AutomationProperties.Name="Live monitor preview"/>
     <Button x:Name="ChangePreview" Classes="flat" IsVisible="False" Click="SourceMenu"
@@ -23,7 +22,7 @@
   </Border>
   <Grid RowDefinitions="Auto,Auto" ColumnSpacing="7" RowSpacing="6">
    <Grid.ColumnDefinitions>
-    <ColumnDefinition Width="Auto" SharedSizeGroup="RecordLabel"/>
+    <ColumnDefinition Width="Auto" MinWidth="94" SharedSizeGroup="RecordLabel"/>
     <ColumnDefinition Width="*"/>
     <ColumnDefinition Width="Auto" MinWidth="46" SharedSizeGroup="RecordAction"/>
    </Grid.ColumnDefinitions>
