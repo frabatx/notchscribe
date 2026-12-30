@@ -1,14 +1,14 @@
-# Windows Desktop preview
+# Windows Desktop 1.2.0 · Public Beta
 
-[Home](../README.md) · [Both installers](https://github.com/frabatx/notchscribe/releases/tag/v1.1.3) · [Find past calls](meeting-archive.md)
+[Home](../README.md) · [Both installers](https://github.com/frabatx/notchscribe/releases/tag/v1.2.0) · [Find past calls](meeting-archive.md)
 
 ## Install or update
 
 Use Windows 10 build 19041 or newer, or Windows 11, on x64. The installer includes .NET and
 Swift. It installs **Notchscribe Desktop Preview** for your Windows account.
 
-1. Download the [1.0.1 installer](https://github.com/frabatx/notchscribe/releases/download/v1.1.3/Notchscribe-Desktop-1.0.1-win-x64-Setup.exe)
-   and its [SHA-256 file](https://github.com/frabatx/notchscribe/releases/download/v1.1.3/Notchscribe-Desktop-1.0.1-win-x64-Setup.exe.sha256)
+1. Download the [1.2.0 installer](https://github.com/frabatx/notchscribe/releases/download/v1.2.0/Notchscribe-Desktop-1.2.0-win-x64-Setup.exe)
+   and its [SHA-256 file](https://github.com/frabatx/notchscribe/releases/download/v1.2.0/Notchscribe-Desktop-1.2.0-win-x64-Setup.exe.sha256)
    to the same folder. The preview is **unsigned**. Only use a source you trust.
 2. Open PowerShell in that folder and run the check below. Stop if the values differ.
 3. Finish recordings and processing, save pending drafts and choose **Quit preview** from
@@ -17,7 +17,7 @@ Swift. It installs **Notchscribe Desktop Preview** for your Windows account.
    the panel to hide it. Hiding the panel leaves a recording running.
 
 ```powershell
-$file = 'Notchscribe-Desktop-1.0.1-win-x64-Setup.exe'
+$file = 'Notchscribe-Desktop-1.2.0-win-x64-Setup.exe'
 $expected = ((Get-Content -LiteralPath "$file.sha256" -Raw).Trim() -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $expected) {
     throw 'Checksum mismatch'
@@ -25,10 +25,9 @@ if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $expected) {
 'Checksum matches'
 ```
 
-Install this update manually if you have an earlier preview. Starting with 1.0.1,
-**Settings → General → Updates** checks the Windows installer version on the shared
-release and can download and verify a newer installer. Run the verified file to finish.
-The Mac version number and Sparkle feed are independent.
+Open **Settings → General → Updates** in Desktop 1.0.1 or later to check for a newer verified installer.
+Run the verified file to finish. Older versions require a manual download. The first launch on a
+new PC opens the [setup guide](../src/desktop/app/README.md#first-launch-on-mac-and-windows).
 
 ## First call
 
@@ -53,7 +52,7 @@ Recording and speech processing run locally. Models download separately. Update 
 contact GitHub. You can leave the assistant **Off** and still use local transcription.
 
 To draft notes, select a trusted, signed-in Claude Code or Codex executable in
-**Settings → Assistant**. **Generate note** sends transcript text, marked moments and typed points to
+**Settings → Providers**. Choose **Use for drafts** and save. **Generate note** sends transcript text, marked moments and typed points to
 that assistant. Its provider may process the text remotely. A preset with **Auto draft**
 does this after transcription. **Suggest…** can also share an excerpt and project choices.
 
@@ -63,10 +62,9 @@ files from a local folder independently. [See the storage and search guide](meet
 
 ## Source and troubleshooting
 
-The [Desktop source for this installer](https://github.com/frabatx/notchscribe/tree/f6c1af118b07c3ad4064ee3fb9fb69beddf4b5e2)
-has its own [build and verification instructions](https://github.com/frabatx/notchscribe/blob/f6c1af118b07c3ad4064ee3fb9fb69beddf4b5e2/src/desktop/app/README.md#build-from-the-repository-root).
-The tag for the shared release points to the stable Mac source.
-For capture limits and model options, see [Record on Windows](https://github.com/frabatx/notchscribe/blob/f6c1af118b07c3ad4064ee3fb9fb69beddf4b5e2/src/desktop/app/README.md#record-on-windows).
+The [v1.2.0 source](https://github.com/frabatx/notchscribe/tree/v1.2.0) covers both installers.
+See [build instructions](../src/desktop/app/README.md#build-from-the-repository-root)
+and [capture limits](../src/desktop/app/README.md#record-on-windows).
 
 Remove the preview from **Settings → Apps → Installed apps** in Windows.
 Uninstalling leaves your recordings, notes, models and preferences in place.

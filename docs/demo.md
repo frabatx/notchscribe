@@ -1,7 +1,7 @@
 # A meeting in notchscribe
 
 Imagine you missed the weekly sync for Project Alfa. Did the release slip? Who needs to follow up?
-This walkthrough uses a fictional meeting and screenshots from the Mac app. You can follow the whole
+This walkthrough uses a fictional meeting and screenshots from the original Mac 1.1.3 app. You can follow the whole
 example here without installing the app or using an assistant account.
 
 [During the call](#during-the-call) · [Transcript](#transcript) · [Draft](#draft) · [Tasks](#tasks) · [Try it in the app](#try-it-in-the-app)

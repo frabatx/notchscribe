@@ -8,12 +8,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/frabatx/notchscribe/releases/download/v1.1.3/notchscribe-1.1.3-arm64.dmg"><b>Download for Mac</b></a> · 1.1.3 stable · Apple Silicon · macOS 26+<br>
-  <a href="https://github.com/frabatx/notchscribe/releases/download/v1.1.3/Notchscribe-Desktop-1.0.1-win-x64-Setup.exe"><b>Download for Windows</b></a> · 1.0.1 preview · x64 · Windows 10 (19041+) or 11
+  <b>Notchscribe Desktop 1.2.0 · Public Beta</b><br>
+  <a href="https://github.com/frabatx/notchscribe/releases/download/v1.2.0/Notchscribe-Desktop-1.2.0-mac-arm64.dmg"><b>Download for Mac</b></a> · Apple Silicon · macOS 26+<br>
+  <a href="https://github.com/frabatx/notchscribe/releases/download/v1.2.0/Notchscribe-Desktop-1.2.0-win-x64-Setup.exe"><b>Download for Windows</b></a> · x64 · Windows 10 (19041+) or 11
 </p>
 
 <p align="center">
-  <a href="https://github.com/frabatx/notchscribe/releases/tag/v1.1.3">Release notes &amp; checksums</a> ·
+  <a href="https://github.com/frabatx/notchscribe/releases/tag/v1.2.0">Release notes &amp; checksums</a> ·
   <a href="#mac">Mac setup</a> ·
   <a href="docs/windows.md">Windows setup</a> ·
   <a href="docs/meeting-archive.md">Find past calls</a> ·
@@ -23,11 +24,12 @@
   <a href="docs/faq.md">FAQ</a>
 </p>
 
-> [!NOTE]
-> **Development branch.** The downloads above are the published builds. This branch also
-> includes the [Mac and Windows setup guide](src/desktop/app/README.md#first-launch-on-mac-and-windows), the Obsidian call list,
-> optional Notion views and the [meetings skill](docs/meeting-archive.md#ask-about-a-past-call).
-> These archive features require a new build.
+**New in 1.2.0** · [Set up your first call](src/desktop/app/README.md#first-launch-on-mac-and-windows),
+choose a specific Claude Code or Codex account and [search past meetings](docs/meeting-archive.md).
+Desktop includes an optional Obsidian call list, Notion views and the `meetings` skill.
+
+The Mac DMG is ad hoc signed and has no Apple notarization. The Windows installer is unsigned.
+[Stable Mac 1.1.3](https://github.com/frabatx/notchscribe/releases/tag/v1.1.3) remains available separately with Sparkle updates.
 
 **[Follow a meeting from call to task board](docs/demo.md)**. The team mentions two release dates,
 but only one is firm. See how the transcript, draft note and tasks capture that distinction.
@@ -51,7 +53,7 @@ a Markdown folder or Notion. [See how to find the note and transcript later](doc
 ## Desktop preview
 
 The cover and screenshots show the shared Desktop panel on Mac and Windows with a fictional
-meeting. The [stable Mac walkthrough](docs/demo.md) shows the interface in the 1.1.3 DMG.
+meeting. The [stable Mac walkthrough](docs/demo.md) shows the earlier interface in the stable 1.1.3 DMG.
 
 <table>
   <tr>
@@ -97,133 +99,78 @@ meeting. The [stable Mac walkthrough](docs/demo.md) shows the interface in the 1
     </picture>
 </details>
 
-### Windows preview
-
-Open the waveform near the clock. **Share** and the live preview use the same source picker.
-Right-click the icon to mute your recording track. **Settings** includes text size, custom
-presets, the voice library, assistants and note destinations. **Today** shows your local board.
-
-[Install the unsigned x64 preview](docs/windows.md) and download the local speech models.
-Whisper Tiny provides captions. Optional Parakeet v3 makes a second pass after the call.
-**Generate note** shares transcript text, marked moments and typed points with the selected
-assistant. Check [Windows setup and privacy](docs/windows.md#what-leaves-the-pc) before recording.
-
-### Stable Mac app
-
-Open the stable app from the menu bar.
-When it detects a call it can offer to record.
-
-Recordings, screenshots, transcripts and drafts are stored locally **before** approval. Approval saves the
-note to your chosen destination and adds the tasks you selected to the board.
-
-- **Record from your Mac.** Capture your microphone and call audio on separate tracks without a bot joining.
-  Choose a window, an app, a display or audio only. A display can include unrelated windows and notifications.
-- **Keep the slides.** With screen capture enabled, the app can save frames when the picture changes.
-- **Transcribe locally.** After the models download, the speech engine can run offline. Processing time
-  depends on your Mac and the recording.
-- **Review speaker names.** Teams and Meet can provide clues from the screen. Optional voice recognition
-  uses a library on the Mac. Check the names before relying on them.
-- **Review a note in context.** Claude Code or Codex drafts decisions, open questions and action items.
-  A project map can help suggest a destination in Obsidian or a Markdown folder. You can also save to Notion.
-- **Track tasks in Markdown.** The board and desktop widget show your work. An optional evening check
-  suggests tasks to close. You decide.
-- **Ask about the call.** With the optional assistant connection, ask for a recap from live captions or
-  refer back to a slide.
-
-The app is in English. Notes can be written in English or Italian.
-
-**The note uses an external assistant.** A transcript-only preset skips automatic note generation.
-When you request a draft, the assistant can receive the transcript, screenshots and project context
-before you approve the note. [Review the data flow](#your-data).
-
 ## How it works
 
-```mermaid
-flowchart LR
-    A["Call<br/>Teams, Meet, Zoom…"] --> B["Recording<br/>your voice + others<br/>+ screenshots"]
-    B --> C["Transcript<br/>and names<br/><i>on your Mac</i>"]
-    C --> D["Draft of the note<br/>and the tasks<br/><i>Claude or Codex</i>"]
-    D --> E{"You read it<br/>and approve"}
-    E --> F["Obsidian<br/>Markdown folder<br/>Notion"]
-    E --> G["Task<br/>board"]
-```
-
-1. **Record.** A meeting can include a microphone track (`mic.m4a`), call audio (`call.m4a`) and screenshots.
-2. **Transcribe.** The Mac separates speakers and timestamps their words. Some speakers may remain unnamed.
-3. **Draft.** When enabled, Claude Code or Codex reads the transcript and prepares a draft.
-4. **Approve.** Review the draft, tick the tasks to keep and save to Obsidian, a folder or Notion.
+1. **Record.** Open the waveform in the Mac menu bar or Windows notification area. Check **Share**
+   and **Microphone**. Visual modes can save screenshots. Choose **Audio only** to skip them.
+2. **Transcribe.** Review the local transcript and speaker names. On Windows, download the speech
+   models once. On Mac, the first transcription can download models.
+3. **Draft.** Optionally choose an account in **Settings → Providers**. Select **Use for drafts**
+   and save. Check the assistant shown before generating a note.
+4. **Approve.** Edit the title, choose or register a project, and select tasks. Save to Obsidian,
+   a Markdown folder, Notion or the recording folder. Open **Today** for your local board.
 
 ## Install
 
-**Windows x64** · [Download Desktop 1.0.1 preview](https://github.com/frabatx/notchscribe/releases/download/v1.1.3/Notchscribe-Desktop-1.0.1-win-x64-Setup.exe)
-· [SHA-256](https://github.com/frabatx/notchscribe/releases/download/v1.1.3/Notchscribe-Desktop-1.0.1-win-x64-Setup.exe.sha256)
-· [Windows installation and updates](docs/windows.md)
+Finish recordings and processing, review pending drafts and choose **Quit preview** before replacing
+an earlier Desktop build. Installers include the app runtimes. Speech models and assistant accounts
+are separate. The [source ZIP](https://github.com/frabatx/notchscribe/releases/download/v1.2.0/notchscribe-source.zip) covers both platforms.
 
 ### Mac
 
-**[Download notchscribe 1.1.3 for Mac](https://github.com/frabatx/notchscribe/releases/download/v1.1.3/notchscribe-1.1.3-arm64.dmg)**
-· [Release notes](https://github.com/frabatx/notchscribe/releases/tag/v1.1.3)
-· [Verify the download](docs/guide.md#verify-a-download)
-· [Build from source](docs/guide.md#build-from-source)
+[Download Desktop 1.2.0 for Apple Silicon](https://github.com/frabatx/notchscribe/releases/download/v1.2.0/Notchscribe-Desktop-1.2.0-mac-arm64.dmg) · [SHA-256](https://github.com/frabatx/notchscribe/releases/download/v1.2.0/Notchscribe-Desktop-1.2.0-mac-arm64.dmg.sha256)
 
-Requires **Apple Silicon (M1 or later) and macOS 26 or later**. The first transcription downloads
-about 500 MB of models. You can record and transcribe without an assistant.
-
-1. Open `notchscribe-1.1.3-arm64.dmg`. Drag **Notchscribe** onto the **Applications** folder.
-2. Eject the disk image. Open **Notchscribe** from Applications.
-3. Follow the setup guide. Allow microphone and screen recording access for calls.
-4. Click the waveform in the **menu bar** or press **⌃⌥N** to open the panel. The icon can change to
-   a bell during use. There is no Dock icon. Right-click the menu bar icon to reopen **Setup guide…**.
+1. On macOS 26 or later, download the DMG and its SHA-256 file into the same folder.
+   Open Terminal there and run `shasum -a 256 -c Notchscribe-Desktop-1.2.0-mac-arm64.dmg.sha256`. Stop if verification fails.
+2. Open the DMG and drag **Notchscribe Desktop** into **Applications**. If you already have
+   Desktop in another folder, replace it there. The original **Notchscribe** app stays separate.
+3. Eject the image and launch **Notchscribe Desktop** from the installed copy. Complete the
+   setup guide, then click the waveform in the menu bar. Allow microphone and screen or system
+   audio access when needed. [Mac recording guide](src/desktop/app/README.md#record-on-mac)
 
 > [!IMPORTANT]
-> This build has an ad hoc signature and **is not notarized by Apple**. macOS may block the first launch.
-> If you trust this release and the warning is about an unidentified developer or missing notarization,
-> go to **System Settings → Privacy & Security → Open Anyway** after trying to open the app.
-> Stop if macOS reports malware or a damaged app. See [Apple's guidance](https://support.apple.com/en-us/102445).
+> This beta has an ad hoc signature and **is not notarized by Apple**. If macOS blocks first
+> launch, [review Apple's guidance](https://support.apple.com/en-us/102445). Stop if macOS reports
+> damage or malware.
 
-Already using a source build in `~/Applications`? [Check the update instructions](docs/guide.md#updating-and-uninstalling)
-first to avoid keeping two copies. The [source ZIP](https://github.com/frabatx/notchscribe/releases/download/v1.1.3/notchscribe-source.zip)
-is available separately.
+### Windows
 
-The setup guide includes an optional [example call](docs/demo.md#try-it-in-the-app) that uses an actual
-assistant account. If you have more than one Claude account,
-[select a launcher for this Mac](docs/guide.md#use-a-separate-claude-code-profile) before requesting a draft.
+[Download Desktop 1.2.0 for Windows x64](https://github.com/frabatx/notchscribe/releases/download/v1.2.0/Notchscribe-Desktop-1.2.0-win-x64-Setup.exe) · [SHA-256](https://github.com/frabatx/notchscribe/releases/download/v1.2.0/Notchscribe-Desktop-1.2.0-win-x64-Setup.exe.sha256)
+
+Follow the [Windows installation and verification steps](docs/windows.md) on Windows 10 build
+19041 or newer or Windows 11. Launch **Notchscribe Desktop Preview** from Start. Open the waveform
+near the clock. Select **Download local speech models** for captions. Optional **Improve final
+transcripts** adds Parakeet v3.
 
 ### Updates
 
-**Using 1.1.2 or earlier?** [Install 1.1.3 manually](docs/guide.md#updating-and-uninstalling) once.
-Version 1.1.2 can download and verify the DMG for you. Finish calls and processing, review pending
-drafts and quit notchscribe before replacing it in the same folder.
+In Desktop, **Settings → General → Updates** checks for newer installers and verifies downloads.
+Run the verified installer yourself. Desktop uses separate preferences and recording folders.
+On Mac it shares the local task board and voice library with the original app.
 
-The 1.1.3 DMG includes [Sparkle](https://sparkle-project.org/). It checks GitHub for new versions
-at launch and daily. Right-click the menu bar icon and choose **Check for Updates…** to check now.
-
-To opt in to [automatic installation](docs/guide.md#automatic-installation), open **Settings → General**
-and turn on **Download updates automatically and install on quit**. Sparkle verifies the signed
-update feed and disk image. The next time you quit notchscribe, it installs the update.
-Closing the panel leaves the app running. You can turn off background checks in the same settings.
-
-**Building from source?** Keep your local signing certificate by [rebuilding from source](docs/guide.md#build-from-source).
-Local builds still offer verified downloads and leave installation to you.
-
-The [step-by-step guide](docs/guide.md#installation-step-by-step) covers setup and removal.
+The [stable Mac 1.1.3 app](https://github.com/frabatx/notchscribe/releases/tag/v1.1.3) keeps its
+[automatic Sparkle updates](docs/guide.md#automatic-installation) on the stable channel.
+Installing the Desktop beta is optional. [Stable Mac setup and removal](docs/guide.md)
 
 ## Learn more
 
-- [Windows guide](docs/windows.md) · [Windows source for 1.0.1](https://github.com/frabatx/notchscribe/tree/f6c1af118b07c3ad4064ee3fb9fb69beddf4b5e2) · [Desktop development branch](https://github.com/frabatx/notchscribe/tree/feat/desktop-port)
-- [Find a past call](docs/meeting-archive.md) in Obsidian, Markdown or Notion and check what each skill can read.
-
-- **[Guide](docs/guide.md):** installation step by step, a call from start to finish, the task board and the evening
-  check, voices, Claude during the call, where your files are.
-- **[FAQ](docs/faq.md):** cost, consent, permissions, names missing, transcribing a video you already have, bringing in
-  the notes you already have.
+- [Desktop guide](src/desktop/app/README.md) · [Windows setup](docs/windows.md) · [FAQ](docs/faq.md)
+- [Find a past call](docs/meeting-archive.md) in Obsidian, Markdown or Notion.
+- [Original Mac app](docs/guide.md) · [Fictional meeting walkthrough](docs/demo.md)
 
 ---
 
 ## Your data
 
-The details below describe the stable Mac app. See [Windows data and assistant access](docs/windows.md#what-leaves-the-pc)
-for the preview.
+**Desktop 1.2.0.** Recording and transcription run locally. **Generate note** and presets with
+**Auto draft** send transcript text, marked moments and typed points to the chosen assistant.
+A separate folder suggestion can also share an excerpt and project choices. Saving to Notion
+sends the approved note and transcript to the selected workspace. Cloud backup can sync local files.
+[Assistant access](docs/meeting-archive.md#ask-about-a-past-call) is configured separately.
+See [Mac review](src/desktop/app/README.md#review-on-mac), [Windows data](docs/windows.md#what-leaves-the-pc)
+and [task review](src/desktop/app/README.md#today-and-the-local-board) for details.
+
+### Original Mac app 1.1.3
 
 **Local files.** notchscribe stores audio, screenshots, transcripts and draft files in the recording
 folder. Speech processing runs on the Mac. With voice recognition enabled, it also stores voiceprints
@@ -254,6 +201,11 @@ recording path go to your connected workspace. The app has no server of its own.
 [See where files are stored](docs/guide.md#where-your-files-are).
 
 ## Limits
+
+Check speaker names and important details against the recording. Speech models and capture
+options vary by device. Windows app audio isolation requires build 20348 or later.
+
+### Original Mac app limitations
 
 - **Names from the screen** work with Teams and Google Meet, not with Zoom.
 - In **one-to-one** Teams calls it doesn't show who's speaking: the names are worked out by the assistant from the
@@ -291,8 +243,8 @@ transcription and recognizes the voices on the Mac.
 
 ## Under the hood
 
-This branch builds the stable Mac app. The [Desktop preview](https://github.com/frabatx/notchscribe/blob/f6c1af118b07c3ad4064ee3fb9fb69beddf4b5e2/src/desktop/app/README.md#how-it-fits-together)
-shares an Avalonia panel and Swift application logic across Windows and Mac, with native capture and speech adapters.
+[Desktop](src/desktop/app/README.md#how-it-fits-together) shares an Avalonia panel and Swift
+application logic across Windows and Mac, with native capture and speech adapters.
 
 Put reusable rules and workflows in `src/core`. When a feature needs an operating system service,
 define its interface in the core and supply the macOS implementation in `src/macos`.
@@ -350,19 +302,20 @@ Run the full Mac suite with `swift run -c release engine-tests` and the plugin t
 Claude and Codex manifests and the local marketplace together. The build checks that all three match.
 
 Run `python3 -B scripts/package-release.py` from a clean checkout for a source ZIP and `SHA256SUMS`.
-To include the ad hoc signed DMG, use an Apple Silicon Mac with macOS 26, Swift 6.2 or later and Python 3.10 or later.
-Install the packaging tools in a virtual environment and run the same script with `--dmg`.
+To include the ad hoc signed Desktop DMG, use an Apple Silicon Mac with macOS 26, Swift 6.2 or later and Python 3.10 or later.
+Install the packaging tools in a virtual environment and run the same script with `--desktop`. Desktop also requires the .NET 10 SDK.
 
 ```bash
 python3 -m venv .build/dmg-tools
 .build/dmg-tools/bin/python3 -m pip install -r scripts/dmg-requirements.txt
-.build/dmg-tools/bin/python3 -B scripts/package-release.py --dmg
+.build/dmg-tools/bin/python3 -B scripts/package-release.py --desktop
 ```
 
 The script builds from the archived sources in a temporary directory, verifies the mounted app and
 prints the output folder. Run `shasum -a 256 -c SHA256SUMS` there. Packaging does not install or upload anything.
 
-For the macOS update channel, see [testing and signing Sparkle updates](docs/updates.md).
+For the Windows installer, follow the [Windows build steps](src/desktop/app/README.md#build-from-the-repository-root).
+The original Mac app uses `--dmg`. For its stable update channel, see [testing and signing Sparkle updates](docs/updates.md).
 Maintainers use `--sparkle` for a release with a signed feed. The plain `--dmg` option keeps manual installation.
 
 ## License

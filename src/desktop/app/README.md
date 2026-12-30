@@ -1,6 +1,6 @@
-# notchscribe desktop preview
+# Notchscribe Desktop 1.2.0 · Public Beta
 
-This branch builds one Avalonia panel for macOS and Windows. The preview has its own icon and
+[Install Desktop](../../../README.md#install) to use the same Avalonia panel for macOS and Windows. The preview has its own icon and
 bundle ID. It keeps recordings and preferences separate from the stable Mac app. The Markdown
 board and Mac voice library are shared. Changes you confirm there are visible in both apps.
 
@@ -54,10 +54,10 @@ missing, install them and retry. A failed discard never starts automatic transcr
 ## Install the Windows preview
 
 Find the Windows installer and its SHA-256 file in the
-[shared GitHub release](https://github.com/frabatx/notchscribe/releases/tag/v1.1.3).
+[shared GitHub release](https://github.com/frabatx/notchscribe/releases/tag/v1.2.0).
 The x64 preview needs Windows 10 version 2004 (build 19041) or later. The installer is unsigned.
 Use a build you trust and compare the result of
-`Get-FileHash .\Notchscribe-Desktop-1.0.1-win-x64-Setup.exe -Algorithm SHA256` with the supplied SHA-256
+`Get-FileHash .\Notchscribe-Desktop-1.2.0-win-x64-Setup.exe -Algorithm SHA256` with the supplied SHA-256
 before opening it. Finish any recordings, save drafts and choose **Quit preview** before updating.
 The installer offers English and Italian, includes .NET and Swift and runs for the current
 user without administrator rights. Launch **Notchscribe Desktop Preview** from Start.
@@ -207,7 +207,7 @@ to inspect the files. A silent call track is normal when only the microphone pic
 
 ## First launch on Mac and Windows
 
-The Desktop development build opens **Setup guide** on first launch. Existing installations
+Desktop opens **Setup guide** on first launch. Existing installations
 keep their preferences. Reopen the guide from **Settings → Setup guide** at any time.
 
 1. Choose your name, note language, recordings folder and captions. This starts no recording.

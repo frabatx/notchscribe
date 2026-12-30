@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <VersionPrefix>1.2.0</VersionPrefix>
+    <VersionSuffix>preview</VersionSuffix>
     <ApplicationIcon>Studio.ico</ApplicationIcon>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -11,7 +13,6 @@
   <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Windows')) Or '$(RuntimeIdentifier)' == 'win-x64' Or '$(WindowsPreview)' == 'true'">
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <Version>1.0.1-preview</Version>
     <NuGetLockFilePath>$(MSBuildThisFileDirectory)windows.packages.lock.json</NuGetLockFilePath>
   </PropertyGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows10.0.19041.0'">

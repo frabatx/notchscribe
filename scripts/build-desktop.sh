@@ -28,6 +28,16 @@ for file in "$work/publish/"*.dylib; do
     cp "$file" "$bin/"
 done
 cp "$project/platform/Info.plist" "$app/Contents/"
+version=$(dotnet msbuild "$project/Notchscribe.Desktop.csproj" -getProperty:VersionPrefix)
+test "$version" = "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" || {
+    echo "Desktop and macOS versions differ." >&2
+    exit 1
+}
+mkdir "$assets/licenses"
+cp LICENSE.md "$assets/licenses/notchscribe.md"
+cp .build/checkouts/FluidAudio/LICENSE "$assets/licenses/FluidAudio.txt"
+cp -R .build/checkouts/FluidAudio/ThirdPartyLicenses "$assets/licenses/"
+
 cp -R plugin "$assets/plugin"
 find "$assets/plugin" -name __pycache__ -type d -prune -exec rm -rf {} +
 cp "$project/fonts/poppins/OFL.txt" "$assets/Poppins-OFL.txt"
@@ -40,6 +50,7 @@ for file in "$bin/"*.dylib "$bin/notchscribe-desktop-core" "$bin/notchscribe-eng
 done
 codesign --force --sign "$identity" "$app"
 codesign --verify --deep --strict "$app"
+"$bin/Notchscribe.Desktop" --test-updates
 "$bin/Notchscribe.Desktop" --test-placement
 "$bin/Notchscribe.Desktop" --test-transcript
 printf '%s\n' "$app"

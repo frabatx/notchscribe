@@ -3,19 +3,9 @@
 Everything the [README](../README.md) leaves out: installing step by step, a call from start to finish, what you use
 every day and where your files are. Questions and problems are in the [FAQ](faq.md).
 
-This guide covers the stable Mac app. The separate [desktop preview](../src/desktop/app/README.md)
-saves Mac recordings in `~/Movies/Notchscribe Desktop/` and transcribes them locally after **Stop**.
-Open the note icon to read the transcript. **Generate note** shares spoken text, markers and typed
-points with the displayed assistant. Edit **Title**, then choose **Save to** and **Projects** to
-route the note to a vault, Markdown folder, configured Notion database or recording folder.
-For past calls, see [meeting search and archive views](meeting-archive.md).
-Use **+ New** to register a project when you save. [See the review steps](../src/desktop/app/README.md#review-on-mac).
-On Mac, open **People & voices** to play clips and name speakers from Desktop recordings.
-Voice recognition starts off for each call. **Today** edits the local task board on Mac and Windows.
-Use **Review tasks…** to choose additions and closures before saving.
-On Windows, [install the preview](../src/desktop/app/README.md#install-the-windows-preview),
-[download the speech models](../src/desktop/app/README.md#record-on-windows) and
-[set up the optional assistant](../src/desktop/app/README.md#review-on-windows).
+This guide covers the original Mac app **1.1.3**. For **Notchscribe Desktop 1.2.0**
+see [Mac setup](../README.md#mac), [Windows setup](windows.md), the
+[Desktop guide](../src/desktop/app/README.md) and [meeting search](meeting-archive.md).
 
 - [Installation, step by step](#installation-step-by-step)
 - [Your first call](#your-first-call)

@@ -69,8 +69,9 @@ func background() {
     let center = height - 194
     NSGradient(colors: [color(0xe4e5ff), color(0xfafaff), color(0xf0f6ff)])!
         .draw(in: NSRect(x: 0, y: 0, width: 640, height: height), angle: 76)
-    label("Install notchscribe", y: height - 77, font: .systemFont(ofSize: 30, weight: .bold), ink: 0x241d50)
-    label("Drag notchscribe into Applications.", y: height - 108, font: .systemFont(ofSize: 16), ink: 0x454161)
+    let name = CommandLine.arguments[2] == "desktop" ? "Notchscribe Desktop" : "notchscribe"
+    label("Install \(name)", y: height - 77, font: .systemFont(ofSize: 30, weight: .bold), ink: 0x241d50)
+    label("Drag \(name) into Applications.", y: height - 108, font: .systemFont(ofSize: 16), ink: 0x454161)
     let ink = color(0x5b4ac8)
     ink.setFill()
     for (index, height) in [8, 18, 30, 13, 22, 10].enumerated() {
@@ -100,7 +101,7 @@ for size in [16, 32, 128, 256, 512] {
                 scale: CGFloat(pixels) / 1024, draw: icon)
     }
 }
-if CommandLine.arguments[2] == "distribution" {
+if ["distribution", "desktop"].contains(CommandLine.arguments[2]) {
     for scale in [1, 2] {
         let file = scale == 1 ? "background.png" : "background@2x.png"
         try png(output.appendingPathComponent(file), width: 640 * scale, height: windowHeight * scale,

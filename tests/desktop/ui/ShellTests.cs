@@ -109,6 +109,19 @@ internal static class ShellTests
             DesktopUpdates.SelectUpdate(releases, new Version(1, 0, 1, 0), false) != null ||
             DesktopUpdates.SelectUpdate(releases, old, true) != null)
             throw new Exception("Shared release mixed platforms or versions");
+        const string mac = "Notchscribe-Desktop-1.2.0-mac-arm64.dmg";
+        var beta = JsonSerializer.SerializeToElement(new[] { new
+        {
+            tag_name = "v1.2.0", draft = false, prerelease = true,
+            assets = new[] { Windows("1.2.0"), mac, "notchscribe-source.zip", "SHA256SUMS" }
+                .Select(name => new { name, digest = "sha256:" + hash })
+        } });
+        var current = new Version(1, 2, 0, 0);
+        if (DesktopUpdates.SelectUpdate(beta, new Version(1, 0, 1, 0), false)?.Name != Windows("1.2.0") ||
+            DesktopUpdates.SelectUpdate(beta, old, true)?.Name != mac ||
+            DesktopUpdates.SelectUpdate(beta, current, true) != null ||
+            DesktopUpdates.SelectUpdate(beta, current, false) != null)
+            throw new Exception("Desktop beta must offer only the newer installer for this platform");
         var dedicated = JsonSerializer.SerializeToElement(new[] { Release("desktop-v1.0.2", Windows("1.0.2")) });
         if (DesktopUpdates.SelectUpdate(dedicated, old, false)?.Name != Windows("1.0.2"))
             throw new Exception("Desktop release missing");

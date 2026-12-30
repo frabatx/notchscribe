@@ -37,9 +37,8 @@ describes the optional assistant requests for tasks.
 
 ### Is there a Windows version?
 
-Yes. The [same release](https://github.com/frabatx/notchscribe/releases/tag/v1.1.3) has a stable Mac DMG
-and a separate, unsigned Windows x64 preview. The [Windows guide](windows.md) covers setup, local
-transcription and assistant access. The Mac screenshots and shortcuts apply to the stable app.
+Yes. The [1.2.0 public beta](https://github.com/frabatx/notchscribe/releases/tag/v1.2.0) includes an unsigned x64 installer.
+The [Windows guide](windows.md) covers setup, local transcription and assistant access.
 
 ### How do I find calls without a project?
 
@@ -49,13 +48,15 @@ for the difference between searching meeting notes and checking a transcript.
 
 ### Can I try it without recording anyone?
 
-Yes. The [walkthrough](demo.md) uses fictional data and needs no account. In the app, **Setup guide → Try it**
-uses a bundled transcript and slide with your actual assistant account. Choose an empty Markdown folder
-if you want to test saving away from your usual notes.
+In Desktop, open **Settings → Setup guide** and try the local sample lookup.
+You can also open a [fictional transcript](../resources/example/transcript.md) with **Record → Open transcript…**.
+The [stable Mac walkthrough](demo.md) uses fictional data and needs no account.
 
 ### Where is the app after I open it?
 
-Look in the Mac menu bar for a waveform, bell, document or hourglass. Click it or press **⌃⌥N** to show
+In Desktop, open the waveform in the Mac menu bar or Windows notification area.
+
+For the original Mac app, look in the Mac menu bar for a waveform, bell, document or hourglass. Click it or press **⌃⌥N** to show
 the panel. Right-click for **Setup guide…**, **Settings…** and **Task board**. There is no Dock icon.
 
 ### Does clicking outside the panel stop a recording?

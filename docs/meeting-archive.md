@@ -2,9 +2,8 @@
 
 [Home](../README.md) · [Mac guide](guide.md) · [Windows guide](windows.md)
 
-The views and `meetings` skill below are included in **development builds** from this
-branch. The published Mac 1.1.3 and Windows 1.0.1 installers have the
-[earlier search options](https://github.com/frabatx/notchscribe/blob/main/docs/meeting-archive.md).
+The archive views and `meetings` skill are available in [Desktop 1.2.0](../README.md#install).
+The original Mac app and earlier Windows builds have [different search options](https://github.com/frabatx/notchscribe/blob/da0984a3f158f3230627c8877d16a1014444ecd4/docs/meeting-archive.md).
 
 ## A quick call without a project
 
