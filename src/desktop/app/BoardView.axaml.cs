@@ -147,6 +147,8 @@ public partial class BoardView : UserControl
         }
     }
     string provider = "";
+    internal bool CanCheck => !Busy && !Form.IsVisible && !string.IsNullOrEmpty(provider);
+    internal Func<bool>? CheckOpen;
     internal void Attach(IReviewService service)
     {
         CheckBoard.Click += (_, _) =>
@@ -154,15 +156,17 @@ public partial class BoardView : UserControl
             CheckDisclosure.Text = $"Send your name, open task summaries with assignees and approved Desktop notes from calls in the last seven days to {provider}. Review each proposed closure before applying it.";
             CheckPanel.IsVisible = !CheckPanel.IsVisible;
         };
-        CheckNow.Click += (_, _) =>
+        CheckOpen = () =>
         {
-            if (Busy) return;
+            if (!CanCheck || !service.CanGenerate) return false;
             CheckPanel.IsVisible = false;
             Busy = true;
             IsEnabled = false;
             Message($"Checking open tasks with {provider}…");
             service.Send("checkTasks", "");
+            return true;
         };
+        CheckNow.Click += (_, _) => CheckOpen();
         service.Changed += (_, state, text) =>
         {
             if (state == "provider")

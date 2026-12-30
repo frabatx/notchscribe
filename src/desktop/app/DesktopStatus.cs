@@ -29,7 +29,7 @@ public partial class PanelView
         RefreshStatus();
     }
 
-    void Notify(string message)
+    internal void Notify(string message)
     {
         if (string.IsNullOrWhiteSpace(message)) return;
         notices.Insert(0, $"{DateTime.Now:HH:mm}   {message}");

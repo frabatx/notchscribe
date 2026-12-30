@@ -27,7 +27,7 @@ let package = Package(
         .library(name: "ApplicationCore", targets: ["ApplicationCore"]),
     ],
     targets: [
-        .executableTarget(name: "notchscribe-desktop-core", dependencies: ["EngineCore", "ApplicationCore"], path: "src/desktop/bridge"),
+        .executableTarget(name: "notchscribe-desktop-core", dependencies: buildMac ? ["EngineCore", "ApplicationCore", "EngineMac"] : ["EngineCore", "ApplicationCore"], path: "src/desktop/bridge"),
         .target(name: "EngineCore", path: "src/core/engine"),
         .target(name: "ApplicationCore", dependencies: ["EngineCore"], path: "src/core/application"),
         // With the CLT alone 'swift test' builds but does not run the suites.

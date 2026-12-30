@@ -161,7 +161,7 @@ internal static class ShellTests
             Check(!view.NoticeBadge.IsVisible && view.Status.Icon == Indicator.Idle, "no invented notifications");
             if (host.MenuBar != null)
             {
-                Check(view.PreviewGlass.IsEnabled, "glass available");
+                Check(host.GlassAvailable, "glass available");
                 studio_test_outside();
                 await Task.Delay(150);
                 Check(!host.Window.IsVisible, "first outside click hides without focus change");
@@ -235,21 +235,40 @@ internal static class ShellTests
             await Frame(OperatingSystem.IsWindows());
             Check(view.Draft.IsVisible && view.Draft.ProjectName.Text == "Glass studio", "draft kept after reopening");
             Click(view.Settings);
-            await Task.Delay(150);
-            Click(view.PreviewPosition);
-            await Frame(!OperatingSystem.IsWindows());
-            if (view.PreviewGlass.IsEnabled)
+            await Task.Delay(300);
+            var dialog = host.PreferencesWindow!;
+            Check(dialog.IsVisible && !host.Window.IsVisible, "dedicated settings window");
+            for (int i = 0; i < SettingsWindow.Pages.Length; i++)
             {
-                Click(view.PreviewGlass);
-                Check(view.Sheet.Classes.Contains("solid"), "solid");
-                Click(view.PreviewGlass);
-                Check(!view.Sheet.Classes.Contains("solid"), "glass");
+                dialog.Select(i);
+                Check(dialog.Heading.Text == SettingsWindow.Pages[i], "settings " + SettingsWindow.Pages[i]);
             }
-            else Check(view.Sheet.Classes.Contains("solid"), "solid fallback");
-            Click(view.PreviewTheme);
-            await Task.Delay(180);
-            Check(view.ActualThemeVariant == ThemeVariant.Light, "appearance");
+            Click(dialog.Guide);
+            Check(dialog.Index == 7, "setup guide");
+            dialog.Select(0);
+            dialog.NameField.Text = "Meeting host";
+            dialog.AtBottom.IsChecked = !OperatingSystem.IsWindows();
+            dialog.Glass.IsChecked = false;
+            dialog.Draft.Theme = "Light";
+            Click(dialog.Save);
+            await Frame(!OperatingSystem.IsWindows());
+            Check(view.Sheet.Classes.Contains("solid") && view.ActualThemeVariant == ThemeVariant.Light, "appearance");
+            Check(view.Draft.ProjectName.Text == "Glass studio", "draft kept after settings");
             Click(view.Settings);
+            await Task.Delay(200);
+            dialog = host.PreferencesWindow!;
+            Check(dialog.NameField.Text == "Meeting host", "saved preferences survive reopening");
+            dialog.NameField.Text = "Cancelled edit";
+            Click(dialog.Cancel);
+            await Frame(!OperatingSystem.IsWindows());
+            Click(view.Settings);
+            await Task.Delay(250);
+            dialog = host.PreferencesWindow!;
+            Check(dialog.NameField.Text == "Meeting host", "cancel discards unsaved edits");
+            dialog.Glass.IsChecked = true;
+            Click(dialog.Save);
+            await Frame(!OperatingSystem.IsWindows());
+            Check(view.Sheet.Classes.Contains("solid") != host.GlassAvailable, "material");
             Click(view.Dismiss);
             await Task.Delay(200);
             Check(!host.Window.IsVisible, "close button hides");
@@ -268,6 +287,10 @@ internal static class ShellTests
             var service = new SampleReview();
             view.AttachReview(service);
             var review = view.Review;
+            review.AddMeeting("auto", true, draft: true);
+            Check(review.Busy && review.Status.Text!.StartsWith("Preparing"), "automatic draft after successful transcript");
+            service.EmitState("auto", "draftFailed", "Offline");
+            Check(!review.Busy, "automatic draft can be retried");
             review.AddMeeting("first", true);
             view.Select(1);
             host.Open();

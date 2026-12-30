@@ -30,7 +30,8 @@
 > and Windows. Both can record two audio tracks, take optional screenshots and transcribe locally.
 > [Install the Windows preview](src/desktop/app/README.md#install-the-windows-preview) and
 > [choose speech models](src/desktop/app/README.md#record-on-windows) for offline transcription.
-> On either platform, choose **Generate note**
+> [Desktop settings](src/desktop/app/README.md#desktop-settings) include custom presets, note destinations
+> and optional automatic drafts. On either platform, choose **Generate note**
 > to send the spoken text, markers and typed points to the displayed assistant, then edit and save
 > the title and note. Choose a project in Obsidian, a Markdown folder, a configured Notion database
 > or the recording folder. [Windows assistant setup](src/desktop/app/README.md#review-on-windows) · [Review and register a project](src/desktop/app/README.md#review-on-mac).

@@ -29,6 +29,7 @@ public partial class ReviewView
 
     readonly Dictionary<string, RouteForm> routes = [];
     readonly Dictionary<string, Receipt> receipts = [];
+    internal string InitialRoute = "automatic";
     internal bool PickingFolder { get; private set; }
     RouteForm Form => routes[current];
     static T Decode<T>(string text) => JsonSerializer.Deserialize<T>(text, JsonSerializerOptions.Web)!;
@@ -37,6 +38,7 @@ public partial class ReviewView
     {
         ModeMenu.Click += (_, _) => Choices.Show(ModeMenu, [
             ("Configured vault", () => LoadRoutes("obsidian")),
+            ("Configured Markdown folder", () => LoadRoutes("folder")),
             ("Choose Obsidian vault…", () => PickFolder("obsidian")),
             ("Choose Markdown folder…", () => PickFolder("folder")),
             ("Notion · load projects", () => LoadRoutes("notion")),
@@ -237,7 +239,7 @@ public partial class ReviewView
             routes[current] = new();
             NoteTitle.Text = NotePath.Text = Wish.Text = "";
             RenderRouting();
-            LoadRoutes("automatic");
+            LoadRoutes(InitialRoute);
             return;
         }
         var options = item.Options;

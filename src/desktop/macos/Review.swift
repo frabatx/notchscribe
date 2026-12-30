@@ -14,9 +14,9 @@ import EngineMac
         CurrentRecording.load(from: DesktopMeetings.root.appendingPathComponent(".current.json"))
     }
     var isRecording: Bool { active != nil }
-    let settings: Settings
+    private(set) var settings = Settings.defaults
     private let command: ClaudeCommand
-    private let provider: String
+    private var provider = ""
     private var routing = Set<URL>()
     private let people = DesktopPeople()
     private lazy var processing = Processing(tools: MacTools(pinnedCommand: command), log: { _ in })
@@ -27,20 +27,22 @@ import EngineMac
     private init() {
         let launcher = MacTools().claudeCommand
         command = launcher
+        reload()
+    }
+
+    private func reload() {
+        let launcher = command
         var preferences = Settings.defaults
         if let data = try? Data(contentsOf: UserFolders.current.settings),
            let values = try? JSONDecoder().decode(Settings.self, from: data) {
             preferences = values
         }
         preferences.noteLanguage = NoteLanguage.load().rawValue
-        let shared = SharedSettings.load()
-        preferences.tasksFolder = shared.tasks.path
-        preferences.recorderName = shared.name.isEmpty ? "You" : shared.name
-        let chosen = launcher.usesProfile ? Assistant.claude :
-            (preferences.assistant.flatMap(Assistant.init(rawValue:)) ?? .claude)
-        preferences.assistant = chosen.rawValue
+        DesktopConfiguration.load().apply(to: &preferences)
+        if launcher.usesProfile { preferences.assistant = Assistant.claude.rawValue }
         settings = preferences
-        provider = chosen == .claude ? launcher.title : chosen.name
+        let choice = preferences.assistant.flatMap(Assistant.init(rawValue:))
+        provider = choice == .claude ? launcher.title : choice?.name ?? "Automatic"
     }
 
     private func send(_ state: String, _ folder: URL, _ message: String = "") {
@@ -61,6 +63,11 @@ import EngineMac
     }
 
     func handle(_ action: String, path: String, text: String) {
+        if action == "reloadSettings" {
+            reload()
+            send("provider", DesktopMeetings.root, provider)
+            return
+        }
         if action == "quickTask" || action == "checkTasks" {
             Task {
                 let root = DesktopMeetings.root
@@ -94,7 +101,6 @@ import EngineMac
             let folders = (try? FileManager.default.contentsOfDirectory(at: DesktopMeetings.root,
                 includingPropertiesForKeys: [.isSymbolicLinkKey], options: .skipsHiddenFiles)) ?? []
             send("provider", DesktopMeetings.root, provider)
-            send("noteDefaults", DesktopMeetings.root, [provider, settings.notesLanguage.name, settings.destination.name].joined(separator: " · "))
             for url in folders.sorted(by: { $0.path > $1.path }).lazy.filter({ self.valid($0) }).prefix(30) {
                 send("meeting", url)
             }

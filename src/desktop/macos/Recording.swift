@@ -12,8 +12,19 @@ enum DesktopMeetings {
         if let index = args.firstIndex(of: "--test-record"), index + 1 < args.count {
             return URL(fileURLWithPath: args[index + 1]).appendingPathComponent("meetings")
         }
+        if let root = DesktopConfiguration.load().recordings, root.hasPrefix("/") {
+            return URL(fileURLWithPath: root, isDirectory: true)
+        }
         return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Movies/Notchscribe Desktop")
     }
+}
+
+@MainActor private var endWatch = CallEndWatch()
+
+@MainActor @_cdecl("studio_call_ended")
+public func recordingCallEnded(_ reset: Int32) -> Int32 {
+    if reset != 0 { endWatch = CallEndWatch(); return 0 }
+    return endWatch.update(MacDevices().appsUsingMicrophone(), at: Date()) ? 1 : 0
 }
 
 // Match the desktop reserve for finalizing audio headers and metadata.
@@ -33,6 +44,8 @@ private struct Selection: Decodable {
     let mic: String
     let locale: String
     let recognize: Bool?
+    let presetName: String?
+    let headphones: Bool?
 
     func kind(_ filter: SCContentFilter?) -> CaptureInput.Source {
         if source == "audio" { return .audio }
@@ -148,9 +161,11 @@ private struct Selection: Decodable {
             trash: { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) })
         session = capture
         var preset = Preset.localRecording(source: source, microphone: mic)
+        if let name = choice.presetName { preset.name = name }
+        if let headphones = choice.headphones { preset.headphones = headphones }
         preset.recognizeVoices = test == nil && choice.recognize == true
         // Match the recorder under the same name as the Mac library, never under a shared "You" alias.
-        let owner = preset.recognizeVoices == true ? SharedSettings.load().name : "You"
+        let owner = preset.recognizeVoices == true ? DesktopConfiguration.load().shared.name : "You"
         self.input = preset.captureInput
         let recorder = try await capture.start(in: root, at: Date(), preset: preset, recorderName: owner, open: open)
         event("started", recorder.package.folder.path)

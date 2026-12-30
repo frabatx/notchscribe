@@ -40,13 +40,26 @@ try {
     if (-not $runtime) { throw 'Swift 6.2.4 x64 runtime missing from PATH' }
     Get-ChildItem -LiteralPath $runtime -Filter '*.dll' -File | Copy-Item -Destination $app
     Copy-Item LICENSE.md $app
+    # Windows has the Desktop bridge, not the Mac CLI or its Python hook.
+    $plugin = "$app/plugin/notchscribe"
+    New-Item -ItemType Directory -Path $plugin | Out-Null
+    Copy-Item plugin/.claude-plugin "$app/plugin/.claude-plugin" -Recurse -Force
+    Copy-Item src/desktop/skills "$plugin/skills" -Recurse -Force
+    foreach ($kind in '.claude-plugin', '.codex-plugin') {
+        New-Item -ItemType Directory -Path "$plugin/$kind" | Out-Null
+        $manifest = Get-Content "plugin/notchscribe/$kind/plugin.json" -Raw | ConvertFrom-Json
+        $manifest.PSObject.Properties.Remove('hooks')
+        $manifest.description = 'Meeting notes and tasks for Notchscribe Desktop on Windows.'
+        $manifest | ConvertTo-Json -Depth 8 | Set-Content "$plugin/$kind/plugin.json" -Encoding utf8
+    }
     $license = Join-Path $app 'Swift-LICENSE.txt'
     Invoke-WebRequest 'https://raw.githubusercontent.com/swiftlang/swift/ee343b46aef81c3ac7c5d7960cb35a41a88c5a9b/LICENSE.txt' -OutFile $license
     if ((Get-FileHash $license).Hash -ne '770af8291f708538d8ff885a0bbc4e045cd700531741c4f99528d435c14d7f55') {
         throw 'Unexpected Swift license file'
     }
     foreach ($file in 'Notchscribe.Desktop.exe', 'notchscribe-desktop-core.exe', 'swiftCore.dll',
-        'coreclr.dll', 'sherpa-onnx-c-api.dll', 'onnxruntime.dll', 'tessdata/eng.traineddata') {
+        'plugin/notchscribe/skills/tasks/SKILL.md', 'plugin/notchscribe/skills/note/SKILL.md',
+        'plugin/.claude-plugin/marketplace.json', 'coreclr.dll', 'sherpa-onnx-c-api.dll', 'onnxruntime.dll', 'tessdata/eng.traineddata') {
         if (-not (Test-Path -LiteralPath "$app/$file" -PathType Leaf)) { throw "Missing $file" }
     }
 

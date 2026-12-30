@@ -9,6 +9,7 @@ internal sealed class WindowsRecordingDevice : IRecordingDevice
     readonly WindowsReviewService review;
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(125) };
     WindowsMeeting? current;
+    public RecordingPreset? Preset { get; set; }
     IWaveIn? mic, call;
     string source = "", input = "", folder = "";
     bool cancelled, closing, interrupted, changing, reading;
@@ -64,7 +65,7 @@ internal sealed class WindowsRecordingDevice : IRecordingDevice
             if (cancelled) throw new OperationCanceledException();
             problem = "Cannot create a recording in Videos. Check free space and folder access.";
             folder = WindowsMeeting.CreateFolder(review.Paths.Recordings);
-            current = new WindowsMeeting(folder, source, locale, recognize);
+            current = new WindowsMeeting(folder, source, locale, recognize, Preset, review.Owner);
             problem = "Cannot capture that source. Restore the window or refresh the source list.";
             capture.Recording(true);
             if (source != "audio") await capture.Capture(source);

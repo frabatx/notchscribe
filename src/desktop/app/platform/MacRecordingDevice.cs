@@ -28,8 +28,9 @@ internal sealed class MacRecordingDevice : IRecordingDevice
     public event Action<TranscriptLine[]>? Captions;
     internal MacRecordingDevice() => callback = Receive;
 
+    public RecordingPreset? Preset { get; set; }
     public void Start(string source, string microphone, string locale, bool recognize) =>
-        studio_record_start(callback, ++session, JsonSerializer.Serialize(new { source, mic = microphone, locale, recognize }));
+        studio_record_start(callback, ++session, JsonSerializer.Serialize(new { source, mic = microphone, locale, recognize, presetName = Preset?.Name, headphones = Preset?.Headphones }));
     public void Change(string source, string microphone) =>
         studio_record_command("change", JsonSerializer.Serialize(new { source, mic = microphone, locale = "" }));
     public void CancelStart() => studio_record_command("cancel", "");

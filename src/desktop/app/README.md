@@ -46,7 +46,7 @@ pending restart. Check the gaps shown in the final transcript before using the t
   or a write error ends capture. The panel never switches to another display or microphone on its own.
 
 When recording ends early, the preview queues local transcription of recoverable audio. The note
-still requires **Generate note**. On Windows, **Off** keeps transcription manual. If models are
+requires **Generate note** unless the selected preset explicitly requests a draft. On Windows, **Off** keeps transcription manual. If models are
 missing, install them and retry. A failed discard never starts automatic transcription.
 
 ## Install the Windows preview
@@ -111,7 +111,7 @@ Use headphones to keep the microphone from picking up the call a second time.
 
 ## Review on Windows
 
-1. Open **Settings → Meeting notes**. Choose English or Italian and select a trusted, signed-in
+1. Choose English or Italian in **Settings → General**. In **Assistant**, select a trusted, signed-in
    Claude Code or Codex CLI executable (`.exe`). For a separate Claude profile, select its own
    executable launcher. The preview remembers that exact file and never switches accounts or
    providers if the launcher fails. Batch and PowerShell scripts are unsupported. Choose **Off**
@@ -119,19 +119,18 @@ Use headphones to keep the microphone from picking up the call a second time.
 2. Open the document icon, select a completed recording and check the displayed assistant.
    **Generate note** sends spoken text, marked moments and typed points to the chosen CLI over
    standard input. Its provider may process the text remotely. Recording and transcription
-   alone never invoke it. Audio, images and voiceprints stay on the device.
+   with the default presets stay local. Audio, images and voiceprints stay on the device.
 3. Edit the draft and title. Choose the recording folder, a Markdown root, an Obsidian vault
    or a configured Notion database. Pick an existing project or register one. Check the
    destination before approving. New local projects use `Notes` and `00_Transcriptions` or
    reuse an existing layout. The project map is updated on save for future calls.
    **Suggest…** shares the draft excerpt and project choices only on request. **Review tasks**
    lets you approve individual actions. Only checked changes are applied with the note.
-4. For Notion, supply `NOTCHSCRIBE_NOTION_DATA_SOURCE` and `NOTCHSCRIBE_NOTION_TOKEN` to the
-   Windows app process before launch. Set `NOTCHSCRIBE_NOTION_NAME` to label the destination.
-   Keep the token out of configuration files and the vault. The assistant process does not
-   inherit these variables. Loading Notion projects contacts Notion. Saving sends the note and transcript.
+4. Connect an integration in **Settings → Notes**, select its database, review the properties
+   and save. Existing environment-based configurations are recognized. Loading projects contacts
+   Notion. Publishing a call shares its approved note and transcript.
 
-Recordings are saved in `Videos/Notchscribe Desktop`, with mono 16 kHz `mic.wav` and `call.wav`,
+By default, recordings are saved in `Videos/Notchscribe Desktop`, with mono 16 kHz `mic.wav` and `call.wav`,
 meeting metadata and optional frames, markers, points and transcript. Allow about 230 MB per
 hour for audio plus space for screenshots. A device failure or low disk space can stop recording
 early. Check both tracks in the folder after an interruption.
@@ -196,27 +195,49 @@ grants are excluded. Use refresh to update the list of running apps, windows and
    separately. **Stop** finishes the files and opens the transcript panel. The folder button
    reveals the recording. Confirming **Discard** moves just that meeting to the Trash.
 
-Each session gets its own folder under `~/Movies/Notchscribe Desktop/`. It includes `mic.m4a` and
+By default each session gets its own folder under `~/Movies/Notchscribe Desktop/`. It includes `mic.m4a` and
 `call.m4a`, meeting metadata, and, when available, screenshots of changes, speaker readings,
 markers, note points and finalized live captions. Screenshots are sampled every two seconds.
 If the audio is unreadable or parts could not be joined, check the warning and use **Open folder**
 to inspect the files. A silent call track is normal when only the microphone picks up speech.
 
-## Mac settings in the preview
+## Desktop settings
 
-Open **Settings** to adjust caption size, timestamps, panel position, glass and theme for the
-session. **Meeting notes** shows the assistant, language and default destination read at launch.
-The last folder chosen for a draft can differ from this default. Change it in **Draft → Save to**.
+Open **Settings…** in the footer or from the menu bar or tray icon's context menu. With the
+panel focused, use **⌘,** on Mac or **Ctrl+,** on Windows. The separate window includes a setup
+guide. **Save** applies the changes. **Cancel** discards field edits. Confirmed changes to
+credentials, skills, a Notion schema or transferred notes take effect immediately.
 
-Use **Record** to choose a source, microphone and live caption language. **Test** shows the
-microphone meter below the selectors. Manage saved voices in **People & voices**. Run a manual
-task check from **Today**.
+- **General** sets the recorder name, notes language, theme, glass and panel position. Check
+  for updates manually or once daily. The preview checks GitHub for matching `desktop-v` releases,
+  verifies a downloaded installer's SHA-256 digest and leaves installation to you. The stable
+  Mac Sparkle feed and temporary development builds are separate.
+- **Recording** selects a recordings folder. Changing folders switches the list and keeps
+  existing files in place. Custom presets combine a capture source, headphones, voice prompts
+  and an optional draft after transcription. Selecting a preset marked **Auto draft** authorizes
+  sharing the transcript text, marked moments and typed points with the configured assistant.
+  You still review the note before saving. Optional call-end detection watches other apps using
+  the microphone. After a sustained call and a gap, choose **Keep recording** within ten seconds
+  to cancel the stop.
+- **Assistant** selects a launcher and the Claude model. A dedicated Mac profile stays pinned.
+  The API option needs a Claude launcher and a verified Anthropic API key. Secrets use Keychain
+  on Mac and the Windows credential vault on Windows. The Mac app shares its Keychain entries.
+- **Skills** checks, installs, updates or removes the bundled note and task skills in an agent.
+  On Windows first select the matching executable. The Windows skills use the installed Desktop
+  bridge and local transcript files. Mac agent tools use the existing Mac CLI and its settings.
+- **Voices** sets caption defaults and links to **People & voices**. Every recording requires
+  a fresh confirmation before learning voices. The live controls still adjust the current call.
+- **Notes** sets defaults for new drafts. Choose Obsidian, Markdown or a connected Notion database.
+  Inbox and picture paths are relative to the notes folder. A Notion default loads projects on
+  opening a draft. You can override the destination in **Draft**. To copy older calls, save the
+  destination first, reopen Notes, select the source, count calls and confirm the copy. Source
+  files stay in place. The preview tracks completed copies in its own transfer register.
+- **Board** selects the Markdown task folder, opens Today and controls the optional task window
+  and evening review. Both options start off.
 
-The preview still relies on the Mac app for editing the recorder name, assistant and note
-defaults, connecting Notion and choosing a task folder. Reopen the preview after changing those
-settings. Its recordings stay in a separate folder. Custom preset editing, automatic end-of-call
-stop, scheduled checks, note transfers, skill management, guided setup and the updater are
-outside the preview.
+Preferences are stored in `preferences.json` in the preview's own application data directory.
+**General → Settings folder** opens it. On first use the preview reads Mac defaults or the
+previous Windows launcher configuration. Saving preferences leaves the old files intact.
 
 ## Review on Mac
 
@@ -225,16 +246,15 @@ outside the preview.
    pending work to finish. Reopen the note icon to choose a recent recording or retry a failed job.
 2. **Read transcript** opens the searchable final text. Close the reader to return to the same meeting.
    Transcripts and generated drafts stay in the recording folder across restarts.
-3. Check the displayed assistant. Only **Generate note** sends spoken paragraphs, markers and typed
+3. Check the displayed assistant. **Generate note** or an auto-draft preset sends spoken paragraphs, markers and typed
    points to it. Audio, frame images and the transcript's screen-text section are excluded.
-   The preview reads the Mac note language and assistant preferences at launch. A named Claude
-   launcher takes priority and an unavailable launcher stops the request. There is no automatic
-   switch to a different assistant. Claude Code needs support for safe mode.
+   A named Claude launcher takes priority and an unavailable launcher stops the request.
+   On Macs without a pinned profile, **Automatic** can fall back to Codex. Claude Code needs
+   support for safe mode.
 4. Review the Markdown and edit **Title**. The title sets the first Markdown heading on save.
    **Save to** offers the configured vault, another Obsidian vault, a plain Markdown folder,
-   the configured Notion database or the recording folder. The preview remembers the last local
-   destination separately. Choosing **Notion** reads the existing integration from Keychain and
-   loads its projects. Configure the integration in the stable Mac app and reopen the preview first.
+   the configured Notion database or the recording folder. Configure your integration in
+   **Settings → Notes**. Loading Notion projects uses the integration stored in Keychain.
 5. Check **Folder** or **Project**. The preview suggests a route locally from previous choices for
    this meeting and project keywords. Choose **Projects** to override it, browse an existing folder
    or type a relative path such as `Work/Atlas/Reviews`. A trailing slash or backslash is optional.
@@ -281,7 +301,7 @@ save. Search for a person or project and filter by status or due date. Click a t
 and open linked notes. The checkbox completes a task. Choose **Done** to reopen one. Refresh reads
 external changes. An outdated edit is rejected so you can reload the current task.
 
-Three optional Mac actions show what the displayed assistant will receive before it runs.
+Three optional actions show what the displayed assistant will receive before it runs.
 
 - **Suggest details** in a new task sends the title, selections, recorder name and project map names,
   people and keywords. Review the suggested fields and questions, then save or cancel.
@@ -291,8 +311,9 @@ Three optional Mac actions show what the displayed assistant will receive before
 - **Check open tasks… → Check now** sends the recorder name, up to 200 open task summaries and
   up to 100,000 characters from approved Desktop notes for the last seven calendar days.
   It excludes session histories, commits, audio and screenshots. Review the evidence before choosing
-  **Close task** or **Keep open**. This check is manual. The scheduled evening check and widget
-  remain in the stable Mac app.
+  **Close task** or **Keep open**. Enabling **Settings → Board → Review open tasks at 19:00**
+  schedules that same request once per evening, catching up when next available. The Desktop
+  widget is a small app window that refreshes while the preview is running.
 
 ## Build from the repository root
 
@@ -345,7 +366,7 @@ and speech before applying gain. The shared grouping logic receives timed words.
 assigns call words to a single overlapping speaker or, in a gap, to a single speaker
 within 240 ms. Other words keep the generic track label.
 The [Swift bridge](../bridge/WindowsReview.swift) reuses the voice library,
-speaker matching, review and Markdown writer. Only explicit assistant actions use the [Windows launcher](../bridge/WindowsAgents.swift).
+speaker matching, review and Markdown writer. Manual and opted-in assistant actions use the [Windows launcher](../bridge/WindowsAgents.swift).
 
 [DesktopCore](DesktopCore.cs) launches the sibling Swift executable with the `transcript` command.
 It sends the selected Markdown through standard input. The [Swift reader](../bridge/main.swift)

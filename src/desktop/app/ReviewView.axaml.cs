@@ -56,8 +56,21 @@ public partial class ReviewView : UserControl
             System.Globalization.DateTimeStyles.None, out var time)
         ? time.ToString("dd MMM yyyy  ·  HH:mm:ss") : Path.GetFileName(folder);
 
-    internal void AddMeeting(string folder, bool transcribe, string notice = "")
+    internal void ChangeFolder()
     {
+        current = "";
+        meetings.Clear(); captureNotices.Clear(); results.Clear(); edits.Clear();
+        routes.Clear(); receipts.Clear(); autoDraft.Clear();
+        DateLabel.Text = "No recordings yet";
+        Choose.IsEnabled = Folder.IsEnabled = CaptureNotice.IsVisible = false;
+        Render("none", "Start a recording to see the transcript here.");
+        service?.Send("list", "");
+    }
+
+    readonly HashSet<string> autoDraft = [];
+    internal void AddMeeting(string folder, bool transcribe, string notice = "", bool draft = false)
+    {
+        if (draft && transcribe) autoDraft.Add(folder);
         if (notice.Length > 0) captureNotices[folder] = notice;
         meetings.Remove(folder);
         meetings.Insert(0, folder);
@@ -127,6 +140,14 @@ public partial class ReviewView : UserControl
             return;
         }
         bool finished = state is not ("transcribing" or "writing") && pending.Remove(folder);
+        if (finished && autoDraft.Remove(folder) && state == "ready" && service?.CanGenerate == true)
+        {
+            pending.Add(folder);
+            results[folder] = ("writing", "");
+            if (current == folder) Render("writing", "");
+            service.Send("draft", folder);
+            return;
+        }
         if (state is "routes" or "taskChoices" or "planned" or "suggested" or "routeFailed")
         {
             ReceiveRoute(folder, state, message);

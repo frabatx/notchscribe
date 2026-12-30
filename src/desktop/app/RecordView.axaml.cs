@@ -61,12 +61,14 @@ public partial class RecordView : UserControl
         ActualThemeVariantChanged += (_, _) => DrawLines();
         Media.Changed += RefreshInfo;
         RefreshInfo();
+        ContinueCall.Click += (_, _) => CancelCountdown();
         timer.Tick += (_, _) =>
         {
             if (device != null)
             {
                 seconds = (int)elapsed.Elapsed.TotalSeconds;
                 StatusChanged?.Invoke();
+                if (StopOnEnd && phase == Phase.Recording) CheckCall();
                 if (seconds >= nextDiskCheck) CheckRecordingSpace();
                 return;
             }
@@ -87,26 +89,51 @@ public partial class RecordView : UserControl
     }
     void RefreshInfo()
     {
-        if (PresetName.Text != "Test (transcript only)" || device != null)
-            PresetName.Text = Media.PresetLabel;
-        if (device != null)
-        {
-            var content = Media.AudioOnly ? "Audio" : "Audio and screenshots";
-            PresetInfo.Text = content + (OperatingSystem.IsWindows() ? " · Videos" : " · Movies") + "/Notchscribe Desktop · Get everyone’s permission before recording.";
-            return;
-        }
-        PresetInfo.Text = PresetName.Text == "Test (transcript only)" ? "Transcript only · Skip the meeting note" :
-            (Media.AudioOnly ? "Audio only" : "With headphones") + " · Review the draft · Folder suggested by Claude";
+        PresetName.Text = ActivePreset == null ? Media.PresetLabel :
+            (ActivePreset.WriteNote ? "Auto draft · " : "") + ActivePreset.Name;
     }
-    void PresetMenu(object? sender, RoutedEventArgs e) =>
-        Choices.Show(PresetButton, new[] { "Full screen", "Application…", "Window…", "Teams call", "Audio only", "Test (transcript only)" }
+
+    bool defaultVoices;
+    internal void Configure(Preferences p)
+    {
+        CustomPresets = p.Presets;
+        ActivePreset = CustomPresets.FirstOrDefault(x => x == ActivePreset);
+        defaultVoices = p.Voices;
+        ResetConsent();
+        Adjust(p.Size - CaptionSize);
+        ChooseLanguage(p.Captions);
+        ShowTimestamps(p.Times);
+        RefreshInfo();
+    }
+
+    void ResetConsent()
+    {
+        if (device == null) return;
+        Recognize.IsChecked = ActivePreset?.Voices ?? defaultVoices;
+        VoiceConsent.IsVisible = Recognize.IsChecked == true;
+    }
+
+    internal List<RecordingPreset> CustomPresets = [];
+    internal RecordingPreset? ActivePreset { get; private set; }
+    void PresetMenu(object? sender, RoutedEventArgs e)
+    {
+        var items = new[] { "Full screen", "Application…", "Window…", "Teams call", "Audio only", "Test (transcript only)" }
           .Where(name => OperatingSystem.IsMacOS() || name != "Teams call" &&
               (WindowsTarget.Supported || name is not ("Application…" or "Window…")))
           .Where(name => device == null || name != "Test (transcript only)")
-          .Select(name => (name, (Action)(() => SelectPreset(name)))));
+          .Select(name => (name, (Action)(() => SelectPreset(name))));
+        Choices.Show(PresetButton, items.Concat(CustomPresets.Select(p =>
+            (p.Name, (Action)(() => SelectPreset(p.Name))))));
+    }
     internal void SelectPreset(string name)
     {
-        PresetName.Text = name; Media.Preset(name); RefreshInfo();
+        var preset = CustomPresets.FirstOrDefault(p => p.Name == name);
+        Media.Preset(preset?.Source ?? name, () =>
+        {
+            ActivePreset = preset;
+            ResetConsent();
+            RefreshInfo();
+        });
     }
     void LanguageMenu(object? sender, RoutedEventArgs e) =>
         Choices.Show(LanguageButton, new[] { "Italian", "English", "Off" }.Select(name => (name, (Action)(() => ChooseLanguage(name)))));

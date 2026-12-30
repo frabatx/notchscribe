@@ -383,13 +383,46 @@ internal static class WindowsRecordingTests
         {
             check(!service.CanGenerate, "assistant starts off");
             var profile = new WindowsAssistant("claude", Path.Combine(root.FullName, "profile.exe"), "it");
-            service.Configure(profile);
-            panel.ConfigureAssistant(service);
-            check(WindowsAssistant.Load(paths) == profile && panel.AgentSettings.IsVisible &&
-                panel.AgentLanguage.Content as string == "Italian" && panel.AgentStatus.Text!.Contains("missing"),
-                "remember only the selected launcher and note language, report missing profile");
-            service.Configure(new());
-            check(!WindowsAssistant.Load(paths).Title.Any(), "turn assistant off");
+            Directory.CreateDirectory(paths.Data);
+            File.WriteAllText(Path.Combine(paths.Data, "assistant.json"), System.Text.Json.JsonSerializer.Serialize(profile));
+            check(WindowsAssistant.Load(paths) == profile, "import the original trusted launcher");
+            string file = Path.Combine(paths.Data, "preferences.json");
+            var prefs = new Preferences
+            {
+                Recordings = paths.Recordings, Vault = Path.Combine(root.FullName, "Notes"), Tasks = Path.Combine(root.FullName, "Tasks"),
+                Language = profile.Language, Assistant = profile.Provider, Executable = profile.Executable,
+                RecorderName = "Test Host", Captions = "English", Size = 14, Times = true, Profile = "never serialize",
+                Presets = [new("Private demo", "Audio only", true, true, true)]
+            };
+            prefs.Save(file);
+            var saved = Preferences.Load(file);
+            service.Apply(saved);
+            check(saved.Presets.Single() == prefs.Presets.Single() && service.Assistant == profile && service.Owner == "Test Host" &&
+                !File.ReadAllText(file).Contains("never serialize"), "preferences and presets round trip without a private launcher label");
+            prefs.Inbox = "../escape";
+            try { prefs.Save(file); throw new Exception("Invalid inbox accepted"); } catch (InvalidDataException) { }
+            check(Preferences.Load(file).Inbox == "", "invalid edits preserve saved settings");
+            record.Configure(saved);
+            record.SelectPreset("Private demo");
+            check(record.Media.AudioOnly && record.VoiceConsent.IsVisible && record.ActivePreset?.WriteNote == true &&
+                record.CaptionSize == 14 && record.Language.Text == "English", "custom preset and per-call approval");
+            Click(record.StartButton);
+            check(!record.IsCapturing, "preset cannot consent to recognition");
+            saved.Voices = false;
+            saved.Size = 12; saved.Captions = "Italian"; saved.Times = false;
+            saved.Assistant = saved.Executable = ""; saved.Presets.Clear();
+            record.Configure(saved);
+            service.Apply(saved);
+            check(!service.CanGenerate && record.ActivePreset == null && !record.VoiceConsent.IsVisible, "turn assistant off and delete preset");
+            DateTime day = new(2026, 1, 15, 10, 0, 0);
+            check(!PanelHost.EveningDue(day.AddHours(8), day) && PanelHost.EveningDue(day.AddHours(9), day) &&
+                PanelHost.EveningDue(day.AddDays(1), day) && !PanelHost.EveningDue(day.AddDays(1), day.AddHours(9)),
+                "evening schedule catches up once after sleep");
+            var watch = new WindowsCallWatch();
+            check(!watch.Update([1], 0) && !watch.Update([], 10) && !watch.Update([], 20) &&
+                !watch.Update([2], 21) && !watch.Update([2], 41) && !watch.Update([], 42) &&
+                !watch.Update([2], 47) && !watch.Update([], 50) && !watch.Update([], 55) &&
+                watch.Update([], 56) && !watch.Update([], 57), "ignore brief microphone use and gaps, then report call end once");
             record.SelectPreset("Audio only");
             int alerts = 0;
             record.Attention += () => alerts++;

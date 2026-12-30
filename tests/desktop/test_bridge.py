@@ -29,6 +29,48 @@ class TranscriptTests(unittest.TestCase):
                     {"speaker": "Guest", "time": 3723, "text": "Tomorrow."},
                 ])
 
+    def test_desktop_preferences_and_copy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            source, vault, tasks = root / "Source", root / "Notes", root / "Board"
+            source.mkdir()
+            vault.mkdir()
+            env = dict(os.environ, NOTCHSCRIBE_DESKTOP_DATA=str(root))
+            env.pop("NOTCHSCRIBE_TASKS", None)
+            prefs = dict(recorderName="Test Host", language="it", vault=str(vault), tasks=str(tasks),
+                         destination="cartella", inbox="Inbox", pictures="Images", model="opus",
+                         notionDisconnected=True)
+            file = root / "preferences.json"
+            file.write_text(json.dumps(prefs))
+
+            def send(action, command="settings", **fields):
+                request = json.dumps(dict(action=action, **fields)).encode()
+                result = subprocess.run([executable, command], input=request, capture_output=True,
+                                        env=env, timeout=30, check=True)
+                return json.loads(result.stdout)
+
+            defaults = send("defaults")
+            self.assertEqual(defaults["name"], "Test Host")
+            for key in ["destination", "inbox", "pictures", "language", "model"]:
+                self.assertEqual(defaults[key], prefs[key])
+            self.assertEqual(defaults["database"], "")
+            self.assertNotIn("token", defaults)
+            self.assertEqual(send("list", command="board")["owner"], "Test Host")
+            self.assertFalse(tasks.exists())
+            self.assertIn("error", send("transfer", source="obsidian", folder=str(root)))
+            self.assertIn("error", send("transfer", source="obsidian", folder=str(vault)))
+            text = '---\ntranscript: "[[Transcript]]"\n---\n# Weekly sync\nSynthetic decision.\n'
+            (source / "Weekly sync.md").write_text(text)
+            (source / "Transcript.md").write_text("# Transcript\nSynthetic discussion.\n")
+            request = dict(source="obsidian", folder=str(source))
+            self.assertEqual(send("count", **request)["total"], "1")
+            self.assertEqual(list(vault.iterdir()), [])
+            self.assertIn("1 copied", send("transfer", **request)["message"])
+            self.assertIn("1 skipped", send("transfer", **request)["message"])
+            self.assertEqual((source / "Weekly sync.md").read_text(), text)
+            self.assertTrue(any("Synthetic decision" in f.read_text(encoding="utf-8") for f in vault.rglob("*.md")))
+            self.assertEqual(json.loads(file.read_text()), prefs)
+
     def test_board_persistence_and_stale_edits(self):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory) / "board"

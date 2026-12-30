@@ -106,9 +106,7 @@ public partial class MediaView : UserControl
     {
         SourceName.Text = source.label;
         MicName.Text = mic.label;
-        ToolTip.SetTip(SourceButton, source.label);
         ToolTip.SetTip(MicButton, mic.label);
-        var label = mic.label.Replace("Mac default (", "").TrimEnd(')');
         var capture = source.Kind switch
         {
             "audio" => "System audio, no screenshots.",
@@ -120,7 +118,7 @@ public partial class MediaView : UserControl
             "missing" => "Last source unavailable. Choose a new one.",
             _ => "Entire screen and system audio."
         };
-        Summary.Text = capture + " Voice from " + label + ".";
+        ToolTip.SetTip(SourceButton, source.label + "\n" + capture);
         PreviewBox.Height = AudioOnly ? 44 : zoomed ? 252 : 168;
         PreviewBox.IsVisible = expanded;
         Enlarge.IsVisible = expanded && !AudioOnly && HasFrame;
@@ -148,6 +146,7 @@ public partial class MediaView : UserControl
         // Cancelling a native picker also invalidates its eventual completion callback.
         // Release the temporary hold now, even when devices refresh or the preview folds.
         choosing = false;
+        onPicked = null;
         Controls();
         videoId = ++serial;
         firstFrame.Stop();
@@ -190,7 +189,8 @@ public partial class MediaView : UserControl
         else if (ready) SourceMenu(sender, e);
         else if (OperatingSystem.IsMacOS()) Pick("screen");
     }
-    void Pick(string kind)
+    Action? onPicked;
+    void Pick(string kind, Action? selected = null)
     {
         if (Busy || native == null || (recording && !live)) return;
         if (OperatingSystem.IsWindows())
@@ -201,11 +201,11 @@ public partial class MediaView : UserControl
                 Choices.Show(SourceButton, [("No available windows · Refresh", () => native?.Send(Request.Refresh))]);
                 return;
             }
-            Choices.Show(SourceButton, targets.Select(d => (d.label, (Action)(() => SelectSource(d)))));
+            Choices.Show(SourceButton, targets.Select(d => (d.label, (Action)(() => { SelectSource(d); selected?.Invoke(); }))));
             return;
         }
         StopPreview(); StopTest();
-        expanded = true; choosing = true;
+        expanded = true; choosing = true; onPicked = selected;
         Controls(); RefreshText();
         EmptyState("Choose what to preview in macOS…", false);
         native.Send(Request.Start, videoId, "pick:" + kind);
@@ -236,7 +236,11 @@ public partial class MediaView : UserControl
             if (!open || !active) return;
             host?.Activate();
             if (kind == Update.Chosen && JsonSerializer.Deserialize<Device>(bytes) is { } granted)
+            {
+                var selected = onPicked;
                 SelectSource(granted);
+                selected?.Invoke();
+            }
             else Restart();
             return;
         }

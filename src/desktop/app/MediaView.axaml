@@ -3,7 +3,7 @@
  <Border Classes="card" Padding="8,5,8,8">
   <StackPanel Spacing="6">
    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="5">
-    <TextBlock Text="Media" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource Second}"/>
+    <TextBlock Text="Media" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Second}"/>
     <Button Grid.Column="2" x:Name="Enlarge" Classes="flat mini" IsVisible="False" Click="Zoom" Content="Enlarge"/>
     <Button Grid.Column="3" x:Name="Collapse" Classes="flat mini" Click="TogglePreview">
      <StackPanel Orientation="Horizontal" Spacing="5"><local:Glyph x:Name="Chevron" Kind="up" Width="13" Height="13"/><TextBlock x:Name="PreviewText" Text="Hide preview"/></StackPanel>
@@ -27,7 +27,6 @@
     <Button x:Name="ShareApp" Grid.Column="1" Click="ShareApplication" Content="Share app…" Classes="mini" HorizontalAlignment="Stretch"/>
     <Button x:Name="ShareWindow" Grid.Column="2" Click="ShareSingleWindow" Content="Share window…" Classes="mini" HorizontalAlignment="Stretch"/>
    </Grid>
-   <TextBlock Classes="small" x:Name="Summary" TextWrapping="Wrap" LineHeight="15"/>
    <Grid RowDefinitions="Auto,Auto" ColumnSpacing="7" RowSpacing="6">
     <Grid.ColumnDefinitions>
      <ColumnDefinition Width="Auto" SharedSizeGroup="RecordLabel"/>

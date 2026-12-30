@@ -69,7 +69,7 @@ private typealias Handler = @convention(c) (Int32) -> Void
             let menu = NSMenu()
             if live { menu.addItem(withTitle: micAction, action: #selector(mute), keyEquivalent: "").target = self }
             let notifications = unread == 0 ? "Notifications" : "Notifications (\(unread))"
-            for (name, action) in [("Show preview", #selector(show)), (notifications, #selector(notices)), ("Quit preview", #selector(quit))] {
+            for (name, action) in [("Show preview", #selector(show)), (notifications, #selector(notices)), ("Settings…", #selector(settings)), ("Quit preview", #selector(quit))] {
                 menu.addItem(withTitle: name, action: action, keyEquivalent: "").target = self
             }
             item.menu = menu
@@ -93,6 +93,7 @@ private typealias Handler = @convention(c) (Int32) -> Void
     @objc func show() { send?(1) }
     @objc func mute() { send?(4) }
     @objc func notices() { send?(5) }
+    @objc func settings() { send?(6) }
     @objc func quit() { send?(2) }
 
     func attach(_ window: NSWindow) -> Int32 {

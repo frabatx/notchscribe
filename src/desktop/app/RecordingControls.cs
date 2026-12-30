@@ -115,7 +115,8 @@ public partial class RecordView
         Setup.IsEnabled = PresetRow.IsEnabled = LanguageButton.IsEnabled = false;
         Media.SetRecording(true);
         var locale = Language.Text switch { "English" => "en_US", "Italian" => "it_IT", _ => "off" };
-        device!.Start(Media.SourceId, Media.MicrophoneId, locale, Recognize.IsChecked == true);
+        device!.Preset = ActivePreset;
+        device.Start(Media.SourceId, Media.MicrophoneId, locale, Recognize.IsChecked == true);
     }
 
     void OnState(string state, string message)
@@ -125,6 +126,7 @@ public partial class RecordView
             case "started":
                 RecordingFolder = message;
                 phase = Phase.Recording;
+                if (StopOnEnd) ResetWatch();
                 Media.RecordingStarted();
                 CancelStart.IsVisible = false;
                 // The native stream can open just before the cancellation reaches it.
@@ -172,9 +174,10 @@ public partial class RecordView
             case "discarded":
             case "cancelled":
             case "failed":
+                CancelCountdown();
                 phase = Phase.Idle;
                 CancelStart.IsVisible = false;
-                Recognize.IsChecked = false;
+                ResetConsent();
                 elapsed.Reset();
                 End();
                 live = [];

@@ -113,7 +113,7 @@ internal sealed class WindowsMeeting : IDisposable
         return folder;
     }
 
-    internal WindowsMeeting(string folder, string source, string locale, bool recognize)
+    internal WindowsMeeting(string folder, string source, string locale, bool recognize, RecordingPreset? selected = null, string owner = "You")
     {
         Folder = folder;
         var (kind, preset) = source.Split(':', 2)[0] switch
@@ -126,8 +126,8 @@ internal sealed class WindowsMeeting : IDisposable
         File.WriteAllText(Path.Combine(folder, "meeting.json"), JsonSerializer.Serialize(new
         {
             title = "Recording", started = DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
-            recorder = "You", source = kind, preset,
-            writeNote = false, headphones = false, voiceLibrary = recognize && locale != "off", locale,
+            recorder = owner, source = kind, preset = selected?.Name ?? preset,
+            writeNote = false, headphones = selected?.Headphones ?? false, voiceLibrary = recognize && locale != "off", locale,
             readSpeakerNames = recognize && locale != "off"
         }));
         Mic = new(Path.Combine(folder, "mic.wav"));

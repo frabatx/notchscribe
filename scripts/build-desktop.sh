@@ -28,6 +28,8 @@ for file in "$work/publish/"*.dylib; do
     cp "$file" "$bin/"
 done
 cp "$project/platform/Info.plist" "$app/Contents/"
+cp -R plugin "$assets/plugin"
+find "$assets/plugin" -name __pycache__ -type d -prune -exec rm -rf {} +
 cp "$project/fonts/poppins/OFL.txt" "$assets/Poppins-OFL.txt"
 # Render only synthetic content and generate the icon from the shared drawing.
 "$work/publish/Notchscribe.Desktop" --render "$work/previews"

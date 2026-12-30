@@ -16,7 +16,7 @@ public partial class PanelView : UserControl
         People.Changed += SyncNames;
         Board.Editing += () => Viewport.Offset = default;
         Reader.SetSize(Recording.CaptionSize);
-        Recording.FontChanged += size => { CaptionSize.Text = $"{size} pt"; Reader.SetSize(size); };
+        Recording.FontChanged += Reader.SetSize;
         Recording.ReadFile.Click += OpenTranscript;
         Reader.Smaller.Click += Smaller;
         Reader.Larger.Click += Larger;
@@ -24,8 +24,7 @@ public partial class PanelView : UserControl
         SyncNames();
         Recording.Stopped += () => Select(1);
         Draft.Saved += (tasks, project) => { Today.Receive(tasks, project); Select(2); };
-        ActualThemeVariantChanged += (_, _) => SyncAppearance();
-        SyncAppearance();
+
     }
 
     int readerOrigin;
@@ -39,7 +38,7 @@ public partial class PanelView : UserControl
         Review.Attach(device);
         Recording.Completed += (folder, transcribe, notice) =>
         {
-            Review.AddMeeting(folder, transcribe, notice);
+            Review.AddMeeting(folder, transcribe, notice, device.CanGenerate && Recording.ActivePreset?.WriteNote == true);
             if (transcribe) Select(1);
         };
         Review.OpenTranscript += async path =>
@@ -120,30 +119,10 @@ public partial class PanelView : UserControl
         Viewport.Offset = default;
     }
 
-    private void SyncAppearance() => AppearanceIcon.Kind =
-        ActualThemeVariant == ThemeVariant.Dark ? "sun" : "moon";
-
-    private void ChangeAppearance(object? sender, RoutedEventArgs e) =>
-        Application.Current!.RequestedThemeVariant = ActualThemeVariant == ThemeVariant.Dark ? ThemeVariant.Light : ThemeVariant.Dark;
-
-    internal event Action? MoveRequested;
+    internal event Action? SettingsRequested;
     internal event Action? HideRequested;
-    bool useGlass = true;
-    internal void UpdatePositionIcon(bool bottom)
-    {
-        PositionIcon.Kind = bottom ? "upper" : "corner";
-        ToolTip.SetTip(PreviewPosition, bottom ? "Move below the menu bar" : "Move to the bottom right");
-    }
-    private void ChangePosition(object? sender, RoutedEventArgs e) => MoveRequested?.Invoke();
     private void ClosePreview(object? sender, RoutedEventArgs e) => HideRequested?.Invoke();
-    private void ChangeGlass(object? sender, RoutedEventArgs e) => SetGlass(!useGlass);
-    internal void SetGlass(bool enabled)
-    {
-        useGlass = enabled;
-        GlassIcon.Kind = enabled ? "layers" : "opaque";
-        ToolTip.SetTip(PreviewGlass, enabled ? "Use a solid background" : "Use a glass background");
-        Sheet.Classes.Set("solid", !enabled);
-    }
+    internal void SetGlass(bool enabled) => Sheet.Classes.Set("solid", !enabled);
     private void OpenRecording(object? sender, RoutedEventArgs e) => Select(0);
     private void OpenDraft(object? sender, RoutedEventArgs e) => Select(1);
     private void OpenToday(object? sender, RoutedEventArgs e) => Select(2);
@@ -153,23 +132,17 @@ public partial class PanelView : UserControl
     void SyncNames() => Recording.SetNames(People.Names);
     void Smaller(object? sender, RoutedEventArgs e) => Recording.Adjust(-1);
     void Larger(object? sender, RoutedEventArgs e) => Recording.Adjust(1);
-    void Timestamps(object? sender, RoutedEventArgs e) => Recording.ShowTimestamps(ShowTimes.IsChecked == true);
-    void ShowSettings(object? sender, RoutedEventArgs e) => Fold(Preferences);
-    internal void ShowMacDefaults(string summary)
-    {
-        MacDefaults.Text = summary;
-        MacSettings.IsVisible = true;
-    }
+    void ShowSettings(object? sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
     void More(object? sender, RoutedEventArgs e) => Fold(Options);
     void Fold(Border? open)
     {
-        foreach (var box in new[] { Preferences, Options, Notice }) box.IsVisible = box == open && !box.IsVisible;
+        foreach (var box in new[] { Options, Notice }) box.IsVisible = box == open && !box.IsVisible;
         if (open?.IsVisible == true)
             Avalonia.Threading.Dispatcher.UIThread.Post(() => Viewport.ScrollToEnd(), Avalonia.Threading.DispatcherPriority.Background);
     }
     internal bool CancelEdit()
     {
-        if (Preferences.IsVisible || Options.IsVisible || Notice.IsVisible) { Fold(null); return true; }
+        if (Options.IsVisible || Notice.IsVisible) { Fold(null); return true; }
         if (Reader.IsVisible) { Select(readerOrigin); return true; }
         if (Board.IsVisible && Board.CancelEdit()) return true;
         if (Library.IsVisible && Library.CancelEdit()) return true;

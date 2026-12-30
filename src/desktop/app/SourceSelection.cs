@@ -48,15 +48,15 @@ public partial class MediaView
         "screen" => "Full screen", _ => "Choose source…"
     };
 
-    internal void Preset(string preset)
+    internal void Preset(string preset, Action? selected = null)
     {
         switch (preset)
         {
-            case "Audio only": SelectSource(Audio); break;
-            case "Application…": Pick("app"); break;
+            case "Audio only": SelectSource(Audio); selected?.Invoke(); break;
+            case "Application…": Pick("app", selected); break;
             case "Window…":
-            case "Teams call": Pick("window"); break;
-            default: EntireScreen(); break;
+            case "Teams call": Pick("window", selected); break;
+            default: EntireScreen(selected); break;
         }
     }
 
@@ -64,12 +64,14 @@ public partial class MediaView
     void ShareApplication(object? sender, RoutedEventArgs e) => Pick("app");
     void ShareSingleWindow(object? sender, RoutedEventArgs e) => Pick("window");
 
-    void EntireScreen()
+    void EntireScreen() => EntireScreen(null);
+    void EntireScreen(Action? selected)
     {
         var display = screens.FirstOrDefault(d => d.id == lastDisplay) ?? screens.FirstOrDefault();
         if (display != null) SelectSource(display);
-        else if (native != null && OperatingSystem.IsMacOS()) Pick("screen");
+        else if (native != null && OperatingSystem.IsMacOS()) { Pick("screen", selected); return; }
         else SelectSource(new("screen:", "Main screen"));
+        selected?.Invoke();
     }
 
     void SourceMenu(object? sender, RoutedEventArgs e)

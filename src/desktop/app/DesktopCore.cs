@@ -18,7 +18,7 @@ internal static class DesktopCore
         return lines.Length > 0 ? lines : throw new InvalidDataException();
     }
 
-    internal static async Task<T> RunAsync<T>(string command, Stream input, WindowsPaths? paths = null, int timeoutSeconds = 15) where T : class
+    internal static async Task<T> RunAsync<T>(string command, Stream input, WindowsPaths? paths = null, int timeoutSeconds = 15, string? credential = null) where T : class
     {
         if (input.CanSeek && input.Length > Limit) throw new InvalidDataException();
         var name = OperatingSystem.IsWindows() ? "notchscribe-desktop-core.exe" : "notchscribe-desktop-core";
@@ -31,12 +31,22 @@ internal static class DesktopCore
             RedirectStandardError = true,
             ArgumentList = { command }
         };
+        if (OperatingSystem.IsWindows() && paths == null) start.Environment["NOTCHSCRIBE_DESKTOP_DATA"] = Preferences.Root;
         if (paths != null)
         {
             start.Environment["NOTCHSCRIBE_DESKTOP_DATA"] = paths.Data;
             start.Environment["NOTCHSCRIBE_VOICES"] = Path.Combine(paths.Data, "wespeaker-resnet34", "known.json");
             start.Environment["NOTCHSCRIBE_DESKTOP_RECORDINGS"] = paths.Recordings;
         }
+        start.Environment.Remove("NOTCHSCRIBE_DESKTOP_API_KEY");
+        if (credential is "notion" or "both")
+        {
+            if (Credentials.Read("notion") is { Length: > 0 } notion)
+                start.Environment["NOTCHSCRIBE_NOTION_TOKEN"] = notion;
+        }
+        else if (command != "settings") start.Environment.Remove("NOTCHSCRIBE_NOTION_TOKEN");
+        if (credential is "api" or "both" && Credentials.Read("api") is { Length: > 0 } api)
+            start.Environment["NOTCHSCRIBE_DESKTOP_API_KEY"] = api;
         using var worker = Process.Start(start) ?? throw new InvalidOperationException();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds));
         var cancel = timeout.Token;

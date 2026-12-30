@@ -326,7 +326,7 @@ public func transferCalls(
 ) async throws -> TransferProgress {
     let route = "\(source.key)→\(destination.key)"
     var register = TransferRegister.load(from: registerURL)
-    let pictures = notchscribeSupportFolder.appendingPathComponent("trasferimenti-immagini")
+    let pictures = FileManager.default.temporaryDirectory.appendingPathComponent("notchscribe-" + UUID().uuidString)
     var state = TransferProgress()
     defer { try? FileManager.default.removeItem(at: pictures) }
 

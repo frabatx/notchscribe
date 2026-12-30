@@ -8,7 +8,7 @@ using Avalonia.Threading;
 
 namespace Notchscribe.Desktop;
 
-internal sealed class PanelHost : IDisposable
+internal sealed partial class PanelHost : IDisposable
 {
     internal readonly PanelView Panel = new();
     internal readonly Window Window;
@@ -23,6 +23,13 @@ internal sealed class PanelHost : IDisposable
     internal PanelHost(IClassicDesktopStyleApplicationLifetime desktop)
     {
         this.desktop = desktop;
+        real = desktop.Args is not ["--test-shell", _] && desktop.Args is not ["--test-record", _];
+        if (real)
+        {
+            try { preferences = Preferences.Load(Preferences.FileName); }
+            catch (Exception) { Panel.Notify("Cannot read Desktop settings. Check the preferences file."); }
+        }
+        if (preferences.Saved) SetDefaultRoute();
         Window = new Window
         {
             Title = "Notchscribe Desktop · Preview",
@@ -50,7 +57,7 @@ internal sealed class PanelHost : IDisposable
         else if (OperatingSystem.IsWindows())
         {
             Panel.Sheet.Classes.Add("acrylic");
-            tray = new WindowsTray(Window, Toggle, Open, Quit, Panel.Recording.ToggleMute, Notifications);
+            tray = new WindowsTray(Window, Toggle, Open, Quit, Panel.Recording.ToggleMute, Notifications, ShowSettings);
             Window.PropertyChanged += (_, e) =>
             {
                 if (e.Property == TopLevel.ActualTransparencyLevelProperty && Window.IsVisible)
@@ -71,7 +78,7 @@ internal sealed class PanelHost : IDisposable
                 if (desktop.Args is not ["--test-record", var testDir] || File.Exists(Path.Combine(testDir, "speech.wav")))
                 {
                     var review = new MacReviewService();
-                    review.NoteDefaults += Panel.ShowMacDefaults;
+                    macReview = review;
                     Panel.AttachReview(review);
                 }
                 Panel.PrivacyText.Text = "Audio, screenshots and transcription stay on this Mac. Generate note shares spoken text, markers and typed points with the named assistant. Tasks use your local Markdown board. Voiceprints stay on this Mac when recognition is enabled.";
@@ -83,9 +90,10 @@ internal sealed class PanelHost : IDisposable
                 Panel.Recording.Media.Attach(Window, display, SourceHistory.Local());
                 Panel.Recording.AttachRecorder(new WindowsRecordingDevice(display, review));
                 Panel.Recording.ConfigureSpeech(review.Paths.Models);
-                Panel.ConfigureAssistant(review);
+                winReview = review;
+                if (preferences.Saved) review.Apply(preferences);
                 Panel.AttachReview(review);
-                Panel.PrivacyText.Text = "Record saves the microphone, default playback audio and optional display snapshots in Videos. Transcription runs locally. Generate note sends spoken text, markers and typed points to the selected assistant. Save to Notion shares the approved note and transcript. Voiceprints stay in local app data when enabled for a call. Today uses your local Markdown board.";
+                Panel.PrivacyText.Text = "Audio and optional display snapshots stay in your recordings folder. Transcription runs locally. Generate note sends spoken text, markers and typed points to the selected assistant. Save to Notion shares the approved note and transcript. Voiceprints stay in local app data when enabled for a call. Today uses your local Markdown board.";
             }
             Panel.Recording.CaptureChanged += active => {
                 Panel.DraftTab.IsEnabled = Panel.TodayTab.IsEnabled = Panel.PeopleTab.IsEnabled = !active;
@@ -102,16 +110,13 @@ internal sealed class PanelHost : IDisposable
         }
         Panel.QuitRequested += Quit;
         Panel.Body.SizeChanged += (_, _) => RequestFit();
-        Panel.UpdatePositionIcon(bottom);
-        Panel.MoveRequested += () =>
-        {
-            bottom = !bottom;
-            Panel.UpdatePositionIcon(bottom);
-            Place();
-        };
+        Panel.SettingsRequested += ShowSettings;
+        if (real) StartPreferences();
         Panel.HideRequested += Hide;
         Window.KeyDown += (_, e) =>
         {
+            if (e.Key == Key.OemComma && e.KeyModifiers is KeyModifiers.Meta or KeyModifiers.Control)
+            { ShowSettings(); e.Handled = true; }
             if (e.Key == Key.R && e.KeyModifiers == (KeyModifiers.Alt | KeyModifiers.Control) && Panel.Recording.IsVisible)
             {
                 Panel.Recording.ToggleCall(); e.Handled = true;
@@ -169,6 +174,7 @@ internal sealed class PanelHost : IDisposable
                 case 3 when presentation == token && !Panel.KeepOpen: Hide(); break;
                 case 4: Panel.Recording.ToggleMute(); break;
                 case 5: Notifications(); break;
+                case 6: ShowSettings(); break;
             }
         });
     }
@@ -241,10 +247,8 @@ internal sealed class PanelHost : IDisposable
         bool glass = MenuBar != null ? MenuBar.Material != 0 :
             Window.ActualTransparencyLevel == WindowTransparencyLevel.AcrylicBlur ||
             Window.ActualTransparencyLevel == WindowTransparencyLevel.Blur;
-        if (Panel.PreviewGlass.IsEnabled == glass) return;
-        Panel.PreviewGlass.IsEnabled = glass;
-        Panel.SetGlass(glass);
-        if (!glass) ToolTip.SetTip(Panel.PreviewGlass, "Transparency unavailable");
+        GlassAvailable = glass;
+        Panel.SetGlass(preferences.Glass && glass);
     }
 
     internal void Hide()
@@ -266,6 +270,7 @@ internal sealed class PanelHost : IDisposable
             Panel.Recording.FinishRecording(false);
             return;
         }
+        if (PreferencesWindow?.Working == true) { PreferencesWindow.Activate(); return; }
         if (Panel.Busy)
         {
             quitAfterSave = true;
@@ -279,6 +284,7 @@ internal sealed class PanelHost : IDisposable
     public void Dispose()
     {
         closing = true;
+        StopPreferences();
         Panel.Recording.Media.Release();
         MenuBar?.Dispose();
         tray?.Dispose();

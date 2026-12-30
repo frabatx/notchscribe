@@ -53,40 +53,6 @@
      <local:LibraryView x:Name="Library" IsVisible="False"/>
      <local:TodayView x:Name="Today" IsVisible="False"/>
      <local:PeopleView x:Name="People" IsVisible="False"/>
-     <Border x:Name="Preferences" Classes="card" IsVisible="False">
-      <StackPanel Spacing="6">
-       <TextBlock Classes="section" Text="Captions"/>
-       <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
-        <TextBlock Text="Text size"/>
-        <Button Grid.Column="1" Content="A−" Click="Smaller" AutomationProperties.Name="Smaller captions"/>
-        <TextBlock Grid.Column="2" x:Name="CaptionSize" Text="12 pt" MinWidth="34" TextAlignment="Center"/>
-        <Button Grid.Column="3" Content="A+" Click="Larger" AutomationProperties.Name="Larger captions"/>
-       </Grid>
-       <CheckBox x:Name="ShowTimes" Content="Show timestamps in live captions" IsCheckedChanged="Timestamps"/>
-       <StackPanel x:Name="MacSettings" Spacing="5" IsVisible="False">
-        <Border Classes="rule"/>
-        <TextBlock Text="Meeting notes" Classes="section"/>
-        <TextBlock x:Name="MacDefaults" TextWrapping="Wrap"/>
-        <TextBlock Classes="small" TextWrapping="Wrap" Text="Defaults from the Mac app at launch. Choose the destination for each note in Draft."/>
-       </StackPanel>
-       <StackPanel x:Name="AgentSettings" Spacing="6" IsVisible="False">
-        <Border Classes="rule"/>
-        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="5">
-         <TextBlock Text="Meeting notes" VerticalAlignment="Center"/>
-         <Button Grid.Column="1" x:Name="AgentChoice" Classes="mini" AutomationProperties.Name="Choose assistant executable"/>
-         <Button Grid.Column="2" x:Name="AgentLanguage" Classes="mini" AutomationProperties.Name="Note language"/>
-        </Grid>
-        <TextBlock x:Name="AgentStatus" Classes="small" TextWrapping="Wrap"/>
-       </StackPanel>
-       <Border Classes="rule"/>
-       <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="5">
-        <TextBlock Text="Position, glass and theme" Classes="section"/>
-        <Button Grid.Column="1" x:Name="PreviewPosition" Classes="flat" Click="ChangePosition" AutomationProperties.Name="Preview panel position"><local:Glyph x:Name="PositionIcon" Kind="corner"/></Button>
-        <Button Grid.Column="2" x:Name="PreviewGlass" Classes="flat" Click="ChangeGlass" ToolTip.Tip="Use a solid background" AutomationProperties.Name="Toggle glass"><local:Glyph x:Name="GlassIcon" Kind="layers"/></Button>
-        <Button Grid.Column="3" x:Name="PreviewTheme" Classes="flat" Click="ChangeAppearance" AutomationProperties.Name="Switch theme"><local:Glyph x:Name="AppearanceIcon" Kind="sun"/></Button>
-       </Grid>
-      </StackPanel>
-     </Border>
      <Border x:Name="Notice" IsVisible="False" Classes="card">
        <StackPanel Spacing="6">
         <TextBlock Classes="section" Text="Notifications"/>

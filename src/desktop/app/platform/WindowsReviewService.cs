@@ -8,17 +8,19 @@ namespace Notchscribe.Desktop;
 
 internal sealed class WindowsReviewService(WindowsPaths paths) : IReviewService
 {
+    internal string Owner { get; set; } = "You";
     internal WindowsPaths Paths => paths;
+    internal void Apply(Preferences p)
+    {
+        paths = paths with { Recordings = p.Recordings };
+        Owner = string.IsNullOrWhiteSpace(p.RecorderName) ? "You" : p.RecorderName;
+        Assistant = new(p.Assistant, p.Executable, p.Language);
+        Changed?.Invoke("", "provider", Assistant.Title);
+    }
     internal WindowsAssistant Assistant { get; private set; } = WindowsAssistant.Load(paths);
     public bool SupportsOfflineRetry => true;
     public bool CanGenerate => Assistant.Title != "";
 
-    internal void Configure(WindowsAssistant value)
-    {
-        value.Save(paths);
-        Assistant = value;
-        Changed?.Invoke("", "provider", value.Title);
-    }
     public event Action<string, string, string>? Changed;
     readonly Dictionary<string, Task<WindowsSpeech.Turn[]>> live = [];
     readonly SemaphoreSlim bridge = new(1, 1);
@@ -28,13 +30,13 @@ internal sealed class WindowsReviewService(WindowsPaths paths) : IReviewService
 
     internal void Accept(string folder, Task<WindowsSpeech.Turn[]> result) => live.Add(folder, result);
 
-    internal async Task<JsonElement> Run(object request, int timeout = 15)
+    internal async Task<JsonElement> Run(object request, int timeout = 15, string? credential = null)
     {
         using var data = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(request, JsonSerializerOptions.Web));
         await bridge.WaitAsync();
         try
         {
-            using var result = await DesktopCore.RunAsync<JsonDocument>("windows", data, paths, timeout);
+            using var result = await DesktopCore.RunAsync<JsonDocument>("windows", data, paths, timeout, credential);
             return result.RootElement.Clone();
         }
         finally { bridge.Release(); }
@@ -62,8 +64,15 @@ internal sealed class WindowsReviewService(WindowsPaths paths) : IReviewService
         return result.GetProperty("state").GetString()!;
     }
 
-    internal Task<JsonElement> Review(string action, string folder, string text = "") =>
-        Run(new { action, session = Path.GetFileName(folder), text, Assistant.Provider, Assistant.Executable, Assistant.Language }, 1260);
+    internal Task<JsonElement> Review(string action, string folder, string text = "")
+    {
+        bool notion = action is "routes" or "approve" or "plan" or "suggest" &&
+            JsonSerializer.Deserialize<ReviewView.Choice>(text, JsonSerializerOptions.Web)?.Mode == "notion";
+        bool api = Assistant.Provider == "api" && action is "draft" or "tasks" or "quickTask" or "checkTasks" or "suggest";
+        string? credential = notion ? (api ? "both" : "notion") : api ? "api" : null;
+        return Run(new { action, session = Path.GetFileName(folder), text, Assistant.Provider, Assistant.Executable, Assistant.Language },
+            1260, credential);
+    }
 
     static void RevealNote(string folder)
     {

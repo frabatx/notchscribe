@@ -1,0 +1,147 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Notchscribe.Desktop;
+
+internal sealed record RecordingPreset(string Name, string Source, bool Headphones, bool WriteNote, bool Voices);
+
+internal sealed class Preferences
+{
+    internal static readonly string Root = OperatingSystem.IsMacOS()
+        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "Notchscribe Desktop")
+        : WindowsPaths.Local().Data;
+    internal static readonly string FileName = Path.Combine(Root, "preferences.json");
+    internal static string DefaultRecordings => OperatingSystem.IsMacOS()
+        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Movies", "Notchscribe Desktop")
+        : WindowsPaths.Local().Recordings;
+    public string RecorderName { get; set; } = "";
+    public string Language { get; set; } = "en";
+    public string Captions { get; set; } = "Italian";
+    public int Size { get; set; } = 12;
+    public bool Times { get; set; }
+    public bool Glass { get; set; } = true;
+    public bool Bottom { get; set; } = OperatingSystem.IsWindows();
+    public string Theme { get; set; } = "System";
+    public bool CheckUpdates { get; set; }
+    public bool StopOnEnd { get; set; }
+    public bool Voices { get; set; }
+    public bool Evening { get; set; }
+    public bool Widget { get; set; }
+    public string Recordings { get; set; } = DefaultRecordings;
+    public List<RecordingPreset> Presets { get; set; } = [];
+    public string Assistant { get; set; } = "";
+    public string Executable { get; set; } = "";
+    public string Model { get; set; } = "sonnet";
+    public string Vault { get; set; } = "";
+    public string Destination { get; set; } = "obsidian";
+    public string Inbox { get; set; } = "";
+    public string Pictures { get; set; } = "";
+    public string Database { get; set; } = "";
+    public string DatabaseName { get; set; } = "";
+    public bool NotionDisconnected { get; set; }
+    public string Tasks { get; set; } = "";
+
+    [JsonIgnore] internal string Profile = "", Claude = "", Codex = "";
+    [JsonIgnore] internal bool Saved;
+    internal static Preferences Load(string path)
+    {
+        if (!File.Exists(path)) return new();
+        var result = JsonSerializer.Deserialize<Preferences>(File.ReadAllBytes(path), JsonSerializerOptions.Web)
+            ?? throw new InvalidDataException();
+        result.Validate();
+        result.Saved = true;
+        return result;
+    }
+
+    internal static async Task<Dictionary<string, string>> Command(object request, int timeout = 45)
+    {
+        using var stream = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(request, JsonSerializerOptions.Web));
+        var result = await DesktopCore.RunAsync<Dictionary<string, string>>("settings", stream, timeoutSeconds: timeout);
+        if (result.TryGetValue("error", out var error)) throw new InvalidOperationException(error);
+        return result;
+    }
+
+    internal async Task Defaults()
+    {
+        var info = await Command(new { action = "defaults" });
+        Claude = info.GetValueOrDefault("claude", "");
+        Codex = info.GetValueOrDefault("codex", "");
+        Profile = info.GetValueOrDefault("profile", "");
+        if (Profile.Length > 0) Assistant = "claude";
+        if (Saved) return;
+        RecorderName = info["name"];
+        Tasks = info["tasks"];
+        Vault = info["vault"];
+        Inbox = info["inbox"];
+        Pictures = info["pictures"];
+        Destination = info["destination"];
+        Database = info["database"];
+        DatabaseName = info["databaseName"];
+        Model = info["model"];
+        if (OperatingSystem.IsMacOS())
+        {
+            Assistant = info["assistant"];
+            Language = info["language"];
+        }
+        else
+        {
+            var launcher = WindowsAssistant.Load(WindowsPaths.Local());
+            Assistant = launcher.Provider;
+            Executable = launcher.Executable;
+            Language = launcher.Language;
+            Database = Environment.GetEnvironmentVariable("NOTCHSCRIBE_NOTION_DATA_SOURCE") ?? Database;
+            DatabaseName = Environment.GetEnvironmentVariable("NOTCHSCRIBE_NOTION_NAME") ?? DatabaseName;
+        }
+    }
+
+    internal void Validate()
+    {
+        if (Size is < 11 or > 16 || Captions is not ("Off" or "English" or "Italian") ||
+            Theme is not ("System" or "Light" or "Dark") || Language is not ("it" or "en") ||
+            Model is not ("sonnet" or "opus") || Assistant is not ("" or "automatic" or "claude" or "api" or "codex") ||
+            Destination is not ("obsidian" or "cartella" or "notion"))
+            throw new InvalidDataException("Invalid preference. Check your selections.");
+        if (!Path.IsPathFullyQualified(Recordings) || !Path.IsPathFullyQualified(Tasks) || !Path.IsPathFullyQualified(Vault) ||
+            File.Exists(Recordings) || File.Exists(Tasks) || File.Exists(Vault))
+            throw new InvalidDataException("Choose full paths to folders.");
+        foreach (var item in new[] { Inbox, Pictures })
+            if (item != "" && (Path.IsPathRooted(item) || item.Split('/', '\\').Any(s => s is ".." or "." or "" || s.Contains(':'))))
+                throw new InvalidDataException("Inbox and pictures must be relative folders inside the notes folder.");
+        if (Presets == null || Presets.Any(p => p == null || string.IsNullOrWhiteSpace(p.Name) ||
+            new[] { "Full screen", "Application…", "Window…", "Teams call", "Audio only", "Test (transcript only)" }
+                .Contains(p.Name, StringComparer.OrdinalIgnoreCase) || p.Source is not ("Full screen" or "Audio only" or "Application…" or "Window…" or "Teams call")) ||
+            Presets.Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != Presets.Count)
+            throw new InvalidDataException("Choose a unique name and a valid source for every preset.");
+        if (OperatingSystem.IsWindows() && Assistant == "" && (Evening || Presets.Any(x => x.WriteNote)))
+            throw new InvalidDataException("Choose an assistant for automatic drafts or evening checks.");
+        if (OperatingSystem.IsWindows() && Assistant != "" &&
+            (!Path.IsPathFullyQualified(Executable) || !Executable.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException("Choose an assistant executable.");
+    }
+
+    internal void Save(string path)
+    {
+        Validate();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        string temporary = path + "." + Guid.NewGuid().ToString("N");
+        try
+        {
+            File.WriteAllBytes(temporary, JsonSerializer.SerializeToUtf8Bytes(this, JsonSerializerOptions.Web));
+            File.Move(temporary, path, true);
+            Saved = true;
+        }
+        finally { File.Delete(temporary); }
+    }
+
+    internal static void Log(string message)
+    {
+        try
+        {
+            Directory.CreateDirectory(Root);
+            var file = Path.Combine(Root, "desktop.log");
+            if (File.Exists(file) && new FileInfo(file).Length > 512_000) File.Move(file, file + ".old", true);
+            File.AppendAllText(file, $"{DateTimeOffset.Now:u} {message}{Environment.NewLine}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+}

@@ -22,10 +22,12 @@ internal sealed class WindowsTray : IDisposable
     long dismissedAt = -1000;
     Point lastPoint;
 
-    internal WindowsTray(Window window, Action toggle, Action open, Action quit, Action mute, Action notices)
+    internal WindowsTray(Window window, Action toggle, Action open, Action quit, Action mute, Action notices, Action settings)
     {
         panel = window;
         Win32Properties.SetWindowCornerPreference(window, Win32Properties.WindowCornerPreference.Round);
+        var settingsItem = new NativeMenuItem("Settings…");
+        settingsItem.Click += (_, _) => settings();
         var quitItem = new NativeMenuItem("Quit preview");
         showItem.Click += (_, _) => open();
         Microphone.Click += (_, _) => mute();
@@ -38,7 +40,7 @@ internal sealed class WindowsTray : IDisposable
         {
             Icon = idle,
             ToolTipText = "Notchscribe Desktop · Preview",
-            Menu = new NativeMenu { Items = { showItem, Microphone, notifications, new NativeMenuItemSeparator(), quitItem } },
+            Menu = new NativeMenu { Items = { showItem, Microphone, notifications, settingsItem, new NativeMenuItemSeparator(), quitItem } },
             IsVisible = true
         };
         tray.Clicked += (_, _) =>

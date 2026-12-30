@@ -140,6 +140,10 @@ internal static class PreviewExport
                     Check(request.KeepOpen, "hold while choosing a display");
                     Click(request.Media.Collapse);
                     Check(!request.KeepOpen, "cancelled picker releases the panel");
+                    request.CustomPresets.Add(new("Conference", "Application…", true, true, false));
+                    request.SelectPreset("Conference");
+                    Click(request.Media.Collapse);
+                    Check(request.ActivePreset == null, "canceling the picker never enables automatic drafts");
                     request.Media.Release();
                 }
                 var media = left.Recording.Media;
@@ -168,12 +172,6 @@ internal static class PreviewExport
                 Click(media.TestButton);
                 Check(!media.MicFeedback.IsVisible, "idle devices hide microphone feedback");
                 media.Release();
-                left.ShowMacDefaults("Sample assistant · Italian · Obsidian");
-                Click(left.Settings);
-                await Layout();
-                Check(left.MacSettings.IsEffectivelyVisible && !left.AgentSettings.IsVisible, "read-only Mac note defaults");
-                Image(left, "settings-dark");
-                Click(left.Settings);
                 SourceTests.Run(host, directory, Check);
                 var record = left.Recording;
                 Click(record.StartButton);
@@ -265,6 +263,31 @@ internal static class PreviewExport
                 await Layout();
                 Image(right, "setup-dark");
                 right.Recording.Media.Release();
+                var sampleSettings = new Preferences
+                {
+                    RecorderName = "Sam Lee", Vault = "/Notes", Tasks = "/Tasks", Recordings = "/Meetings",
+                    Inbox = "Inbox", Pictures = "Attachments", Captions = "Italian", Assistant = "automatic",
+                    Presets = [new("Weekly sync", "Audio only", true, false, false)]
+                };
+                var settings = new SettingsWindow(sampleSettings, _ => { }, _ => { }, () => false)
+                {
+                    Opacity = 0, ShowActivated = false, ShowInTaskbar = false, RequestedThemeVariant = ThemeVariant.Dark,
+                    WindowDecorations = WindowDecorations.None
+                };
+                settings.Show();
+                for (int i = 0; i < SettingsWindow.Pages.Length; i++)
+                {
+                    settings.Select(i);
+                    await Layout();
+                    settings.UpdateLayout();
+                    Check(settings.Scroll.Extent.Width <= settings.Scroll.Viewport.Width + 1, "Settings width");
+                    Image((Control)settings.Content!, "settings-" + SettingsWindow.Pages[i].ToLowerInvariant());
+                }
+                settings.RequestedThemeVariant = ThemeVariant.Light;
+                settings.Select(0);
+                await Layout();
+                Image((Control)settings.Content!, "settings-light");
+                settings.Close();
                 right.Width = 400;
                 right.Height = 330;
                 await Layout();

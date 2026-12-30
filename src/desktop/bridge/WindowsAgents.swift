@@ -8,6 +8,7 @@ struct WindowsAgent: ToolRunner, SecretStore {
     let provider: String?
     let executable: URL?
     var claudeCommand: ClaudeCommand {
+        if provider == "api" { return .standard(executable) }
         guard provider == "claude", let executable else { return .invalidProfile }
         return .profile(name: executable.lastPathComponent, executable: executable)
     }
@@ -16,8 +17,8 @@ struct WindowsAgent: ToolRunner, SecretStore {
     var pythonURL: URL { FileManager.default.temporaryDirectory }
     var plugin: URL? { nil }
     var codexModel: String? { nil }
-    var exists: Bool { false }
-    func read() -> String? { nil }
+    var exists: Bool { read() != nil }
+    func read() -> String? { provider == "api" ? ProcessInfo.processInfo.environment["NOTCHSCRIBE_DESKTOP_API_KEY"] : nil }
     func save(_ value: String) throws { throw CocoaError(.fileWriteNoPermission) }
     func remove() throws { throw CocoaError(.fileWriteNoPermission) }
 
@@ -25,7 +26,7 @@ struct WindowsAgent: ToolRunner, SecretStore {
         _ executable: URL, arguments: [String], in folder: URL, apiKey: String?, input: URL?,
         timeout: TimeInterval?, priority: ToolPriority, onLine: @escaping (String) -> Void
     ) async throws -> (status: Int32, lines: [String]) {
-        guard executable == self.executable, apiKey == nil,
+        guard executable == self.executable, apiKey == nil || provider == "api",
               FileManager.default.fileExists(atPath: executable.path),
               (input != nil || arguments == ["debug", "models"]) else { throw CocoaError(.fileReadNoPermission) }
         let process = Process()
@@ -42,6 +43,7 @@ struct WindowsAgent: ToolRunner, SecretStore {
             let key = $0.key.uppercased()
             return !key.hasPrefix("NOTCHSCRIBE_") && !["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY"].contains(key)
         }
+        if let apiKey { process.environment?["ANTHROPIC_API_KEY"] = apiKey }
         let stdin = try input.map { try FileHandle(forReadingFrom: $0) }
         defer { try? stdin?.close() }
         process.standardInput = stdin
@@ -92,6 +94,7 @@ struct WindowsNotes {
         local.assistant = provider
         local.notionDataSource = env["NOTCHSCRIBE_NOTION_DATA_SOURCE"]
         local.notionDataSourceName = env["NOTCHSCRIBE_NOTION_NAME"] ?? "Notion"
+        DesktopConfiguration.load(at: data).apply(to: &local)
         settings = local
     }
 
@@ -110,7 +113,7 @@ struct WindowsNotes {
         let task = ["quickTask", "checkTasks"].contains(action)
         do {
             if task || ["draft", "suggest", "tasks"].contains(action) {
-                guard let provider = tools.provider, ["claude", "codex"].contains(provider), tools.executable != nil else {
+                guard let provider = tools.provider, ["claude", "api", "codex"].contains(provider), tools.executable != nil else {
                     throw ProjectIssue("Choose the signed-in assistant executable in Settings.")
                 }
             }
@@ -137,7 +140,7 @@ struct WindowsNotes {
                 if choice.usesNotion && action != "tasks" {
                     guard settings.notionDataSource?.isEmpty == false,
                           let token = ProcessInfo.processInfo.environment["NOTCHSCRIBE_NOTION_TOKEN"], !token.isEmpty else {
-                        throw ProjectIssue("Set the Notion data source and integration token for the Windows preview, then reopen it.")
+                        throw ProjectIssue("Connect a database in Settings → Notes.")
                     }
                     client = NotionClient(token: token)
                 }

@@ -39,7 +39,7 @@
            ToolTip.Tip="Download Whisper Tiny, Silero VAD and WeSpeaker from Hugging Face and GitHub. No recordings are sent."/>
    <Button x:Name="FinalModel" Classes="mini" HorizontalAlignment="Left" IsVisible="False"
            ToolTip.Tip="Optional Parakeet v3 model from Hugging Face. Refine the transcript locally after Stop. Live captions still use Whisper Tiny."/>
-   <CheckBox x:Name="Recognize" Classes="box" IsChecked="True" IsCheckedChanged="Recognition">
+   <CheckBox x:Name="Recognize" FontSize="11.5" Classes="box" IsChecked="True" IsCheckedChanged="Recognition">
     <TextBlock x:Name="RecognizeText" Text="Recognize voices with the library (only on this Mac)" TextWrapping="Wrap"/>
    </CheckBox>
    <StackPanel x:Name="VoiceConsent" IsVisible="False" Spacing="5">
@@ -49,16 +49,20 @@
      <Button x:Name="AllowVoices" Classes="mini" Content="Enable for this call"/>
     </StackPanel>
    </StackPanel>
-   <TextBlock x:Name="PresetInfo" Classes="small" TextWrapping="Wrap" LineHeight="15"/>
+   <TextBlock Classes="small" TextWrapping="Wrap" Text="Tell everyone and get their consent before recording."/>
    <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
     <Button Classes="stop" Click="Start" x:Name="StartButton" MinHeight="27" Padding="12,3" ToolTip.Tip="Start a demo call. No recording is saved.">
      <StackPanel Spacing="7" Orientation="Horizontal"><Ellipse Width="11" Height="11" Stroke="White" StrokeThickness="3"/><TextBlock x:Name="StartLabel" Text="Demo call"/></StackPanel>
     </Button>
     <TextBlock x:Name="Shortcut" Classes="small" Grid.Column="1" Text="⌃⌥R"/>
-    <Button Grid.Column="3" Classes="flat" x:Name="ReadFile" Content="Open transcript…" Foreground="{DynamicResource Accent}" ToolTip.Tip="Read a notchscribe Markdown transcript on this device"/>
+    <Button Grid.Column="3" Classes="flat" x:Name="ReadFile" FontSize="11.5" Content="Open transcript…" Foreground="{DynamicResource Accent}" ToolTip.Tip="Read a notchscribe Markdown transcript on this device"/>
    </Grid>
   </StackPanel>
   <StackPanel x:Name="InCall" IsVisible="False" Spacing="7">
+   <Grid x:Name="StopCountdown" ColumnDefinitions="*,Auto" IsVisible="False">
+    <TextBlock x:Name="CountdownText" VerticalAlignment="Center"/>
+    <Button Grid.Column="1" x:Name="ContinueCall" Content="Keep recording" Classes="main"/>
+   </Grid>
    <Grid x:Name="AudioBars" ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="7" IsVisible="False">
     <TextBlock Text="Mic" Classes="small"/>
     <ProgressBar Grid.Column="1" x:Name="MicLevel" MinWidth="0" ClipToBounds="True" Maximum="100" Height="4" CornerRadius="2" Foreground="{DynamicResource Good}" Background="{DynamicResource Rail}" AutomationProperties.Name="Recorded microphone level"/>
