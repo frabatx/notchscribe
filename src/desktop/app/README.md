@@ -1,4 +1,4 @@
-# Notchscribe Desktop 1.2.0 · Public Beta
+# Notchscribe Desktop 1.2.1 · Public Beta
 
 [Install Desktop](../../../README.md#install) to use the same Avalonia panel for macOS and Windows. The preview has its own icon and
 bundle ID. It keeps recordings and preferences separate from the stable Mac app. The Markdown
@@ -54,10 +54,10 @@ missing, install them and retry. A failed discard never starts automatic transcr
 ## Install the Windows preview
 
 Find the Windows installer and its SHA-256 file in the
-[shared GitHub release](https://github.com/frabatx/notchscribe/releases/tag/v1.2.0).
+[shared GitHub release](https://github.com/frabatx/notchscribe/releases/tag/v1.2.1).
 The x64 preview needs Windows 10 version 2004 (build 19041) or later. The installer is unsigned.
 Use a build you trust and compare the result of
-`Get-FileHash .\Notchscribe-Desktop-1.2.0-win-x64-Setup.exe -Algorithm SHA256` with the supplied SHA-256
+`Get-FileHash .\Notchscribe-Desktop-1.2.1-win-x64-Setup.exe -Algorithm SHA256` with the supplied SHA-256
 before opening it. Finish any recordings, save drafts and choose **Quit preview** before updating.
 The installer offers English and Italian, includes .NET and Swift and runs for the current
 user without administrator rights. Launch **Notchscribe Desktop Preview** from Start.
@@ -344,12 +344,17 @@ save. Search for a person or project and filter by status or due date. Click a t
 and open linked notes. The checkbox completes a task. Choose **Done** to reopen one. Refresh reads
 external changes. An outdated edit is rejected so you can reload the current task.
 
-In the development build for macOS and Windows, choose **Today → Open board**, press
+On macOS and Windows, choose **Today → Open board**, press
 **Ctrl+Alt+B** with the panel active, or choose **Task board** from the menu bar or tray.
 The separate window shows To Do, In Progress, Waiting and Done. Search across the board,
 filter by person and project, or use **+** beside a column to add a task. Each column loads
-24 cards at a time. Drag a card to save its new status immediately, or open it and use
-**Status → Save task**. Click a card to see all assignees and open its linked notes.
+24 cards at a time. Open a card for its ID, assignees and linked references.
+
+Drag a card between columns to update its status in the Markdown task, or open it and use
+**Status → Save task**. While dragging, move to the top or bottom edge of a column to scroll.
+Press **Esc** to cancel. Drop a card within a column to change its position. Desktop remembers
+card order locally for each task folder. Reordering leaves the Markdown files, Today and the
+widget in their usual order.
 
 Choose **Widget** in the board to open a small desktop window for this session. Turn on
 **Settings → Board → Show the task widget** and save to open it at startup. Drag the name

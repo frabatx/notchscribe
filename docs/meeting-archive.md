@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Mac guide](guide.md) · [Windows guide](windows.md)
 
-The archive views and `meetings` skill are available in [Desktop 1.2.0](../README.md#install).
+The archive views and `meetings` skill are available in [Desktop 1.2.1](../README.md#install).
 The original Mac app and earlier Windows builds have [different search options](https://github.com/frabatx/notchscribe/blob/da0984a3f158f3230627c8877d16a1014444ecd4/docs/meeting-archive.md).
 
 ## A quick call without a project

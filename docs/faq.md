@@ -37,7 +37,7 @@ describes the optional assistant requests for tasks.
 
 ### Is there a Windows version?
 
-Yes. The [1.2.0 public beta](https://github.com/frabatx/notchscribe/releases/tag/v1.2.0) includes an unsigned x64 installer.
+Yes. The [1.2.1 public beta](https://github.com/frabatx/notchscribe/releases/tag/v1.2.1) includes an unsigned x64 installer.
 The [Windows guide](windows.md) covers setup, local transcription and assistant access.
 
 ### How do I find calls without a project?

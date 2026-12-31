@@ -3,7 +3,7 @@
 Everything the [README](../README.md) leaves out: installing step by step, a call from start to finish, what you use
 every day and where your files are. Questions and problems are in the [FAQ](faq.md).
 
-This guide covers the original Mac app **1.1.3**. For **Notchscribe Desktop 1.2.0**
+This guide covers the original Mac app **1.1.3**. For **Notchscribe Desktop 1.2.1**
 see [Mac setup](../README.md#mac), [Windows setup](windows.md), the
 [Desktop guide](../src/desktop/app/README.md) and [meeting search](meeting-archive.md).
 

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <VersionPrefix>1.2.0</VersionPrefix>
+    <VersionPrefix>1.2.1</VersionPrefix>
     <VersionSuffix>preview</VersionSuffix>
     <ApplicationIcon>Studio.ico</ApplicationIcon>
     <TargetFramework>net10.0</TargetFramework>

@@ -8,13 +8,13 @@
 </p>
 
 <p align="center">
-  <b>Notchscribe Desktop 1.2.0 · Public Beta</b><br>
-  <a href="https://github.com/frabatx/notchscribe/releases/download/v1.2.0/Notchscribe-Desktop-1.2.0-mac-arm64.dmg"><b>Download for Mac</b></a> · Apple Silicon · macOS 26+<br>
-  <a href="https://github.com/frabatx/notchscribe/releases/download/v1.2.0/Notchscribe-Desktop-1.2.0-win-x64-Setup.exe"><b>Download for Windows</b></a> · x64 · Windows 10 (19041+) or 11
+  <b>Notchscribe Desktop 1.2.1 · Public Beta</b><br>
+  <a href="https://github.com/frabatx/notchscribe/releases/download/v1.2.1/Notchscribe-Desktop-1.2.1-mac-arm64.dmg"><b>Download for Mac</b></a> · Apple Silicon · macOS 26+<br>
+  <a href="https://github.com/frabatx/notchscribe/releases/download/v1.2.1/Notchscribe-Desktop-1.2.1-win-x64-Setup.exe"><b>Download for Windows</b></a> · x64 · Windows 10 (19041+) or 11
 </p>
 
 <p align="center">
-  <a href="https://github.com/frabatx/notchscribe/releases/tag/v1.2.0">Release notes &amp; checksums</a> ·
+  <a href="https://github.com/frabatx/notchscribe/releases/tag/v1.2.1">Release notes &amp; checksums</a> ·
   <a href="#mac">Mac setup</a> ·
   <a href="docs/windows.md">Windows setup</a> ·
   <a href="docs/meeting-archive.md">Find past calls</a> ·
@@ -24,9 +24,11 @@
   <a href="docs/faq.md">FAQ</a>
 </p>
 
-**New in 1.2.0** · [Set up your first call](src/desktop/app/README.md#first-launch-on-mac-and-windows),
-choose a specific Claude Code or Codex account and [search past meetings](docs/meeting-archive.md).
-Desktop includes an optional Obsidian call list, Notion views and the `meetings` skill.
+**New in 1.2.1** · [Organize tasks on a Kanban board](#kanban-and-desktop-widget) and keep up to six open tasks
+in a small desktop widget. Both use the same local Markdown tasks as **Today**.
+
+[Set up your first call](src/desktop/app/README.md#first-launch-on-mac-and-windows) ·
+[Find past meetings](docs/meeting-archive.md) in Obsidian, Notion or a Markdown folder.
 
 The Mac DMG is ad hoc signed and has no Apple notarization. The Windows installer is unsigned.
 [Stable Mac 1.1.3](https://github.com/frabatx/notchscribe/releases/tag/v1.1.3) remains available separately with Sparkle updates.
@@ -99,6 +101,35 @@ meeting. The [stable Mac walkthrough](docs/demo.md) shows the earlier interface 
     </picture>
 </details>
 
+### Kanban and desktop widget
+
+Open **Today → Open board** or right-click the waveform and choose **Task board**.
+Filter by person or project. Drag a card between columns to change its status or reorder it
+within a column. The other cards move aside to show where it will land.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/desktop/kanban-dark.png">
+  <img src="docs/readme/desktop/kanban-light.png" alt="Kanban board with project tasks in To Do, In Progress, Waiting and Done" width="100%">
+</picture>
+
+<table>
+  <tr>
+    <td width="55%" valign="middle">
+      <strong>Keep tasks in sight</strong><br><br>
+      Choose <strong>Widget</strong> in the board. Click a title to edit it or tick the circle
+      to complete it. Overdue tasks and tasks due today come first.<br><br>
+      To open the widget when Desktop starts, enable <strong>Settings → Board → Show the task widget</strong>.
+      <a href="src/desktop/app/README.md#today-and-the-local-board">Read the board guide</a>.
+    </td>
+    <td width="45%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/readme/desktop/widget-dark.png">
+        <img src="docs/readme/desktop/widget-light.png" alt="Desktop widget listing six open tasks by due date and status" width="100%">
+      </picture>
+    </td>
+  </tr>
+</table>
+
 ## How it works
 
 1. **Record.** Open the waveform in the Mac menu bar or Windows notification area. Check **Share**
@@ -114,14 +145,14 @@ meeting. The [stable Mac walkthrough](docs/demo.md) shows the earlier interface 
 
 Finish recordings and processing, review pending drafts and choose **Quit preview** before replacing
 an earlier Desktop build. Installers include the app runtimes. Speech models and assistant accounts
-are separate. The [source ZIP](https://github.com/frabatx/notchscribe/releases/download/v1.2.0/notchscribe-source.zip) covers both platforms.
+are separate. The [source ZIP](https://github.com/frabatx/notchscribe/releases/download/v1.2.1/notchscribe-source.zip) covers both platforms.
 
 ### Mac
 
-[Download Desktop 1.2.0 for Apple Silicon](https://github.com/frabatx/notchscribe/releases/download/v1.2.0/Notchscribe-Desktop-1.2.0-mac-arm64.dmg) · [SHA-256](https://github.com/frabatx/notchscribe/releases/download/v1.2.0/Notchscribe-Desktop-1.2.0-mac-arm64.dmg.sha256)
+[Download Desktop 1.2.1 for Apple Silicon](https://github.com/frabatx/notchscribe/releases/download/v1.2.1/Notchscribe-Desktop-1.2.1-mac-arm64.dmg) · [SHA-256](https://github.com/frabatx/notchscribe/releases/download/v1.2.1/Notchscribe-Desktop-1.2.1-mac-arm64.dmg.sha256)
 
 1. On macOS 26 or later, download the DMG and its SHA-256 file into the same folder.
-   Open Terminal there and run `shasum -a 256 -c Notchscribe-Desktop-1.2.0-mac-arm64.dmg.sha256`. Stop if verification fails.
+   Open Terminal there and run `shasum -a 256 -c Notchscribe-Desktop-1.2.1-mac-arm64.dmg.sha256`. Stop if verification fails.
 2. Open the DMG and drag **Notchscribe Desktop** into **Applications**. If you already have
    Desktop in another folder, replace it there. The original **Notchscribe** app stays separate.
 3. Eject the image and launch **Notchscribe Desktop** from the installed copy. Complete the
@@ -135,7 +166,7 @@ are separate. The [source ZIP](https://github.com/frabatx/notchscribe/releases/d
 
 ### Windows
 
-[Download Desktop 1.2.0 for Windows x64](https://github.com/frabatx/notchscribe/releases/download/v1.2.0/Notchscribe-Desktop-1.2.0-win-x64-Setup.exe) · [SHA-256](https://github.com/frabatx/notchscribe/releases/download/v1.2.0/Notchscribe-Desktop-1.2.0-win-x64-Setup.exe.sha256)
+[Download Desktop 1.2.1 for Windows x64](https://github.com/frabatx/notchscribe/releases/download/v1.2.1/Notchscribe-Desktop-1.2.1-win-x64-Setup.exe) · [SHA-256](https://github.com/frabatx/notchscribe/releases/download/v1.2.1/Notchscribe-Desktop-1.2.1-win-x64-Setup.exe.sha256)
 
 Follow the [Windows installation and verification steps](docs/windows.md) on Windows 10 build
 19041 or newer or Windows 11. Launch **Notchscribe Desktop Preview** from Start. Open the waveform
@@ -162,7 +193,7 @@ Installing the Desktop beta is optional. [Stable Mac setup and removal](docs/gui
 
 ## Your data
 
-**Desktop 1.2.0.** Recording and transcription run locally. **Generate note** and presets with
+**Desktop 1.2.1.** Recording and transcription run locally. **Generate note** and presets with
 **Auto draft** send transcript text, marked moments and typed points to the chosen assistant.
 A separate folder suggestion can also share an excerpt and project choices. Saving to Notion
 sends the approved note and transcript to the selected workspace. Cloud backup can sync local files.
