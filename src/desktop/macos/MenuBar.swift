@@ -69,7 +69,7 @@ private typealias Handler = @convention(c) (Int32) -> Void
             let menu = NSMenu()
             if live { menu.addItem(withTitle: micAction, action: #selector(mute), keyEquivalent: "").target = self }
             let notifications = unread == 0 ? "Notifications" : "Notifications (\(unread))"
-            for (name, action) in [("Show preview", #selector(show)), (notifications, #selector(notices)), ("Task board", #selector(board)), ("Settings…", #selector(settings)), ("Quit preview", #selector(quit))] {
+            for (name, action) in [("Show Notchscribe", #selector(show)), (notifications, #selector(notices)), ("Task board", #selector(board)), ("Settings…", #selector(settings)), ("Quit Notchscribe", #selector(quit))] {
                 menu.addItem(withTitle: name, action: action, keyEquivalent: "").target = self
             }
             item.menu = menu

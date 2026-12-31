@@ -56,6 +56,7 @@ public partial class ReviewView
         AddAction.Click += (_, _) =>
         {
             Form.Tasks.Adds.Add(new(new NewAction("", null, null, null), true));
+            ScheduleEdits();
             RenderTasks(Form);
             TaskRows.Children.LastOrDefault()?.BringIntoView();
         };
@@ -93,7 +94,7 @@ public partial class ReviewView
         {
             var stack = new StackPanel { Spacing = 3 };
             var title = new TextBox { Text = row.Value.Title, PlaceholderText = "Task title" };
-            title.TextChanged += (_, _) => row.Value = row.Value with { Title = title.Text?.Trim() ?? "" };
+            title.TextChanging += (_, _) => { row.Value = row.Value with { Title = title.Text?.Trim() ?? "" }; ScheduleEdits(); };
             var check = new CheckBox { IsChecked = row.Selected, VerticalAlignment = VerticalAlignment.Center };
             ToolTip.SetTip(check, "Add this task on save");
             check.IsCheckedChanged += (_, _) => { row.Selected = check.IsChecked == true; UpdateCount(form); };
@@ -104,9 +105,9 @@ public partial class ReviewView
             stack.Children.Add(header);
             var fields = new Grid { ColumnDefinitions = new("*,125"), ColumnSpacing = 5 };
             var person = new TextBox { Text = row.Value.Person, PlaceholderText = "Who (default you)" };
-            person.TextChanged += (_, _) => row.Value = row.Value with { Person = person.Text?.Trim() };
+            person.TextChanging += (_, _) => { row.Value = row.Value with { Person = person.Text?.Trim() }; ScheduleEdits(); };
             var due = new TextBox { Text = row.Value.Due, PlaceholderText = "YYYY-MM-DD" };
-            due.TextChanged += (_, _) => row.Value = row.Value with { Due = string.IsNullOrWhiteSpace(due.Text) ? null : due.Text.Trim() };
+            due.TextChanging += (_, _) => { row.Value = row.Value with { Due = string.IsNullOrWhiteSpace(due.Text) ? null : due.Text.Trim() }; ScheduleEdits(); };
             Grid.SetColumn(due, 1);
             fields.Children.Add(person);
             fields.Children.Add(due);

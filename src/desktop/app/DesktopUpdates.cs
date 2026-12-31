@@ -10,15 +10,15 @@ internal static class DesktopUpdates
     const string Repo = "frabatx/notchscribe";
     static readonly HttpClient Client = new() { Timeout = TimeSpan.FromMinutes(3), MaxResponseContentBufferSize = 512 * 1024 * 1024 };
     static DesktopUpdates() => Client.DefaultRequestHeaders.UserAgent.ParseAdd("Notchscribe-Desktop/1");
-    static async Task<(string Name, Uri Url, string Hash)?> Latest()
+    static async Task<(string Name, Uri Url, string Hash)?> Latest(bool includeBeta)
     {
-        using var releases = JsonDocument.Parse(await Client.GetByteArrayAsync($"https://api.github.com/repos/{Repo}/releases"));
-        return SelectUpdate(releases.RootElement, typeof(DesktopUpdates).Assembly.GetName().Version!, OperatingSystem.IsMacOS());
+        using var releases = JsonDocument.Parse(await Client.GetByteArrayAsync($"https://api.github.com/repos/{Repo}/releases?per_page=100"));
+        return SelectUpdate(releases.RootElement, typeof(DesktopUpdates).Assembly.GetName().Version!, OperatingSystem.IsMacOS(), includeBeta);
     }
 
     // A shared release can contain builds with independent versions. Compare the Desktop
     // asset version, never the stable Mac tag. Keep accepting dedicated Desktop releases.
-    internal static (string Name, Uri Url, string Hash)? SelectUpdate(JsonElement releases, Version installed, bool mac)
+    internal static (string Name, Uri Url, string Hash)? SelectUpdate(JsonElement releases, Version installed, bool mac, bool includeBeta = false)
     {
         const string prefix = "Notchscribe-Desktop-";
         var suffix = mac ? "-mac-arm64.dmg" : "-win-x64-Setup.exe";
@@ -27,6 +27,8 @@ internal static class DesktopUpdates
         foreach (var release in releases.EnumerateArray())
         {
             if (release.GetProperty("draft").GetBoolean()) continue;
+            // A stable client needs an explicit public release, even if a beta has a higher version.
+            if (!includeBeta && (!release.TryGetProperty("prerelease", out var pre) || pre.ValueKind != JsonValueKind.False)) continue;
             var tag = release.GetProperty("tag_name").GetString()!;
             var match = Regex.Match(tag, @"\A(desktop-)?v([0-9]+\.[0-9]+\.[0-9]+)\z");
             if (!match.Success) continue;
@@ -48,20 +50,52 @@ internal static class DesktopUpdates
         return (found.Name, new Uri($"https://github.com/{Repo}/releases/download/{found.Tag}/{found.Name}"), hash[7..]);
     }
 
-    internal static async Task<string> Check() => await Latest() is { } asset ?
+    internal static async Task<string> Check(bool includeBeta) => await Latest(includeBeta) is { } asset ?
         "Update available · " + asset.Name : "No newer Desktop release for this device.";
-    internal static async Task<string> Download()
+    internal static async Task<string> Download(bool includeBeta)
     {
-        if (await Latest() is not { } asset) return "No newer Desktop release for this device.";
-        byte[] file = await Client.GetByteArrayAsync(asset.Url);
-        if (!Convert.ToHexString(SHA256.HashData(file)).Equals(asset.Hash, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Checksum mismatch. Nothing was saved.");
-        var dir = Directory.CreateDirectory(Path.Combine(Preferences.Root, "Updates"));
-        var path = Path.Combine(dir.FullName, asset.Name);
-        if (!File.Exists(path)) await File.WriteAllBytesAsync(path, file);
-        if (!Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(path))).Equals(asset.Hash, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Another file already uses this name.");
-        WindowsPaths.Reveal(dir.FullName);
+        if (await Latest(includeBeta) is not { } asset) return "No newer Desktop release for this device.";
+        var folder = Directory.CreateDirectory(Path.Combine(Preferences.Root, "Updates"));
+        using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        using var response = await Client.GetAsync(asset.Url, HttpCompletionOption.ResponseHeadersRead, limit.Token);
+        response.EnsureSuccessStatusCode();
+        await using var stream = await response.Content.ReadAsStreamAsync(limit.Token);
+        await StoreVerified(stream, Path.Combine(folder.FullName, asset.Name), asset.Hash, limit.Token);
+        WindowsPaths.Reveal(folder.FullName);
         return "Verified. Open the installer to update.";
+    }
+
+    // Only expose a complete, verified file. A cancelled download never poisons the next attempt.
+    internal static async Task StoreVerified(Stream input, string path, string hash, CancellationToken token)
+    {
+        async Task<bool> Matches(string file)
+        {
+            await using var source = File.OpenRead(file);
+            return Convert.ToHexString(await SHA256.HashDataAsync(source, token)).Equals(hash, StringComparison.OrdinalIgnoreCase);
+        }
+        if (File.Exists(path))
+        {
+            if (await Matches(path)) return;
+            throw new InvalidOperationException("Another file uses this name. Move it out of Updates and retry.");
+        }
+        var staging = path + "." + Guid.NewGuid().ToString("N") + ".part";
+        try
+        {
+            await using (var output = new FileStream(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true))
+            {
+                var buffer = new byte[81920];
+                while (await input.ReadAsync(buffer, token) is int length && length > 0)
+                {
+                    if (output.Position + length > Client.MaxResponseContentBufferSize)
+                        throw new InvalidOperationException("Installer exceeds the download limit.");
+                    await output.WriteAsync(buffer.AsMemory(0, length), token);
+                }
+                output.Flush(flushToDisk: true);
+            }
+            if (!await Matches(staging)) throw new InvalidOperationException("Checksum mismatch. Nothing was saved.");
+            token.ThrowIfCancellationRequested();
+            File.Move(staging, path);
+        }
+        finally { File.Delete(staging); }
     }
 }

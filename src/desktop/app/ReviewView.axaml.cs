@@ -36,6 +36,7 @@ public partial class ReviewView : UserControl
         InitializeComponent();
         Choose.Click += (_, _) => Choices.Show(Choose, meetings.Select(path =>
             (Label(path), (Action)(() => SelectMeeting(path)))));
+        Earlier.Click += (_, _) => BrowseEarlier();
         Folder.Click += (_, _) => service?.Send("reveal", current);
         ShowSaved.Click += (_, _) => service?.Send("revealNote", current);
         Read.Click += (_, _) => OpenTranscript?.Invoke(Path.Combine(current, "transcript.md"));
@@ -80,6 +81,7 @@ public partial class ReviewView : UserControl
 
     void SelectMeeting(string folder, bool start = false)
     {
+        FlushEdits();
         CaptureForm();
         if (Note.IsVisible && !Editor.IsReadOnly) edits[current] = Editor.Text ?? "";
         current = folder;
@@ -165,6 +167,7 @@ public partial class ReviewView : UserControl
         results[folder] = (state, message);
         if (state == "approved")
         {
+            ClearRecovery(folder);
             edits.Remove(folder);
             routes.Remove(folder);
             if (finished) NoteSaved?.Invoke();

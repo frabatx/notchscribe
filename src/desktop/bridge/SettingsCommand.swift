@@ -35,8 +35,9 @@ struct SettingsCommand: Decodable {
         let shared = config.shared
         var settings = Settings.defaults
         #if canImport(EngineMac)
-        if let data = try? Data(contentsOf: SharedSettings.file),
-           let saved = try? JSONDecoder().decode(Settings.self, from: data) { settings = saved }
+        // Capture the original installation before applying any Desktop overrides.
+        let original = (try? Data(contentsOf: SharedSettings.file)).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }
+        if let original { settings = original }
         let tools = MacTools()
         let notionKey = KeychainSecret(service: "it.frabatx.notchscribe.notion", account: "integration", label: "notchscribe — Notion integration")
         let apiKey = KeychainSecret(service: "it.frabatx.notchscribe.anthropic", account: "api-key", label: "notchscribe — Anthropic API key")
@@ -49,6 +50,15 @@ struct SettingsCommand: Decodable {
                 "database": settings.notionDataSource ?? "", "databaseName": settings.notionDataSourceName ?? "",
                 "model": settings.noteModelName]
             #if canImport(EngineMac)
+            if let original {
+                values["macRecordings"] = original.recordingsFolder
+                values["macCaptions"] = original.liveCaptionLocale ?? "it_IT"
+                values["macStop"] = String(original.stopWhenCallEnds ?? true)
+                let presets = original.presets.map { preset in
+                    ["name": Settings.italianPresetNames[preset.name] ?? preset.name, "source": preset.source.rawValue, "headphones": String(preset.headphones)]
+                }
+                values["macPresets"] = String(decoding: try JSONEncoder().encode(presets), as: UTF8.self)
+            }
             let command = tools.claudeCommand
             values["assistant"] = config.launcher?.provider ?? (command.usesProfile ? "claude" : settings.assistant ?? "automatic")
             values["profile"] = command.usesProfile ? command.title : ""

@@ -73,7 +73,7 @@ import EngineMac
                 let root = DesktopMeetings.root
                 do {
                     guard !CommandLine.arguments.contains("--test-record"), !command.usesProfile || command.executable != nil else {
-                        throw ProjectIssue("Check the configured assistant and restart the preview.")
+                        throw ProjectIssue("Check the configured assistant and restart Notchscribe Desktop.")
                     }
                     if action == "checkTasks" {
                         let folders = try FileManager.default.contentsOfDirectory(at: root,
@@ -166,7 +166,7 @@ import EngineMac
                 return send("draftFailed", folder, "Assistant disabled in capture tests.")
             }
             guard !command.usesProfile || command.executable != nil else {
-                return send("draftFailed", folder, "Check the configured assistant profile and restart the preview.")
+                return send("draftFailed", folder, "Check the configured assistant profile and restart Notchscribe Desktop.")
             }
             send("writing", folder)
             worker.enqueue(folder, .draft, in: self)
@@ -206,12 +206,12 @@ import EngineMac
                 send("planned", folder, try await routes.plan(input))
             case "tasks":
                 guard !command.usesProfile || command.executable != nil else {
-                    throw ProjectIssue("Check the configured assistant profile and restart the preview.")
+                    throw ProjectIssue("Check the configured assistant profile and restart Notchscribe Desktop.")
                 }
                 sendValue("taskChoices", folder, try await processing.reviewTasks(input, settings: settings, secret: secret))
             case "suggest":
                 guard !command.usesProfile || command.executable != nil else {
-                    throw ProjectIssue("Check the configured assistant profile and restart the preview.")
+                    throw ProjectIssue("Check the configured assistant profile and restart Notchscribe Desktop.")
                 }
                 let catalog = try await routes.catalog(for: package, choice: input)
                 let value = try await processing.suggestRoute(input, catalog: catalog, settings: settings, secret: secret)

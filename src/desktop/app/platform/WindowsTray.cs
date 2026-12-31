@@ -15,7 +15,7 @@ internal sealed class WindowsTray : IDisposable
 
     readonly TrayIcon tray;
     readonly Dictionary<(Indicator, bool), WindowIcon> icons = [];
-    readonly NativeMenuItem showItem = new("Show preview");
+    readonly NativeMenuItem showItem = new("Show Notchscribe");
     readonly NativeMenuItem notifications = new("Notifications");
     internal readonly NativeMenuItem Microphone = new("Mute microphone") { IsVisible = false };
     readonly Window panel;
@@ -30,7 +30,7 @@ internal sealed class WindowsTray : IDisposable
         boardItem.Click += (_, _) => board();
         var settingsItem = new NativeMenuItem("Settings…");
         settingsItem.Click += (_, _) => settings();
-        var quitItem = new NativeMenuItem("Quit preview");
+        var quitItem = new NativeMenuItem("Quit Notchscribe");
         showItem.Click += (_, _) => open();
         Microphone.Click += (_, _) => mute();
         notifications.Click += (_, _) => notices();
@@ -41,7 +41,7 @@ internal sealed class WindowsTray : IDisposable
         tray = new TrayIcon
         {
             Icon = idle,
-            ToolTipText = "Notchscribe Desktop · Preview",
+            ToolTipText = "Notchscribe Desktop",
             Menu = new NativeMenu { Items = { showItem, Microphone, notifications, boardItem, settingsItem, new NativeMenuItemSeparator(), quitItem } },
             IsVisible = true
         };
@@ -92,10 +92,10 @@ internal sealed class WindowsTray : IDisposable
             Indicator.Muted => "Mic off · " + status.Time,
             Indicator.Draft => "Draft ready for review",
             Indicator.Working => "Processing…",
-            _ => "Preview"
+            _ => "Beta"
         };
         tray.ToolTipText = "Notchscribe Desktop · " + label + (status.Unread > 0 ? $" · {status.Unread} unread" : "");
-        showItem.Header = status.Live ? $"Open panel · {label}" : "Show preview";
+        showItem.Header = status.Live ? $"Open panel · {label}" : "Show Notchscribe";
         Microphone.Header = status.MicAction;
         Microphone.IsVisible = status.Live;
         notifications.Header = status.Unread > 0 ? $"Notifications ({status.Unread})" : "Notifications";

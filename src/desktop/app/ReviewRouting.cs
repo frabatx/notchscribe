@@ -18,6 +18,8 @@ public partial class ReviewView
     sealed class RouteForm
     {
         public ReviewCatalog? Options;
+        public DraftEdits? Restoring;
+        public string Source = "", LastSaved = "";
         public string Title = "", Path = "", Wish = "", Reason = "", Error = "";
         public ProjectInput? Project;
         public (string Path, string Reason)? BeforeProject;
@@ -173,6 +175,7 @@ public partial class ReviewView
         var item = Form;
         if (action == "plan" && item.Local && item.Project is { } project && string.IsNullOrWhiteSpace(project.Folder))
             item.Project = project with { Folder = project.Name.Trim() };
+        FlushEdits();
         var choice = new Choice(mode ?? item.Options!.Mode, root ?? item.Options!.Root, item.Title, item.Path,
             item.Project, Editor.Text ?? "", item.Wish, action == "approve" ? item.Tasks.Selected() : null);
         var text = JsonSerializer.Serialize(choice, JsonSerializerOptions.Web);
@@ -209,6 +212,9 @@ public partial class ReviewView
                 item.BeforeProject = null;
                 item.Editing = item.Asking = false;
                 item.Reason = data.Reason;
+                RestoreDestination(item, data);
+                if (item.Options != null && item.Source != "" && item.LastSaved == "")
+                    item.LastSaved = Fingerprint(Snapshot(item, edits.GetValueOrDefault(folder, "")));
                 break;
             case "planned":
                 item.Path = message;
@@ -238,6 +244,7 @@ public partial class ReviewView
         {
             routes[current] = new();
             NoteTitle.Text = NotePath.Text = Wish.Text = "";
+            Recover(Form);
             RenderRouting();
             LoadRoutes(InitialRoute);
             return;
@@ -287,6 +294,7 @@ public partial class ReviewView
         Approve.Content = item.Project != null && !item.Editing ? "Save + register" : item.Notion ? "Save to Notion" : "Save note";
         RenderTasks(item);
         ShowTarget();
+        ScheduleEdits();
     }
 
     void ShowTarget()

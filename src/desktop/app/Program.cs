@@ -65,19 +65,27 @@ public partial class App : Application
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 Dispatcher.UIThread.Post(() =>
                 {
-                    var host = new PanelHost(desktop);
-                    desktop.Exit += (_, _) => host.Dispose();
-                    if (this.TryGetFeature<IActivatableLifetime>() is { } lifetime)
-                        lifetime.Activated += (_, e) =>
-                        {
-                            if (e.Kind == ActivationKind.Reopen) host.Open();
-                        };
-                    if (desktop.Args is ["--test-shell", var log])
-                        ShellTests.Run(desktop, host, log);
-                    else if (desktop.Args is ["--test-record", var folder] && OperatingSystem.IsMacOS())
-                        RecordingTest.Run(desktop, host, folder);
-                    else
-                        host.Start();
+                    void Launch(Preferences? settings)
+                    {
+                        var host = new PanelHost(desktop, settings);
+                        desktop.Exit += (_, _) => host.Dispose();
+                        if (this.TryGetFeature<IActivatableLifetime>() is { } lifetime)
+                            lifetime.Activated += (_, e) =>
+                            {
+                                if (e.Kind == ActivationKind.Reopen) host.Open();
+                            };
+                        if (desktop.Args is ["--test-shell", var log])
+                            ShellTests.Run(desktop, host, log);
+                        else if (desktop.Args is ["--test-record", var folder] && OperatingSystem.IsMacOS())
+                            RecordingTest.Run(desktop, host, folder);
+                        else
+                            host.Start();
+                    }
+                    if (desktop.Args is ["--test-shell" or "--test-record", _]) { Launch(null); return; }
+                    Preferences settings;
+                    try { settings = Preferences.Load(Preferences.FileName); }
+                    catch (Exception) { SettingsRecovery.Show(desktop, Launch); return; }
+                    Launch(settings);
                 });
             }
         }

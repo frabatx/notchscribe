@@ -24,11 +24,14 @@ internal sealed partial class Preferences
     public bool Glass { get; set; } = true;
     public bool Bottom { get; set; } = OperatingSystem.IsWindows();
     public string Theme { get; set; } = "System";
+    public bool IncludeBeta { get; set; }
     public bool CheckUpdates { get; set; }
     public bool StopOnEnd { get; set; }
     public bool Voices { get; set; }
     public bool Evening { get; set; }
     public bool Widget { get; set; }
+    public string EarlierRecordings { get; set; } = "";
+    [JsonIgnore] internal MacMigration? Original;
     public string Recordings { get; set; } = DefaultRecordings;
     public List<RecordingPreset> Presets { get; set; } = [];
     public string Assistant { get; set; } = "";
@@ -74,6 +77,7 @@ internal sealed partial class Preferences
         Codex = info.GetValueOrDefault("codex", "");
         Profile = info.GetValueOrDefault("profile", "");
         if (Profile.Length > 0 && DraftProfile == "") Assistant = "claude";
+        if (OperatingSystem.IsMacOS()) Original = MacMigration.Read(info);
         if (Saved)
         {
             RememberLauncher();
@@ -114,6 +118,9 @@ internal sealed partial class Preferences
         if (Assistant is "claude" or "api" && ClaudeLauncher == "") ClaudeLauncher = Executable;
     }
 
+    internal static readonly string[] BuiltInPresets =
+        ["Full screen", "Application…", "Window…", "Teams call", "Audio only", "Test (transcript only)"];
+
     internal void Validate()
     {
         if (Providers == null || Providers.Any(x => x == null || string.IsNullOrEmpty(x.Id) ||
@@ -129,12 +136,15 @@ internal sealed partial class Preferences
         if (!Path.IsPathFullyQualified(Recordings) || !Path.IsPathFullyQualified(Tasks) || !Path.IsPathFullyQualified(Vault) ||
             File.Exists(Recordings) || File.Exists(Tasks) || File.Exists(Vault))
             throw new InvalidDataException("Choose full paths to folders.");
+        if (EarlierRecordings != "" && (!ProviderProfile.Local(EarlierRecordings) ||
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(EarlierRecordings)).Equals(
+                Path.TrimEndingDirectorySeparator(Path.GetFullPath(Recordings)), StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException("Keep the earlier archive separate from new recordings.");
         foreach (var item in new[] { Inbox, Pictures })
             if (item != "" && (Path.IsPathRooted(item) || item.Split('/', '\\').Any(s => s is ".." or "." or "" || s.Contains(':'))))
                 throw new InvalidDataException("Inbox and pictures must be relative folders inside the notes folder.");
         if (Presets == null || Presets.Any(p => p == null || string.IsNullOrWhiteSpace(p.Name) ||
-            new[] { "Full screen", "Application…", "Window…", "Teams call", "Audio only", "Test (transcript only)" }
-                .Contains(p.Name, StringComparer.OrdinalIgnoreCase) || p.Source is not ("Full screen" or "Audio only" or "Application…" or "Window…" or "Teams call")) ||
+            BuiltInPresets.Contains(p.Name, StringComparer.OrdinalIgnoreCase) || p.Source is not ("Full screen" or "Audio only" or "Application…" or "Window…" or "Teams call")) ||
             Presets.Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != Presets.Count)
             throw new InvalidDataException("Choose a unique name and a valid source for every preset.");
         if (OperatingSystem.IsWindows() && new[] { ClaudeLauncher, CodexLauncher }.Any(path => path != "" &&
@@ -150,15 +160,18 @@ internal sealed partial class Preferences
     internal void Save(string path)
     {
         Validate();
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        string temporary = path + "." + Guid.NewGuid().ToString("N");
-        try
-        {
-            File.WriteAllBytes(temporary, JsonSerializer.SerializeToUtf8Bytes(this, JsonSerializerOptions.Web));
-            File.Move(temporary, path, true);
-            Saved = true;
-        }
-        finally { File.Delete(temporary); }
+        // Never rotate unreadable data over a usable backup.
+        if (File.Exists(path)) _ = Load(path);
+        LocalState.Write(path, this, path + ".previous");
+        Saved = true;
+    }
+
+    internal static Preferences RestorePrevious(string path)
+    {
+        var previous = Load(path + ".previous");
+        if (!previous.Saved) throw new InvalidDataException("No previous settings found.");
+        LocalState.Write(path, previous, path + ".unreadable-" + Guid.NewGuid().ToString("N"));
+        return previous;
     }
 
     internal static void Log(string message)

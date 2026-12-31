@@ -9,7 +9,7 @@ using Avalonia.Styling;
 
 namespace Notchscribe.Desktop;
 
-internal static class ShellTests
+internal static partial class ShellTests
 {
     [System.Runtime.InteropServices.DllImport("StudioMenu")] static extern void studio_test_outside();
 
@@ -92,7 +92,7 @@ internal static class ShellTests
         var hash = new string('a', 64);
         string Windows(string version) => $"Notchscribe-Desktop-{version}-win-x64-Setup.exe";
         object Release(string tag, string name, bool draft = false, string? digest = null) =>
-            new { tag_name = tag, draft, assets = new[] { new { name, digest = digest ?? "sha256:" + hash } } };
+            new { tag_name = tag, draft, prerelease = false, assets = new[] { new { name, digest = digest ?? "sha256:" + hash } } };
         var releases = JsonSerializer.SerializeToElement(new[]
         {
             Release("v1.1.4", "notchscribe-1.1.4-arm64.dmg"),
@@ -121,15 +121,17 @@ internal static class ShellTests
         foreach (bool mac in new[] { false, true })
         {
             var name = mac ? Mac("1.2.1") : Windows("1.2.1");
-            if (DesktopUpdates.SelectUpdate(beta, previous, mac) is not { } installer ||
+            if (DesktopUpdates.SelectUpdate(beta, previous, mac, includeBeta: true) is not { } installer ||
                 installer.Name != name || installer.Hash != hash ||
                 installer.Url.AbsolutePath != $"/frabatx/notchscribe/releases/download/v1.2.1/{name}" ||
-                DesktopUpdates.SelectUpdate(beta, current, mac) != null)
+                DesktopUpdates.SelectUpdate(beta, current, mac, includeBeta: true) != null ||
+                DesktopUpdates.SelectUpdate(beta, previous, mac) != null)
                 throw new Exception("Desktop beta must offer only the newer installer for this platform");
         }
         var dedicated = JsonSerializer.SerializeToElement(new[] { Release("desktop-v1.0.2", Windows("1.0.2")) });
         if (DesktopUpdates.SelectUpdate(dedicated, old, false)?.Name != Windows("1.0.2"))
             throw new Exception("Desktop release missing");
+        StabilityChecks().GetAwaiter().GetResult();
         var invalid = JsonSerializer.SerializeToElement(new[] { Release("v1.1.3", Windows("1.0.1"), digest: "sha256:bad") });
         try { DesktopUpdates.SelectUpdate(invalid, old, false); }
         catch (InvalidOperationException) { return; }
@@ -347,6 +349,7 @@ internal static class ShellTests
                 Check(!host.Window.IsVisible, "Esc hides panel");
             }
             view.Select(0);
+            await TestDraftRecovery(Check);
             var service = new SampleReview();
             view.AttachReview(service);
             var review = view.Review;

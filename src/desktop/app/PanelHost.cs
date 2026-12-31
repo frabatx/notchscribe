@@ -20,19 +20,19 @@ internal sealed partial class PanelHost : IDisposable
     bool bottom = OperatingSystem.IsWindows(), closing, pending;
     internal Anchor Target { get; private set; }
 
-    internal PanelHost(IClassicDesktopStyleApplicationLifetime desktop)
+    internal PanelHost(IClassicDesktopStyleApplicationLifetime desktop, Preferences? loaded)
     {
         this.desktop = desktop;
-        real = desktop.Args is not ["--test-shell", _] && desktop.Args is not ["--test-record", _];
-        if (real)
+        real = loaded != null;
+        if (loaded != null)
         {
-            try { preferences = Preferences.Load(Preferences.FileName); }
-            catch (Exception) { Panel.Notify("Cannot read Desktop settings. Check the preferences file."); }
+            preferences = loaded;
+            Panel.Review.EnableRecovery(Path.Combine(Preferences.Root, "Drafts"));
         }
         if (preferences.Saved) SetDefaultRoute();
         Window = new Window
         {
-            Title = "Notchscribe Desktop · Preview",
+            Title = "Notchscribe Desktop",
             Width = Anchor.Width,
             Height = Anchor.InitialHeight,
             WindowStartupLocation = WindowStartupLocation.Manual,
@@ -268,6 +268,7 @@ internal sealed partial class PanelHost : IDisposable
     {
         ++presentation;
         pending = false;
+        Panel.Review.FlushEdits();
         if (!Window.IsVisible) return;
         Panel.Library.Stop();
         Panel.Recording.Media.SetOpen(false);
@@ -296,6 +297,13 @@ internal sealed partial class PanelHost : IDisposable
             BoardWindow.Activate();
             return;
         }
+        if (!Panel.Review.FlushEdits())
+        {
+            quitAfterSave = false;
+            Panel.Select(1);
+            Open();
+            return;
+        }
         closing = true;
         desktop.Shutdown();
     }
@@ -303,6 +311,7 @@ internal sealed partial class PanelHost : IDisposable
     public void Dispose()
     {
         closing = true;
+        Panel.Review.FlushEdits();
         StopPreferences();
         Panel.Recording.Media.Release();
         MenuBar?.Dispose();

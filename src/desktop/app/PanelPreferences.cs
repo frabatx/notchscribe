@@ -146,6 +146,7 @@ internal sealed partial class PanelHost
         bottom = preferences.Bottom;
         Panel.SetTextSize(preferences.PanelTextSize);
         Panel.Recording.Configure(preferences);
+        Panel.Review.LinkArchive(preferences.EarlierRecordings);
         Panel.Recording.StopOnEnd = preferences.StopOnEnd;
         UpdateMaterial();
         if (!real) return;
@@ -196,11 +197,12 @@ internal sealed partial class PanelHost
                 Panel.Notify("Evening check started. Review suggestions in Today.");
             }
         }
-        if (!preferences.CheckUpdates || !OnceToday("release-check")) return;
+        bool beta = preferences.IncludeBeta;
+        if (!preferences.CheckUpdates || !OnceToday(beta ? "release-check-beta" : "release-check")) return;
         try
         {
-            var result = await DesktopUpdates.Check();
-            if (!closing && result.StartsWith("Update available")) Panel.Notify(result);
+            var result = await DesktopUpdates.Check(beta);
+            if (!closing && preferences.CheckUpdates && preferences.IncludeBeta == beta && result.StartsWith("Update available")) Panel.Notify(result);
         }
         catch (Exception) { Preferences.Log("Desktop update check unavailable"); }
     }

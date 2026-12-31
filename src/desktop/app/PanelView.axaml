@@ -62,7 +62,7 @@
        </StackPanel>
      </Border>
      <Border x:Name="Options" IsVisible="False" Classes="card">
-       <Grid ColumnDefinitions="*,*" ColumnSpacing="7"><Button Click="OpenDraft" Content="Review draft" HorizontalAlignment="Stretch"/><Button Click="QuitPreview" Grid.Column="1" Content="Quit preview" HorizontalAlignment="Stretch"/></Grid>
+       <Grid ColumnDefinitions="*,*" ColumnSpacing="7"><Button Click="OpenDraft" Content="Review draft" HorizontalAlignment="Stretch"/><Button Click="QuitPreview" Grid.Column="1" Content="Quit Notchscribe" HorizontalAlignment="Stretch"/></Grid>
      </Border>
     </StackPanel>
    </ScrollViewer>
@@ -71,7 +71,7 @@
     <StackPanel Orientation="Horizontal" Spacing="6">
      <local:Glyph Kind="wave" Width="14" Height="14" Foreground="{DynamicResource Accent}"/>
      <TextBlock Text="notchscribe" FontSize="12" FontWeight="SemiBold"/>
-     <TextBlock Text="Preview" Classes="small"/>
+     <TextBlock Text="Beta" Classes="small"/>
     </StackPanel>
     <Button x:Name="Settings" Grid.Column="1" Classes="flat mini" Click="ShowSettings" Content="Settings…" Foreground="{DynamicResource Accent}"/>
     <Button Grid.Column="2" Classes="flat mini" Click="More" AutomationProperties.Name="More"><local:Glyph Kind="more"/></Button>

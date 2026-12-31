@@ -2,7 +2,7 @@ name: Desktop port
 
 on:
   push:
-    branches: [feat/desktop-port]
+    branches: [main, feat/desktop-port, 'feat/desktop-1.*']
 
 permissions:
   contents: read
@@ -12,6 +12,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build Desktop with the local Mac engine
+        run: |
+          dotnet restore src/desktop/app --locked-mode
+          dotnet build src/desktop/app -c Release --no-restore
+      - name: Verify Desktop migration, downloads and panel events
+        run: |
+          app=.build/desktop/bin/Release/net10.0/Notchscribe.Desktop
+          "$app" --test-updates
+          "$app" --test-placement
+          "$app" --test-transcript
+          scripts/test-panel.sh
+      - name: Exercise Mac windows with synthetic data
+        timeout-minutes: 3
+        run: |
+          app=.build/desktop/bin/Release/net10.0/Notchscribe.Desktop
+          log="$RUNNER_TEMP/shell.log"
+          trap 'tail -20 "$log" || true' EXIT
+          "$app" --test-shell "$log"
+          grep -qx PASS "$log"
   windows:
     runs-on: windows-2025
     timeout-minutes: 25
@@ -43,6 +72,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Fixture build failed' }
           $bin = swift build -c release --show-bin-path
           python -B tests/desktop/test_windows_review.py "$bin/notchscribe-desktop-core.exe" .build/agent-bin/bin/Fixture/release/Fixture.exe
+      - name: Check release channels, recovery and migration
+        run: dotnet .build/desktop/bin/Release/net10.0-windows10.0.19041.0/Notchscribe.Desktop.dll --test-updates
       - name: Check placement at four display scales
         run: dotnet .build/desktop/bin/Release/net10.0-windows10.0.19041.0/Notchscribe.Desktop.dll --test-placement
       - name: Read a transcript from C# through the Windows Swift executable
@@ -103,7 +134,7 @@ jobs:
       - name: Install, update and remove the Windows preview
         if: steps.preview.outcome == 'success' && contains(github.event.head_commit.message, '[windows-installer]')
         id: installer
-        timeout-minutes: 5
+        timeout-minutes: 8
         env:
           PACKAGE: ${{ steps.preview.outputs.path }}
           SETUP_RUNNER: ${{ runner.environment }}

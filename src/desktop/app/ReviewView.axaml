@@ -16,6 +16,7 @@
     <local:Glyph Kind="folder" Width="18" Height="18"/>
    </Button>
   </Grid>
+  <Button x:Name="Earlier" Content="Earlier Mac transcripts…" Classes="mini" IsVisible="False"/>
   <Border Classes="card">
    <StackPanel Spacing="7">
     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="7">

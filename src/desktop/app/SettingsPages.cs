@@ -34,9 +34,10 @@ public partial class SettingsWindow
         panelOptions = Group("Panel", Row("Appearance", appearance),
             Row("Text size", TextSize(p.PanelTextSize, 14, value => p.PanelTextSize = value)),
             Glass, AtBottom);
-        updateOptions = Group("Updates", Toggle("Check for desktop releases daily", p.CheckUpdates, value => p.CheckUpdates = value),
-            Line(ActionButton("Check now", async () => Message.Text = await DesktopUpdates.Check()),
-                ActionButton("Download verified update", async () => Message.Text = await DesktopUpdates.Download())));
+        updateOptions = Group("Updates", Row("Channel", Pick(p.IncludeBeta ? "Beta" : "Stable", ["Stable", "Beta"], value => p.IncludeBeta = value == "Beta")),
+            Toggle("Check for desktop releases daily", p.CheckUpdates, value => p.CheckUpdates = value),
+            Line(ActionButton("Check now", async () => Message.Text = await DesktopUpdates.Check(p.IncludeBeta)),
+                ActionButton("Download verified update", async () => Message.Text = await DesktopUpdates.Download(p.IncludeBeta))));
         advanced = Group("Advanced", Line(ButtonFor("Settings folder", () => OpenPath(Preferences.Root)),
             ButtonFor("App log", () => OpenPath(Path.Combine(Preferences.Root, "desktop.log"))),
             Confirm("Reload settings", () =>
@@ -60,8 +61,15 @@ public partial class SettingsWindow
 
     void Recording()
     {
+        var stop = Toggle("Stop when the call ends", p.StopOnEnd, value => p.StopOnEnd = value);
+        void RefreshRecordingOptions()
+        {
+            stop.IsChecked = p.StopOnEnd;
+            captionsRow.Children.Clear();
+            captionsRow.Children.Add(CaptionPicker());
+        }
         Group("Capture", Folder("Recordings", p.Recordings, value => p.Recordings = value),
-            Toggle("Stop when the call ends", p.StopOnEnd, value => p.StopOnEnd = value),
+            stop,
             Label("A 10-second countdown lets you keep recording.", true));
         var list = new StackPanel { Spacing = 8 };
         void Show()
@@ -84,6 +92,26 @@ public partial class SettingsWindow
             }
         }
         Show();
+        if (OperatingSystem.IsMacOS() && (p.Original != null || p.EarlierRecordings != ""))
+        {
+            var archive = p.EarlierRecordings != "" ? p.EarlierRecordings : p.Original!.Folder;
+            var earlier = Toggle("Show earlier transcripts in Draft · read only", p.EarlierRecordings != "",
+                enabled => p.EarlierRecordings = enabled ? archive : "");
+            ToolTip.SetTip(earlier, archive);
+            var migration = Group("Original Mac app", earlier);
+            if (p.Original is { } original)
+            {
+                var import = ButtonFor("Import recording settings", () =>
+                {
+                    int added = original.Import(p);
+                    Show();
+                    Message.Text = $"Added {added} presets and updated captions and call-end detection. Save to apply.";
+                    RefreshRecordingOptions();
+                });
+                migration.Children.Add(import);
+                migration.Children.Add(Label("Imports source types, headphones, captions and call-end detection. Select devices again. Automatic drafts and voice learning stay off for imported presets.", true));
+            }
+        }
         customPresets = Group("Custom presets", Label("Choose a saved preset in Record → Share. Notes always need approval.", true), list,
             ButtonFor("+ New preset", () =>
             {
@@ -94,9 +122,13 @@ public partial class SettingsWindow
             }));
     }
 
+    readonly StackPanel captionsRow = new();
+    Grid CaptionPicker() => Row("Language", Pick(p.Captions, ["Italian", "English", "Off"], v => p.Captions = v));
+
     void Voices()
     {
-        Group("Live captions", Row("Language", Pick(p.Captions, ["Italian", "English", "Off"], v => p.Captions = v)),
+        captionsRow.Children.Add(CaptionPicker());
+        Group("Live captions", captionsRow,
             Row("Text size", TextSize(p.Size, 16, value => p.Size = value)),
             Toggle("Show timestamps", p.Times, v => p.Times = v));
         voiceLibrary = Group("Voice library", Toggle("Ask to recognize voices for new calls", p.Voices, v => p.Voices = v),
