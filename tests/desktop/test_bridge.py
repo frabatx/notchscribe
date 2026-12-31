@@ -29,6 +29,33 @@ class TranscriptTests(unittest.TestCase):
                     {"speaker": "Guest", "time": 3723, "text": "Tomorrow."},
                 ])
 
+    @unittest.skipUnless(sys.platform == "darwin" and os.environ.get("NOTCHSCRIBE_CORE_ONLY") != "1", "Mac settings bridge")
+    def test_original_mac_settings_stay_separate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = pathlib.Path(directory).resolve()
+            original = home / "Library/Application Support/notchscribe/settings.json"
+            original.parent.mkdir(parents=True)
+            folder = str(home / "Earlier calls")
+            legacy = dict(recorderName="Earlier", recordingsFolder=folder, vaultFolder=str(home / "Notes"),
+                          liveCaptionLocale="en_US", stopWhenCallEnds=False, callsBase="off",
+                          presets=[dict(id="ab94bdcc-8c43-4041-9ae5-e0602aebc4da", name="Planning", source="window",
+                                        windowTitle="Private window", headphones=True, writeNote=True, recognizeVoices=True)])
+            original.write_text(json.dumps(legacy))
+            desktop = home / "preferences.json"
+            desktop.write_text(json.dumps(dict(recorderName="Current", recordings=str(home / "Desktop calls"))))
+            env = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home), NOTCHSCRIBE_DESKTOP_DATA=str(home))
+            result = subprocess.run([executable, "settings"], input=b'{"action":"defaults"}',
+                                    capture_output=True, env=env, timeout=30, check=True)
+            values = json.loads(result.stdout)
+            self.assertEqual(values["name"], "Current")
+            self.assertEqual(values["macRecordings"], folder)
+            self.assertEqual(values["macStop"], "false")
+            self.assertEqual(values["macCallsBase"], "off")
+            self.assertEqual(values["macCaptions"], "en_US")
+            self.assertEqual(json.loads(values["macPresets"]), [dict(name="Planning", source="window", headphones="true")])
+            self.assertEqual(original.read_text(), json.dumps(legacy))
+            self.assertFalse((home / "Earlier calls").exists())
+
     def test_desktop_preferences_and_copy(self):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)

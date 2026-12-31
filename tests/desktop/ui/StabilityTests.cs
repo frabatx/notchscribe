@@ -135,6 +135,27 @@ internal static partial class ShellTests
             first.FlushEdits();
             other.FlushEdits();
             next.FlushEdits();
+
+            var notion = Reopen(new() { Database = "one" }, "# Cloud");
+            notion.Editor.Text = "# Local cloud edits";
+            check(notion.FlushEdits(), "save local edits for a Notion destination");
+            var moved = Reopen(new() { Database = "two" }, "# Cloud");
+            check(!moved.Approve.IsEnabled && moved.Editor.Text == "# Local cloud edits" &&
+                moved.Reason.Text!.Contains("destination changed"), "same name does not authorize a different Notion database");
+            moved.NoteTitle.Text = "Updated after move";
+            moved.FlushEdits();
+            var back = Reopen(new() { Database = "one" }, "# Cloud");
+            check(back.NoteTitle.Text == "Updated after move" && back.Approve.IsEnabled,
+                "destination mismatch preserves the original route across restarts");
+            back.FlushEdits();
+            var unavailable = Reopen(new() { Offline = true }, "# Offline");
+            unavailable.Editor.Text = "# Local while offline";
+            unavailable.NoteTitle.Text = "Keep this";
+            check(unavailable.FlushEdits(), "unreachable destination still allows a checkpoint");
+            var online = Reopen(new(), "# Offline");
+            check(!online.Approve.IsEnabled && online.Editor.Text == "# Local while offline" &&
+                online.NoteTitle.Text == "Keep this", "offline edits need a destination before saving");
+            online.FlushEdits();
         }
         finally { temp.Delete(true); }
     }

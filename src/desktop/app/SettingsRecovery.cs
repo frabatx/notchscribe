@@ -15,6 +15,7 @@ internal static class SettingsRecovery
         var message = new TextBlock { TextWrapping = TextWrapping.Wrap, Text =
             "Desktop could not read preferences.json. Restore the previous settings or repair the file, then reopen the app." };
         var restore = new Button { Content = "Restore previous settings", IsEnabled = File.Exists(path + ".previous") };
+        if (!restore.IsEnabled) message.Text = "Desktop could not read preferences.json. Check the file and folder permissions, then reopen the app.";
         var folder = new Button { Content = "Settings folder" };
         var quit = new Button { Content = "Quit" };
         var window = new Window

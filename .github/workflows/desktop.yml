@@ -33,6 +33,8 @@ jobs:
           "$app" --test-placement
           "$app" --test-transcript
           scripts/test-panel.sh
+          python3 -B tests/desktop/test_bridge.py .build/desktop/bin/Release/net10.0/notchscribe-desktop-core
+          python3 -B tests/desktop/test_release.py
       - name: Exercise Mac windows with synthetic data
         timeout-minutes: 3
         run: |

@@ -7,10 +7,10 @@ namespace Notchscribe.Desktop;
 public partial class ReviewView
 {
     internal record ProjectInput(string Name, string Client, string Keywords, string Folder);
-    internal record Choice(string Mode, string Root, string Title, string Path, ProjectInput? Project, string Markdown, string Wish, Actions? Actions = null);
+    internal record Choice(string Mode, string Root, string Title, string Path, ProjectInput? Project, string Markdown, string Wish, Actions? Actions = null, string? DatabaseID = null);
     internal record ProjectOption(string Name, string Path);
     internal record ReviewCatalog(string Mode, string Root, string Title, string Prefix, string Inbox, string Path,
-        string Reason, ProjectOption[] Projects, string[] Folders, bool CanRegister);
+        string Reason, ProjectOption[] Projects, string[] Folders, bool CanRegister, string? DatabaseID = null);
     internal record Receipt(string Markdown, string Location, string[] Problems);
     internal record Proposal(string Path, string Why, ProjectInput? Project);
 
@@ -19,6 +19,7 @@ public partial class ReviewView
     {
         public ReviewCatalog? Options;
         public DraftEdits? Restoring;
+        public bool Reselecting;
         public string Source = "", LastSaved = "";
         public string Title = "", Path = "", Wish = "", Reason = "", Error = "";
         public ProjectInput? Project;
@@ -177,7 +178,7 @@ public partial class ReviewView
             item.Project = project with { Folder = project.Name.Trim() };
         FlushEdits();
         var choice = new Choice(mode ?? item.Options!.Mode, root ?? item.Options!.Root, item.Title, item.Path,
-            item.Project, Editor.Text ?? "", item.Wish, action == "approve" ? item.Tasks.Selected() : null);
+            item.Project, Editor.Text ?? "", item.Wish, action == "approve" ? item.Tasks.Selected() : null, item.Options?.DatabaseID);
         var text = JsonSerializer.Serialize(choice, JsonSerializerOptions.Web);
         if (action == "approve") { Request(action, text); return; }
         if (!pending.Add(current)) return;
@@ -207,7 +208,7 @@ public partial class ReviewView
                 var data = Decode<ReviewCatalog>(message);
                 item.Options = data;
                 item.Path = data.Path;
-                item.Title = data.Title;
+                if (item.Title == "") item.Title = data.Title;
                 item.Project = null;
                 item.BeforeProject = null;
                 item.Editing = item.Asking = false;

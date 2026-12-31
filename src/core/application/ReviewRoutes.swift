@@ -13,6 +13,7 @@ package struct ReviewChoice: Codable, Sendable {
     package var markdown = ""
     package var wish = ""
     package var actions: ReviewTasks?
+    package var databaseID: String?
 
     package init() {}
 
@@ -57,6 +58,7 @@ package struct ReviewCatalog: Codable, Sendable {
     package var projects: [Project]
     package var folders: [String]
     package var canRegister: Bool
+    package var databaseID: String?
 }
 
 package struct ReviewReceipt: Codable, Sendable {
@@ -159,6 +161,7 @@ package struct ReviewRoutes: Sendable {
         if input.mode == .notion {
             let remote = try await notion()
             result.root = settings.notionDataSourceName ?? "Notion"
+            result.databaseID = remote.id
             result.canRegister = remote.schema.supportsProjectRegistration
             result.projects = remote.names.map { .init(name: $0, path: $0) }
             if let last = history.folders["notion:" + remote.id]?.folders(for: titles).first(where: remote.names.contains) {
@@ -270,10 +273,11 @@ extension ReviewRoutes {
             history.folders[root.path, default: FolderChoices()].record(
                 meetings: meetings(package), folder: draft.routed.folder, date: Processing.callDay(of: package) ?? "")
         case .notion:
-            let remote = try await notion()
-            guard choice.root == (settings.notionDataSourceName ?? "Notion") else {
+            guard let database = choice.databaseID, !database.isEmpty, database == settings.notionDataSource,
+                  choice.root == (settings.notionDataSourceName ?? "Notion") else {
                 throw ProjectIssue("The database changed. Choose Notion again.")
             }
+            let remote = try await notion()
             if let fields = choice.project {
                 draft.registration = try ProjectRegistration.notion(fields, database: remote.id,
                     existing: remote.names, schema: remote.schema)

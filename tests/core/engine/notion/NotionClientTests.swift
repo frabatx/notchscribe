@@ -141,6 +141,13 @@ final class FakeNotion: URLProtocol {
         #expect(catalog.canRegister && catalog.projects.first?.name == "Existing")
         choice.root = catalog.root
         choice.title = "Atlas / launch"
+        #expect(catalog.databaseID == "calls")
+        choice.path = "Existing"
+        choice.databaseID = "other"
+        let requests = FakeNotion.calls.count
+        await #expect(throws: ProjectIssue.self) { try await routes.approve(in: recording, choice: choice) }
+        #expect(FakeNotion.calls.count == requests)
+        choice.databaseID = catalog.databaseID
         choice.path = "Unknown"
         await #expect(throws: ProjectIssue.self) { try await routes.approve(in: recording, choice: choice) }
         choice.project = ProjectFields(name: "Atlas", keywords: "Aurora")

@@ -84,7 +84,8 @@ internal static class DesktopUpdates
             await using (var output = new FileStream(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true))
             {
                 var buffer = new byte[81920];
-                while (await input.ReadAsync(buffer, token) is int length && length > 0)
+                int length;
+                while ((length = await input.ReadAsync(buffer, token)) > 0)
                 {
                     if (output.Position + length > Client.MaxResponseContentBufferSize)
                         throw new InvalidOperationException("Installer exceeds the download limit.");

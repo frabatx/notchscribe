@@ -62,7 +62,7 @@ private struct Selection: Decodable {
     private var token: Int32 = 0
     private var session: RecordingSession<CGImage>?
     private var opening: Task<Void, Never>?
-    private var lockFD: Int32 = -1
+    private var recordingLock: DesktopRecordingLock?
     private var closing = false
     private var capture: MacCapture?
     private var input = CaptureInput(source: .audio)
@@ -147,8 +147,8 @@ private struct Selection: Decodable {
         // A second preview process must not replace the first one's tracking file.
         // The OS releases this lock even when a preview crashes.
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        lockFD = Darwin.open(root.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
-        guard lockFD >= 0, flock(lockFD, LOCK_EX | LOCK_NB) == 0 else {
+        recordingLock = DesktopRecordingLock(root: root)
+        guard recordingLock != nil else {
             finish("failed", "Unable to lock the recording folder. Check access and other open recordings.")
             return
         }
@@ -403,7 +403,7 @@ private struct Selection: Decodable {
     }
 
     private func finish(_ state: String, _ message: String) {
-        if lockFD >= 0 { Darwin.close(lockFD); lockFD = -1 }
+        recordingLock = nil
         event(state, message)
         session = nil
         capture = nil

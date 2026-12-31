@@ -52,6 +52,7 @@ struct SettingsCommand: Decodable {
             #if canImport(EngineMac)
             if let original {
                 values["macRecordings"] = original.recordingsFolder
+                values["macCallsBase"] = original.callsBase ?? "auto"
                 values["macCaptions"] = original.liveCaptionLocale ?? "it_IT"
                 values["macStop"] = String(original.stopWhenCallEnds ?? true)
                 let presets = original.presets.map { preset in

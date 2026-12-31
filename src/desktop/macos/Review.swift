@@ -11,7 +11,7 @@ import EngineMac
     var jobs = RecordingJobs()
     var drafts: [PendingDraft] = []
     private var active: CurrentRecording? {
-        CurrentRecording.load(from: DesktopMeetings.root.appendingPathComponent(".current.json"))
+        DesktopRecordingLock.active(in: DesktopMeetings.root)
     }
     var isRecording: Bool { active != nil }
     private(set) var settings = Settings.defaults

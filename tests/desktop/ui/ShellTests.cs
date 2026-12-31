@@ -18,6 +18,8 @@ internal static partial class ShellTests
         public event Action<string, string, string>? Changed;
         public ReviewView.Choice? Saved;
         public bool DeferSave;
+        public string? Database;
+        public bool Offline;
         public int SaveRequests;
         public string LastPeople = "";
         public static readonly BoardView.Item Entry = new("TASK-1", "Confirm launch", "To Do", ["Host"], ["atlas"],
@@ -50,8 +52,11 @@ internal static partial class ShellTests
                 case "transcribe": EmitState(folder, "ready"); break;
                 case "draft": EmitState(folder, "writing"); break;
                 case "routes":
-                    EmitState(folder, "routes", Json(new ReviewView.ReviewCatalog("obsidian", "/Notes", "New",
-                        "2026-01-03 - ", "Inbox", "Inbox", "", [], ["Work"], true)));
+                    if (Offline) { EmitState(folder, "routeFailed", "Offline"); break; }
+                    EmitState(folder, "routes", Json(Database != null ?
+                        new ReviewView.ReviewCatalog("notion", "Calls", "New", "", "", "", "", [], [], false, Database) :
+                        new ReviewView.ReviewCatalog("obsidian", "/Notes", "New",
+                            "2026-01-03 - ", "Inbox", "Inbox", "", [], ["Work"], true)));
                     break;
                 case "plan":
                     EmitState(folder, "planned", "Work/Atlas/Notes");

@@ -53,8 +53,11 @@ internal sealed partial class Preferences
     [JsonIgnore] internal bool Saved;
     internal static Preferences Load(string path)
     {
-        if (!File.Exists(path)) return new();
-        var result = JsonSerializer.Deserialize<Preferences>(File.ReadAllBytes(path), JsonSerializerOptions.Web)
+        byte[] bytes;
+        try { bytes = File.ReadAllBytes(path); }
+        catch (IOException ex) when (ex is FileNotFoundException or DirectoryNotFoundException && !File.Exists(path + ".previous"))
+        { return new(); }
+        var result = JsonSerializer.Deserialize<Preferences>(bytes, JsonSerializerOptions.Web)
             ?? throw new InvalidDataException();
         result.Validate();
         result.RememberProfiles();
@@ -97,6 +100,7 @@ internal sealed partial class Preferences
         {
             Assistant = info["assistant"];
             Language = info["language"];
+            CallsBase = info.GetValueOrDefault("macCallsBase", "auto");
         }
         else
         {
@@ -123,6 +127,11 @@ internal sealed partial class Preferences
 
     internal void Validate()
     {
+        if (DraftProfile == null || ProviderName == null || ConfigFolder == null || Executable == null ||
+            RecorderName == null || Tasks == null || Recordings == null || Vault == null || EarlierRecordings == null ||
+            DatabaseName == null || Database == null || Inbox == null || Pictures == null || CallsBase == null ||
+            ClaudeLauncher == null || CodexLauncher == null)
+            throw new InvalidDataException("Incomplete Desktop settings.");
         if (Providers == null || Providers.Any(x => x == null || string.IsNullOrEmpty(x.Id) ||
             x.Kind is not ("claude" or "codex" or "api") || x.Name == null || x.Command == null || x.ConfigFolder == null) ||
             Providers.DistinctBy(x => x.Id).Count() != Providers.Count ||
@@ -164,6 +173,11 @@ internal sealed partial class Preferences
         if (File.Exists(path)) _ = Load(path);
         LocalState.Write(path, this, path + ".previous");
         Saved = true;
+        if (!File.Exists(path + ".previous"))
+        {
+            try { File.Copy(path, path + ".previous"); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log("Settings backup unavailable"); }
+        }
     }
 
     internal static Preferences RestorePrevious(string path)

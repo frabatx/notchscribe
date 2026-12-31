@@ -1,8 +1,47 @@
-# Notchscribe Desktop 1.2.1 · Public Beta
+# Notchscribe Desktop 1.2.2 · Beta development
 
 [Install Desktop](../../../README.md#install) to use the same Avalonia panel for macOS and Windows. The preview has its own icon and
 bundle ID. It keeps recordings and preferences separate from the stable Mac app. The Markdown
 board and Mac voice library are shared. Changes you confirm there are visible in both apps.
+
+## Moving to Desktop 1.2.2
+
+The links below point to the last public build, 1.2.1. These instructions cover builds from this branch.
+
+- **From Desktop 1.2.0 or 1.2.1** finish active calls and processing and save any edits in the old
+  version before quitting it. Replace the Mac app in its existing folder. Run the new installer on
+  Windows with the same user account. It reuses the installed directory, even if its name ends in
+  Preview, and replaces the Start shortcut. Both systems keep the same Desktop settings, provider
+  profiles, task folder and recording locations.
+- **From the original Mac app** finish pending drafts in that app. Desktop starts with the existing
+  name, note location and task folder when available. Check the chosen provider in the guide.
+  In **Settings → Recording → Original Mac app**, choose **Import recording settings** to bring over
+  captions, call-end detection and custom preset names, source types and headphone choices.
+  Existing presets win. Choose the exact window, display and microphone again. Imported presets
+  leave automatic drafting and voice recognition off.
+- Enable **Show earlier transcripts in Draft** to browse the original local transcripts with
+  **Draft → Earlier Mac transcripts**. Desktop reads the selected transcript in place. It keeps
+  new recordings separate and leaves the original audio, drafts and notes alone. Turn off the
+  option to unlink this view. The setting is available when Desktop detects original Mac settings.
+  Review your changes, then choose **Save** or **Finish** in the guide. Cancel discards them.
+- To receive further test releases, choose **Settings → General → Updates → Channel → Beta**
+  and save. **Stable** is the default even on upgrades. Beta includes stable releases.
+  Switching back to Stable never downgrades an installation. The app waits for a newer stable version.
+
+### Local recovery
+
+After a short typing pause, Desktop saves changes to a generated draft under **Settings folder → Drafts**.
+The recovery file includes the edited text, title, routing fields and task suggestions. It stays
+local unless you sync that folder. Open the same draft to recover it. The generated note must still
+match. Review the destination, confirm new projects again and reselect any tasks before saving.
+Changing the destination or Notion database can require choosing **Save to** again. Approval removes
+the recovery file. If you delete a recording manually, its recovery file can remain in this folder.
+To remove all recovery files, quit Desktop first and remove only the Drafts folder. This discards
+unapproved edits. The generated drafts in your recordings remain intact.
+
+Saving settings retains a previous version next to the file. If Desktop cannot read its configuration
+at launch, it offers to restore that version before starting the recording and assistant services.
+The unreadable file stays in the settings folder for inspection. Check the selected account after recovery.
 
 ## Try it
 
@@ -15,7 +54,7 @@ The panel keeps the timer, microphone and **Keep open** control above the scroll
 Click outside to hide the panel unless you have pinned it or a system picker is open.
 The bell shows recent notifications for this session. Opening it clears the unread count.
 The menu bar and tray also indicate processing, drafts awaiting review and unread notifications.
-Right-click the icon and choose **Quit preview** to exit.
+Right-click the icon and choose **Quit Notchscribe** to exit.
 
 - **Record → Open transcript…** opens a notchscribe Markdown transcript in memory. Try the
   [fictional meeting](../../../resources/example/transcript.md). Find a speaker or a phrase and use
@@ -58,9 +97,9 @@ Find the Windows installer and its SHA-256 file in the
 The x64 preview needs Windows 10 version 2004 (build 19041) or later. The installer is unsigned.
 Use a build you trust and compare the result of
 `Get-FileHash .\Notchscribe-Desktop-1.2.1-win-x64-Setup.exe -Algorithm SHA256` with the supplied SHA-256
-before opening it. Finish any recordings, save drafts and choose **Quit preview** before updating.
+before opening it. Finish any recordings, save drafts and quit the installed app before updating.
 The installer offers English and Italian, includes .NET and Swift and runs for the current
-user without administrator rights. Launch **Notchscribe Desktop Preview** from Start.
+user without administrator rights. Launch **Notchscribe Desktop** from Start (**Notchscribe Desktop Preview** on 1.2.1).
 Speech models and the optional assistant CLI are separate.
 
 In **Settings → General → Updates**, check for Desktop releases or download a verified installer.
@@ -398,12 +437,12 @@ The script prints the package path after testing it with only Windows directorie
 Copy the entire `app` folder to a new location and launch `Notchscribe.Desktop.exe` there.
 It includes .NET and Swift. Keep the DLLs beside the executable and leave the system PATH alone.
 Speech models are a separate download. This is an unsigned preview for testing.
-On the port branch, adding `[windows-preview]` to the head commit message requests a one-day
+In the Desktop workflow, adding `[windows-preview]` to the head commit message requests a one-day
 Actions artifact. Its separate `tests` folder contains a fake assistant for isolated checks.
 
 To package the same build locally, install Inno Setup 6 and run
 `./scripts/package-windows.ps1 -Package <package-path>`. Only the `app` directory goes into the
-installer. Use `[windows-installer]` on the port branch for a one-day Actions artifact containing
+installer. Use `[windows-installer]` in the same workflow for a one-day Actions artifact containing
 the installer and checksum after an install, reinstall and uninstall test.
 
 The panel bundles [Poppins](https://github.com/google/fonts/tree/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/poppins)
@@ -486,4 +525,6 @@ trial=$(mktemp -d)
 cat "$trial/recording.log"
 ```
 
-The [Windows workflow](../../../.github/workflows/desktop.yml) runs only on the port branch.
+The [Desktop workflow](../../../.github/workflows/desktop.yml) tests Windows and macOS on main,
+the port branch and Desktop 1.x development branches. Add `[windows-installer]` to the commit
+message to also test the installer and an in-place upgrade from the published Windows 1.2.1.

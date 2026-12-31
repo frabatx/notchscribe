@@ -11,7 +11,7 @@ public partial class ReviewView
     // Do not store credentials, the project catalog, or authority to publish changes.
     // The fingerprint ties edits to one specific version of a generated note.
     internal sealed record DraftEdits(string Source, string Markdown, string Title, string Path,
-        string Mode, string Root, string Wish, ProjectInput? Project, Actions Suggestions);
+        string Mode, string Root, string Wish, ProjectInput? Project, Actions Suggestions, string? DatabaseID);
 
     internal sealed class DraftStore(string directory)
     {
@@ -64,6 +64,7 @@ public partial class ReviewView
         {
             if (recovery.Read(current, form.Source) is not { } saved) return;
             form.Restoring = saved;
+            form.LastSaved = Fingerprint(saved);
             edits[current] = Editor.Text = saved.Markdown;
             form.Title = saved.Title;
             form.Wish = saved.Wish;
@@ -78,14 +79,21 @@ public partial class ReviewView
     static void RestoreDestination(RouteForm form, ReviewCatalog catalog)
     {
         if (form.Restoring is not { } saved) return;
-        form.Title = saved.Title;
-        if (saved.Mode != catalog.Mode || saved.Root != catalog.Root)
+        if (!form.Reselecting) form.Title = saved.Title;
+        if (saved.Mode != catalog.Mode || saved.Root != catalog.Root ||
+            (catalog.Mode == "notion" && (catalog.DatabaseID == null || catalog.DatabaseID != saved.DatabaseID)))
         {
             // Never reopen an arbitrary stored path or contact Notion on behalf of a recovery file.
+            if (form.Reselecting)
+            {
+                // A second selection explicitly chooses the fresh catalog instead.
+                form.Restoring = null;
+                return;
+            }
+            form.Reselecting = true;
             form.Options = null;
             form.Error = "The destination changed. Choose Save to again.";
             form.Path = "";
-            form.Restoring = null;
             return;
         }
         form.Path = saved.Path;
@@ -96,9 +104,9 @@ public partial class ReviewView
     }
 
     static DraftEdits Snapshot(RouteForm form, string text) =>
-        new(form.Source, text, form.Title, form.Path, form.Options!.Mode, form.Options.Root,
+        new(form.Source, text, form.Title, form.Path, form.Options?.Mode ?? "", form.Options?.Root ?? "",
             form.Wish, form.Project, new(form.Tasks.Adds.Select(t => t.Value).ToArray(),
-                form.Tasks.Closes.Select(t => t.Value).ToArray(), form.Tasks.Project));
+                form.Tasks.Closes.Select(t => t.Value).ToArray(), form.Tasks.Project), form.Options?.DatabaseID);
 
     static string Fingerprint(DraftEdits value) => DraftStore.Hash(JsonSerializer.Serialize(value));
 
@@ -106,12 +114,19 @@ public partial class ReviewView
     {
         checkpoint.Stop();
         if (recovery == null || !Note.IsVisible || Editor.IsReadOnly ||
-            !routes.TryGetValue(current, out var form) || form.Options == null || form.Source == "" ||
+            !routes.TryGetValue(current, out var form) || form.Source == "" ||
             pending.Contains(current)) return true;
         try
         {
             CaptureForm();
             var snapshot = Snapshot(form, Editor.Text ?? "");
+            if (form.Options == null && form.Restoring is { } saved)
+                snapshot = saved with { Title = snapshot.Title, Markdown = snapshot.Markdown,
+                    Wish = snapshot.Wish, Suggestions = snapshot.Suggestions };
+            // Even a disconnected vault or an unavailable Notion account must allow edits.
+            if (form.Options == null && form.LastSaved == "" && form.Restoring == null &&
+                DraftStore.Hash(snapshot.Markdown) == form.Source && snapshot.Title == "" && snapshot.Path == "" &&
+                snapshot.Suggestions.Tasks.Length == 0) return true;
             string fingerprint = Fingerprint(snapshot);
             if (fingerprint == form.LastSaved) return true;
             recovery.Save(current, snapshot);

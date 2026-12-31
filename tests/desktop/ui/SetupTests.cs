@@ -33,6 +33,9 @@ internal static class SetupTests
             {
                 var sample = new Preferences { RecorderName = "Sam", Vault = vault.FullName, Tasks = root.FullName,
                     Recordings = root.FullName, Claude = launcher, Profile = "Dedicated profile", ClaudeLauncher = launcher };
+                if (OperatingSystem.IsMacOS())
+                    sample.Original = new MacMigration(Path.Combine(root.FullName, "Original"), "Off", true,
+                        [new("Planning", "Window…", true, false, false)]);
                 var main = new ProviderProfile { Name = "Claude Work", Command = launcher };
                 sample.Providers.Add(main);
                 sample.ChooseProvider(main);
@@ -44,6 +47,21 @@ internal static class SetupTests
                 return window;
             }
             var cancel = Open();
+            if (OperatingSystem.IsMacOS())
+            {
+                var before = cancel.Draft.Active;
+                var import = FindButton(cancel, "Import recording settings");
+                Click(import);
+                Click(import);
+                check(cancel.Draft.Active == before && cancel.Draft.Presets.Count == 1 && cancel.Draft.Captions == "Off" &&
+                    cancel.Draft.StopOnEnd && cancel.Draft.EarlierRecordings == "" && saved == 0,
+                    "import is repeatable, pending and independent of archive access");
+                var earlier = cancel.GetVisualDescendants().OfType<CheckBox>().Single(
+                    box => box.Content is TextBlock title && title.Text!.StartsWith("Show earlier transcripts"));
+                earlier.IsChecked = true;
+                check(cancel.Draft.EarlierRecordings == cancel.Draft.Original!.Folder && cancel.Draft.Recordings == root.FullName,
+                    "linking the archive leaves new recordings separate");
+            }
             Click(cancel.Cancel);
             check(!cancel.IsVisible && saved == 0, "Defer setup without committing");
             var editor = Open();

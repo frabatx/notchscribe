@@ -1,4 +1,38 @@
-# Testing and signing Sparkle updates
+# Update channels
+
+## Desktop for Mac and Windows
+
+Starting with Desktop 1.2.2, **Stable** ignores drafts and prereleases. **Beta** accepts
+prereleases and stable releases. Both use the version of the installer for the current platform
+and refuse downgrades. The daily check is optional. The installer is downloaded on request and
+verified before it appears in the Updates folder. The user runs the installer.
+
+Desktop 1.2.0 and 1.2.1 also see prereleases until they are upgraded. A channel setting on a
+newer version cannot change an older installed binary.
+
+### Publish a Desktop release without moving Sparkle
+
+The original Mac client follows GitHub's **Latest** release. Keep it pointing to the release
+with the signed appcast. A stable Desktop release can be public without becoming Latest.
+Desktop reads the releases list and still finds it. Never attach a Desktop DMG to the
+original Sparkle feed.
+
+Prepare a draft with the exact commit SHA as target, the matching annotated Git tag,
+the two installers, both individual SHA-256 files, the source ZIP and the combined manifest.
+Mark the draft as a prerelease for beta builds. Run the offline tests and check the draft
+with GitHub CLI credentials for the repository.
+
+```sh
+python3 -B tests/desktop/test_release.py
+python3 -B scripts/desktop_release.py "$draft_id" "$tag" "$assets_dir" --channel beta
+```
+
+The check is read-only. For an approved publication append `--publish`. Use `--channel stable`
+only with a stable draft. The script compares the six uploads with the local files, checks the
+tag, publishes with `make_latest=false`, and verifies that the original Mac release and feed digest
+are unchanged. Verify public downloads and update discovery from a previous installation afterward.
+
+## Testing and signing Sparkle updates
 
 Sparkle is confined to the macOS app. The shared modules and the recording engine do not load it.
 The public channel uses a signed `appcast.xml` attached to each stable GitHub release. The app
@@ -6,7 +40,7 @@ looks up [the latest feed](https://github.com/frabatx/notchscribe/releases/lates
 and uses its versioned DMG URL.
 Local source builds keep their original certificate and use the GitHub download checker.
 
-## Test on a Mac
+### Test on a Mac
 
 Finish recordings, processing and draft review first. From the repository root, use a fresh staging directory.
 
@@ -30,7 +64,7 @@ This tests local installation in a writable folder. Before releasing, check a re
 separate Mac or user account. Keep Gatekeeper enabled and check microphone and screen permissions
 after an upgrade. A Sparkle signature does not provide Apple notarization.
 
-## Publish a stable build
+### Publish a stable original Mac build
 
 1. Follow the [packaging prerequisites](../README.md#testing-and-packaging). Resolve the package
    with `swift package resolve`. Once, on the release Mac, create a dedicated signing key with
