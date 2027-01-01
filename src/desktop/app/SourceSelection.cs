@@ -8,6 +8,7 @@ public partial class MediaView
     static readonly Device Audio = new("audio", "Audio only");
     static readonly Device Missing = new("missing", "Choose another source…");
     IReadOnlyList<RecordingPreset> presets = [];
+    // null follows the main display. Only an explicit choice pins a particular monitor.
     string? preferred, lastDisplay;
     (Device Source, Device Mic)? pending;
     bool live;
@@ -88,7 +89,7 @@ public partial class MediaView
                     "audio" => Audio,
                     _ => list.FirstOrDefault(d => d.Identity == preferred) ?? Missing
                 };
-                if (source.Kind == "screen") lastDisplay = preferred = source.Identity;
+                if (source.Kind == "screen") lastDisplay = source.Identity;
             }
             mic = mics.FirstOrDefault(d => d.id == mic.id) ?? new(mic.id, "Microphone unavailable");
         }
@@ -104,7 +105,8 @@ public partial class MediaView
         ActivePreset = null;
         if (OperatingSystem.IsMacOS()) native?.Send(Request.RetainGrant);
         source = screens.FirstOrDefault() ?? Missing;
-        preferred = lastDisplay = source == Missing ? null : source.Identity;
+        preferred = null;
+        lastDisplay = source == Missing ? null : source.Identity;
     }
 
     // Only the recorder can confirm a live change. Until then, the current label,
@@ -115,7 +117,7 @@ public partial class MediaView
         Choose(next, mic, preset);
     }
 
-    void Choose(Device next, Device microphone, RecordingPreset? preset)
+    void Choose(Device next, Device microphone, RecordingPreset? preset, bool microphoneOnly = false)
     {
         if (Busy || (recording && !live)) return;
         StopTest();
@@ -128,20 +130,21 @@ public partial class MediaView
         }
         bool changed = ActivePreset != preset;
         ActivePreset = preset;
-        Apply(next, microphone);
+        Apply(next, microphone, microphoneOnly);
         if (changed) PresetChanged?.Invoke();
     }
 
-    void Apply(Device next, Device microphone)
+    void Apply(Device next, Device microphone, bool microphoneOnly = false)
     {
         source = next;
         mic = microphone;
-        if (source != Missing) preferred = source.Identity;
-        if (source.Kind == "screen") lastDisplay = preferred;
+        if (!microphoneOnly && source != Missing)
+            preferred = screens.Length == 1 && source.id == screens[0].id ? null : source.Identity;
+        if (source.Kind == "screen") lastDisplay = source.Identity;
         if (OperatingSystem.IsMacOS()) native?.Send(Request.RetainGrant, 0, source.id);
         if (!AudioOnly) preview = PreviewState.Expanded;
         RefreshText();
-        Restart();
+        BeginPreview();
     }
 
     internal void RecordingStarted()

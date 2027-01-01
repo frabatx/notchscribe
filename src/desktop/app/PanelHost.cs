@@ -150,7 +150,10 @@ internal sealed partial class PanelHost : IDisposable
         };
         Window.Screens.Changed += (_, _) =>
         {
-            if (!closing && Window.IsVisible) { Target = AnchorNow(); Place(); }
+            if (closing || !Window.IsVisible) return;
+            Target = AnchorNow();
+            Place();
+            Panel.Recording.Media.DisplaysChanged();
         };
     }
 

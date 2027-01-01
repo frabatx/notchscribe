@@ -50,8 +50,10 @@ internal sealed class WindowsDevice : PreviewDevice, IWindowsCapture
             foreach (var screen in host.Screens.All.OrderByDescending(s => s.IsPrimary))
             {
                 var bounds = screen.Bounds;
-                string key = $"screen:{bounds.X},{bounds.Y}";
-                displays[key] = (bounds, screen.TryGetPlatformHandle()?.Handle ?? 0);
+                var monitor = screen.TryGetPlatformHandle()?.Handle ?? 0;
+                // Another monitor can inherit the same coordinates when a display is unplugged.
+                string key = monitor != 0 ? $"screen:monitor:{monitor}" : $"screen:{bounds.X},{bounds.Y}";
+                displays[key] = (bounds, monitor);
                 string name = screen.IsPrimary ? "Main screen" : $"Display {displays.Count}";
                 items.Add(new(key, $"{name} ({bounds.Width}×{bounds.Height})"));
             }

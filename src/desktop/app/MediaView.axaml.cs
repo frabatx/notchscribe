@@ -32,7 +32,7 @@ public partial class MediaView : UserControl
     enum PreviewState { Expanded, Hidden, Stopped }
     PreviewState preview = PreviewState.Expanded;
     bool Expanded => preview == PreviewState.Expanded;
-    bool open, active = true, choosing, requestMic, testing, ready;
+    bool open, active = true, choosing, requestMic, testing, ready, retriedDisplay;
     int serial, videoId, micId;
     readonly DispatcherTimer testTimeout = new() { Interval = TimeSpan.FromSeconds(20) };
     readonly DispatcherTimer firstFrame = new() { Interval = TimeSpan.FromSeconds(9) };
@@ -71,7 +71,12 @@ public partial class MediaView : UserControl
     {
         InitializeComponent();
         testTimeout.Tick += (_, _) => StopTest();
-        firstFrame.Tick += (_, _) => { StopPreview(); EmptyState("No video yet. Reselect the screen or window.", true); };
+        firstFrame.Tick += (_, _) =>
+        {
+            if (RetryDisplay()) return;
+            StopPreview();
+            EmptyState("No video yet. Reselect the screen or window.", true);
+        };
         RefreshText();
     }
 
@@ -97,7 +102,7 @@ public partial class MediaView : UserControl
             preview = PreviewState.Expanded;
             RefreshText();
         }
-        Restart();
+        BeginPreview(refreshDevices: value);
     }
     internal void SetActive(bool value)
     {
@@ -109,7 +114,12 @@ public partial class MediaView : UserControl
         else if (value == active) return;
         active = value;
         if (!value) StopTest();
-        Restart();
+        BeginPreview(refreshDevices: value);
+    }
+
+    internal void DisplaysChanged()
+    {
+        if (open && active && !recording && !Busy) BeginPreview(refreshDevices: true);
     }
     void RefreshText()
     {
@@ -146,7 +156,7 @@ public partial class MediaView : UserControl
     {
         preview = Expanded ? PreviewState.Hidden : PreviewState.Expanded;
         RefreshText();
-        Restart();
+        BeginPreview(refreshDevices: Expanded);
     }
 
     void StopPreview()
@@ -163,9 +173,32 @@ public partial class MediaView : UserControl
         Picture.Source = null;
         old?.Dispose();
     }
-    void Restart()
+    void BeginPreview(bool refreshDevices = false)
+    {
+        retriedDisplay = false;
+        Restart(refreshDevices);
+    }
+
+    bool RetryDisplay()
+    {
+        // A display ID can expire between enumeration and opening the stream.
+        // Resolve it once, never converting a picker grant or a window into a screen.
+        if (retriedDisplay || recording || !VisiblePreview || !source.id.StartsWith("screen:")) return false;
+        retriedDisplay = true;
+        Restart(refreshDevices: true);
+        return true;
+    }
+
+    void Restart(bool refreshDevices = false)
     {
         StopPreview();
+        if (refreshDevices && active && open && !recording && native != null && source.Kind != "self")
+        {
+            ready = false;
+            if (VisiblePreview) EmptyState("Finding displays…", false);
+            native.Send(Request.Refresh);
+            return; // UpdateDevices restarts with the current source, not a cached display ID.
+        }
         if (AudioOnly) { EmptyState("Audio only · No picture", false); return; }
         if (!VisiblePreview || !ready || native == null) return;
         if (recording)
@@ -191,7 +224,7 @@ public partial class MediaView : UserControl
     }
     void RequestPreview(object? sender, RoutedEventArgs e)
     {
-        if (source.needsPicker) Pick("screen");
+        if (source.needsPicker && source.Kind is "screen" or "app" or "window") Pick(source.Kind);
         else SourceMenu(sender, e);
     }
     RecordingPreset? pickingPreset;
@@ -251,7 +284,14 @@ public partial class MediaView : UserControl
         }
         if (!VisiblePreview) return;
         firstFrame.Stop();
-        if (kind == Update.NeedsPicker) { EmptyState("Choose what to show in the live preview.", true); return; }
+        if (kind is (Update.NeedsPicker or Update.Failed) && RetryDisplay()) return;
+        if (kind == Update.NeedsPicker)
+        {
+            StopPreview();
+            source = source with { needsPicker = true };
+            EmptyState("Choose what to show in the live preview.", true);
+            return;
+        }
         if (kind == Update.Failed)
         {
             StopPreview(); EmptyState("Preview stopped. Select a source to try again.", true); return;
@@ -273,8 +313,8 @@ public partial class MediaView : UserControl
     }
 
     void MicMenu(object? sender, RoutedEventArgs e) =>
-        Choices.Show(MicButton, mics.Select(d => (d.label, (Action)(() => Choose(source, d, ActivePreset)))));
-    void Refresh(object? sender, RoutedEventArgs e) { StopTest(); native?.Send(Request.Refresh); }
+        Choices.Show(MicButton, mics.Select(d => (d.label, (Action)(() => Choose(source, d, ActivePreset, microphoneOnly: true)))));
+    void Refresh(object? sender, RoutedEventArgs e) { StopTest(); retriedDisplay = false; native?.Send(Request.Refresh); }
     void Test(object? sender, RoutedEventArgs e)
     {
         if (testing) { StopTest(); return; }

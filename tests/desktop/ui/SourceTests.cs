@@ -10,16 +10,28 @@ internal static class SourceTests
     {
         internal int Token { get; private set; }
         internal string? Requested { get; private set; }
+        internal Device[] Available = [];
+        internal int Scans { get; private set; }
         internal override void Send(Request command, int token = 0, string value = "")
         {
+            if (command == Request.Refresh)
+            {
+                Scans++;
+                if (Available.Length > 0) Discover(Available);
+            }
             if (command == Request.Stop) Requested = null;
             if (command != Request.Start) return;
             Token = token;
             Requested = value;
         }
 
-        internal void Discover(params Device[] sources) =>
+        internal void Discover(params Device[] sources)
+        {
+            Available = sources;
             Received?.Invoke(Update.Devices, 0, JsonSerializer.SerializeToUtf8Bytes(sources));
+        }
+
+        internal void Unavailable(int token) => Received?.Invoke(Update.NeedsPicker, token, []);
 
         internal void Choose(Device selection) =>
             Received?.Invoke(Update.Chosen, Token, JsonSerializer.SerializeToUtf8Bytes(selection));
@@ -47,7 +59,33 @@ internal static class SourceTests
         panel.SetOpen(true);
         check(panel.SourceId == screen.id && picker.Requested == screen.id && panel.PreviewBox.IsVisible,
             "automatic main screen preview on open");
+        panel.SetOpen(false);
+        picker.Available = [second];
+        panel.SetOpen(true);
+        check(panel.SourceId == second.id && picker.Requested == second.id, "reopen discovers the new main display");
+        Share(panel, "Audio only");
+        panel.Collapse.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Share(panel, "Entire screen");
+        var stale = picker.Token;
+        picker.Available = [screen];
+        picker.Unavailable(stale);
+        check(panel.PreviewBox.IsVisible && picker.Requested == screen.id && panel.SourceId == screen.id &&
+            !panel.StartPreview.IsVisible, "stale Entire screen selection retries on the current main display");
+        var count = picker.Scans;
+        picker.Unavailable(stale);
+        check(picker.Scans == count && picker.Requested == screen.id, "obsolete failure cannot restart a new preview");
+        picker.Unavailable(picker.Token);
+        check(picker.Scans == count && panel.StartPreview.IsVisible && !panel.CanRecord,
+            "repeated display failure stops after one retry and blocks recording");
+        picker.Discover(screen, second);
         Share(panel, "Entire screen · Second screen");
+        picker.Available = [screen];
+        panel.DisplaysChanged();
+        check(!panel.CanRecord && picker.Requested == null, "an explicitly selected monitor never silently changes");
+        Share(panel, "Entire screen");
+        picker.Available = [second, screen];
+        panel.DisplaysChanged();
+        check(picker.Requested == second.id, "default follows a new primary while the panel stays open");
         panel.SelectSource(app);
         picker.Discover(screen, second);
         check(!panel.CanRecord && picker.Requested == null, "no implicit display after loss of app");
@@ -68,6 +106,12 @@ internal static class SourceTests
             check(picker.Requested == "pick:app" && panel.Busy, "single application picker");
             picker.Choose(new("grant:1", "Sample", app.id));
             check(picker.Requested == "grant:1", "preview uses exact app grant");
+            count = picker.Scans;
+            picker.Unavailable(picker.Token);
+            panel.StartPreview.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            check(picker.Scans == count && picker.Requested == "pick:app",
+                "expired app grant only offers the application picker");
+            picker.Choose(new("grant:1", "Sample", app.id));
             Share(panel, "Auto draft · Team");
             picker.Cancel();
             check(!panel.Busy && panel.SourceId == "grant:1" && panel.ActivePreset == null,
@@ -84,6 +128,9 @@ internal static class SourceTests
         }
         panel.SetRecording(true);
         panel.RecordingStarted();
+        count = picker.Scans;
+        panel.DisplaysChanged();
+        check(picker.Scans == count && panel.SourceId == second.id, "display changes do not switch a recording");
         check(!panel.ShareMenu().Items.OfType<Separator>().Any(), "presets unavailable during capture");
         var requests = new List<string>();
         panel.ChangeRequested += (source, _) => requests.Add(source);

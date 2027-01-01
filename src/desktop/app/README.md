@@ -62,6 +62,8 @@ Right-click the icon and choose **Quit Notchscribe** to exit.
   file is read, up to 8 MiB. The reader accepts English and Italian section headings.
 - **Record** starts each new setup with **Share → Entire screen** on the main display.
   The preview starts automatically while the panel is open and screen access is available.
+  The default follows the current main display after waking or reconnecting a monitor.
+  If a monitor you chose by name disappears, select another one in **Share**.
   Use **Share** or click the picture to select a monitor, application, window, audio only
   or a saved preset. Reopening the panel keeps your choice for the current call. A missing
   app or window never switches to a display automatically. After a completed or discarded
